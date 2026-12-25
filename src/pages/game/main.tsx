@@ -1,8 +1,10 @@
 import { GameView, type StudioHost } from '@boardgame-studio/studio-pages';
-import { StrictMode } from 'react';
+import { StrictMode, useMemo, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import type { GameBridge } from '../../shared/bridge.js';
+import { GameMenu, PAGES, PlannedPage, type PageId } from './pages.js';
 import '@boardgame-studio/studio-pages/style.css';
+import './style.css';
 
 const root = document.querySelector('#root');
 if (!root) throw new Error('The page has no #root.');
@@ -20,8 +22,22 @@ const host: StudioHost = {
   endGamePage: () => studio.endGamePage(),
 };
 
+/** The game stays loaded behind the other pages, so that a match goes on. */
+function Game({ id }: { id: string }) {
+  const [shown, setShown] = useState<PageId>('playtest');
+  const withMenu = useMemo((): StudioHost => {
+    const page = PAGES.find((page) => page.id === shown);
+    return {
+      ...host,
+      menu: <GameMenu shown={shown} onShow={setShown} />,
+      ...(page && 'plan' in page && { page: <PlannedPage page={page} /> }),
+    };
+  }, [shown]);
+  return <GameView id={id} host={withMenu} />;
+}
+
 createRoot(root).render(
   <StrictMode>
-    <GameView id={id} host={host} />
+    <Game id={id} />
   </StrictMode>,
 );

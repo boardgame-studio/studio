@@ -85,6 +85,25 @@ describe('the app', () => {
     });
   });
 
+  it('shows the other pages of the menu, and keeps the match behind them', async () => {
+    const studio = await startStudio([createGame()]);
+    const page = await openGame(studio, '');
+    const game = await getGameFrame(page);
+    await page.getByRole('button', { name: 'Start match' }).click();
+    await game.getByRole('button', { name: /roll/i }).click();
+    const menu = page.getByRole('navigation', { name: 'Pages of the game' });
+    const undo = page.getByRole('button', { name: 'Undo' });
+    await undo.waitFor();
+    for (const name of ['Code', 'Builds', 'Simulation Lab', 'AI Design Agent']) {
+      await menu.getByRole('button', { name }).click();
+      await page.getByRole('heading', { name }).waitFor();
+      expect(await undo.isVisible()).toBe(false);
+      expect(await page.locator('iframe').isVisible()).toBe(false);
+    }
+    await menu.getByRole('button', { name: 'Playtest' }).click();
+    await undo.click();
+  });
+
   it('plays a match, saves it, and replays it', async () => {
     const folder = createGame();
     const studio = await startStudio([folder]);
