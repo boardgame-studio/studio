@@ -1,19 +1,50 @@
 import type { GameEntry, LibraryFolder } from '@boardgame-studio/studio-protocol';
 import { TopBar } from '@boardgame-studio/studio-pages';
 import { AlertDialog } from 'radix-ui';
-import type { ReactNode } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import type { ListBridge } from '../../shared/bridge.js';
+import { AppSettings, SettingsButton } from '../settings.js';
 import { useGames, type GamesState } from './use-games.js';
 
 /** The list of all games of the designer. */
 export function GamesPage({ studio }: { studio: ListBridge }) {
   const state = useGames(studio);
   const { folders, error, asking } = state;
+  const [showsSettings, setShowsSettings] = useState(false);
+  useEffect(
+    () =>
+      studio.onShown(() => {
+        setShowsSettings(false);
+      }),
+    [studio],
+  );
   const asked = folders?.flatMap(({ games }) => games).find(({ folder }) => folder === asking);
   return (
     <>
-      <TopBar />
-      <main className="games">
+      <TopBar>
+        {showsSettings && (
+          <button
+            type="button"
+            onClick={() => {
+              setShowsSettings(false);
+            }}
+          >
+            Games
+          </button>
+        )}
+        <SettingsButton
+          isCurrent={showsSettings}
+          onOpen={() => {
+            setShowsSettings(!showsSettings);
+          }}
+        />
+      </TopBar>
+      {showsSettings && (
+        <main>
+          <AppSettings />
+        </main>
+      )}
+      <main className="games" hidden={showsSettings}>
         <div className="folder">
           <h1>Games</h1>
           <button type="button" onClick={state.add}>

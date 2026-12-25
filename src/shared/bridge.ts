@@ -1,4 +1,9 @@
-import type { LibraryFolder } from '@boardgame-studio/studio-protocol';
+import type {
+  KeyName,
+  LibraryFolder,
+  LocalSettings,
+  SettingsInfo,
+} from '@boardgame-studio/studio-protocol';
 
 // What a page can ask of the main process. The preload scripts offer it as `window.studio`.
 
@@ -19,8 +24,23 @@ export type ListAnswer =
     }
   | { readonly ok: false; readonly problem: string };
 
+/** The settings after what was asked. They say where each key comes from, and never contain one. */
+export type SettingsAnswer =
+  | { readonly ok: true; readonly info: SettingsInfo }
+  | { readonly ok: false; readonly problem: string };
+
+/** For every page of the app. */
+export interface SettingsBridge {
+  readSettings(): Promise<SettingsAnswer>;
+  changeSettings(change: Partial<LocalSettings>): Promise<SettingsAnswer>;
+  setKey(name: KeyName, key: string): Promise<SettingsAnswer>;
+  removeKey(name: KeyName): Promise<SettingsAnswer>;
+  /** Opens a website in the browser of the designer. */
+  openWebsite(url: string): Promise<void>;
+}
+
 /** For the page with the list of games. */
-export interface ListBridge {
+export interface ListBridge extends SettingsBridge {
   readList(): Promise<ListAnswer>;
   /** Asks for a folder, and adds it. It is fine when the designer chooses none. */
   addFolder(): Promise<Answer>;
@@ -35,11 +55,9 @@ export interface ListBridge {
 }
 
 /** For the page around a game. The game itself does not get it. */
-export interface GameBridge {
+export interface GameBridge extends SettingsBridge {
   /** Returns to the list. The game goes on. */
   showList(): Promise<void>;
-  /** Opens a website in the browser of the designer. */
-  openWebsite(url: string): Promise<void>;
   /** Ends the page of a game that does not answer. An endless loop would continue without it. */
   endGamePage(): Promise<void>;
 }

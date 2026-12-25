@@ -1,15 +1,9 @@
 import { createHash } from 'node:crypto';
 import path from 'node:path';
-import {
-  dialog,
-  session,
-  shell,
-  WebContentsView,
-  type BrowserWindow,
-  type WebContents,
-} from 'electron';
+import { dialog, session, WebContentsView, type BrowserWindow, type WebContents } from 'electron';
 import { lockContents, lockSession, PAGES_PATH, readAddress } from './lock.js';
 import { choosePort, serveGame, type RunningGame } from './serve-game.js';
+import { answerSettings } from './settings.js';
 
 /** The color of the pages, for the moments before a page has drawn itself. */
 export const BACKGROUND = '#0f1115';
@@ -27,7 +21,6 @@ interface OpenGame {
 export class GameViews {
   /** By folder. */
   readonly #games = new Map<string, Promise<OpenGame>>();
-  readonly #locked = new Set<string>();
   readonly #window: BrowserWindow;
   readonly #onList: () => void;
   #shown: OpenGame | null = null;
@@ -120,11 +113,9 @@ export class GameViews {
     // The port can differ from the last time, so the rules of the session belong to the origin.
     const partition = `persist:game-${key}`;
     const own = session.fromPartition(partition);
-    if (this.#locked.has(partition)) {
-      own.protocol.unhandle('http');
-      own.removeAllListeners('will-download');
-    }
-    this.#locked.add(partition);
+    // The session is still there after the window was closed and opened again.
+    if (own.protocol.isProtocolHandled('http')) own.protocol.unhandle('http');
+    own.removeAllListeners('will-download');
     await lockSession(own, origin);
 
     const view = new WebContentsView({
@@ -142,12 +133,7 @@ export class GameViews {
     contents.ipc.handle('show-list', () => {
       if (this.shown === contents) this.#showList();
     });
-    contents.ipc.handle('open-website', async (event, url: unknown) => {
-      if (event.senderFrame !== contents.mainFrame || typeof url !== 'string') return;
-      if (URL.canParse(url) && ['http:', 'https:'].includes(new URL(url).protocol)) {
-        await shell.openExternal(url);
-      }
-    });
+    answerSettings(contents);
     contents.ipc.handle('end-game-page', () => {
       for (const frame of contents.mainFrame.framesInSubtree) {
         if (readAddress(frame.url, origin) !== 'game') continue;

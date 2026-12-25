@@ -1,11 +1,19 @@
-import { Code, FlaskConical, Package, Play, Sparkles, type LucideIcon } from 'lucide-react';
+import {
+  Code,
+  FlaskConical,
+  History,
+  Package,
+  Play,
+  Sparkles,
+  type LucideIcon,
+} from 'lucide-react';
 import type { ReactNode } from 'react';
 
 interface MenuPage {
   readonly id: string;
   readonly title: string;
   readonly icon: LucideIcon;
-  /** What a page that does not exist yet will do. The page without it is the game itself. */
+  /** What a page that does not exist yet will do. The pages without it are parts of `GameView`. */
   readonly plan?: {
     readonly lead: string;
     readonly points: readonly string[];
@@ -31,6 +39,7 @@ export const PAGES = [
     },
   },
   { id: 'playtest', title: 'Playtest', icon: Play },
+  { id: 'replays', title: 'Replays', icon: History },
   {
     id: 'builds',
     title: 'Builds',
@@ -85,7 +94,14 @@ export const PAGES = [
 export type PageId = (typeof PAGES)[number]['id'];
 
 /** Leads to the pages of the game. */
-export function GameMenu({ shown, onShow }: { shown: PageId; onShow: (page: PageId) => void }) {
+export function GameMenu({
+  shown,
+  onShow,
+}: {
+  /** The page that shows, which can be the settings. */
+  shown: PageId | 'settings';
+  onShow: (page: PageId) => void;
+}) {
   return (
     <nav className="menu" aria-label="Pages of the game">
       {PAGES.map((page) => {

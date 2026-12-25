@@ -1,10 +1,11 @@
 import { execFileSync } from 'node:child_process';
-import { existsSync, readFileSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { createServer } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import path from 'node:path';
 import { describe, expect, it, onTestFinished, vi } from 'vitest';
 import {
+  buildGame,
   createGame,
   getGameFrame,
   openGame,
@@ -18,6 +19,13 @@ const findProcesses = (folder: string) =>
   execFileSync('ps', ['-Ao', 'pid=,command='], { encoding: 'utf8' })
     .split('\n')
     .filter((line) => line.includes(` serve ${folder}`));
+
+const readVersion = (folder: string) =>
+  (
+    JSON.parse(readFileSync(path.join(folder, 'game.json'), 'utf8')) as {
+      readonly version?: string;
+    }
+  ).version ?? '0.0.0';
 
 describe('the app', () => {
   it('asks before it runs a game, and only once', async () => {
@@ -64,7 +72,7 @@ describe('the app', () => {
     const [opened, ...others] = await readWindows();
     expect(others).toEqual([]);
     expect(opened?.title).toMatch(/ - Boardgame Studio$/);
-    await page.getByRole('button', { name: 'Start match' }).click();
+    await page.getByRole('button', { name: 'Start the playtest' }).click();
     await game.getByRole('button', { name: /roll/i }).click();
 
     await page.getByRole('button', { name: 'All games' }).click();
@@ -79,17 +87,27 @@ describe('the app', () => {
     // The match goes on, so there is a move to take back.
     await page.getByRole('button', { name: 'Undo' }).click();
 
-    // The game ends with the window.
-    await app.evaluate(({ BrowserWindow }) => {
-      BrowserWindow.getAllWindows()[0]?.close();
-    });
+    // The game ends with the window, and opens again in the next one.
+    const [again] = await Promise.all([
+      app.waitForEvent('window'),
+      app.evaluate(({ app, BrowserWindow }) => {
+        const [window] = BrowserWindow.getAllWindows();
+        // As a click on the icon in the Dock.
+        window?.once('closed', () => setImmediate(() => app.emit('activate')));
+        window?.close();
+      }),
+    ]);
+    const next = await waitForGame(app, () =>
+      again.getByRole('button', { name: /^Open / }).click(),
+    );
+    await getGameFrame(next);
   });
 
   it('shows the other pages of the menu, and keeps the match behind them', async () => {
     const studio = await startStudio([createGame()]);
     const page = await openGame(studio, '');
     const game = await getGameFrame(page);
-    await page.getByRole('button', { name: 'Start match' }).click();
+    await page.getByRole('button', { name: 'Start the playtest' }).click();
     await game.getByRole('button', { name: /roll/i }).click();
     const menu = page.getByRole('navigation', { name: 'Pages of the game' });
     const undo = page.getByRole('button', { name: 'Undo' });
@@ -109,13 +127,13 @@ describe('the app', () => {
     const studio = await startStudio([folder]);
     const page = await openGame(studio, '');
     const game = await getGameFrame(page);
-    await page.getByRole('button', { name: 'Start match' }).click();
+    await page.getByRole('button', { name: 'Start the playtest' }).click();
     await game.getByRole('button', { name: /roll/i }).click();
     await page.getByRole('tab', { name: 'Saves' }).click();
     await page.getByLabel('Name', { exact: true }).fill('First roll');
     await page.getByRole('button', { name: 'Save', exact: true }).click();
     await page.getByText('Saved "First roll" at revision').waitFor();
-    const file = path.join(folder, '.bgs/saves/First roll.json');
+    const file = path.join(folder, `.bgs/${readVersion(folder)}/saves/First roll.json`);
     expect(JSON.parse(readFileSync(file, 'utf8'))).toHaveProperty('revision');
 
     await page.getByRole('button', { name: 'Replay First roll' }).click();
@@ -123,6 +141,97 @@ describe('the app', () => {
     await page.getByRole('tab', { name: 'Player view' }).click();
     await page.getByRole('tab', { name: 'Timeline' }).click();
     await page.getByRole('button', { name: 'All games' }).click();
+  });
+
+  it('plays a build of the game, and the files as they are now', async () => {
+    const folder = createGame();
+    buildGame(folder);
+    const studio = await startStudio([folder]);
+    const page = await openGame(studio, '');
+    await getGameFrame(page);
+    const select = page.getByLabel('Build', { exact: true });
+    expect(await select.inputValue()).toBe('');
+    await select.selectOption({ index: 1 });
+    await page.locator('iframe[src*="-build-"]').waitFor();
+    const game = await getGameFrame(page);
+    await page.getByRole('button', { name: 'Start the playtest' }).click();
+    await game.getByRole('button', { name: /roll/i }).click();
+    await page.getByRole('button', { name: 'Undo' }).click();
+  });
+
+  it('keeps a playtest, also when the app closes during the match', async () => {
+    const folder = createGame();
+    const studio = await startStudio([folder]);
+    const page = await openGame(studio, '');
+    const game = await getGameFrame(page);
+    await page.getByRole('button', { name: 'Start the playtest' }).click();
+    await game.getByRole('button', { name: /roll/i }).click();
+    const kept = path.join(folder, '.bgs', readVersion(folder), 'playtests');
+    await vi.waitFor(() => {
+      expect(readdirSync(kept)).toHaveLength(1);
+    }, 5000);
+    await studio.app.close();
+
+    const again = await openGame(await startStudio([folder]), '');
+    const menu = again.getByRole('navigation', { name: 'Pages of the game' });
+    const unfinished = again.getByRole('region', { name: 'Unfinished matches' });
+    const replays = again.getByRole('region', { name: 'Replays' });
+    const bar = again.getByRole('region', { name: 'Replay', exact: true });
+    await unfinished.waitFor();
+    expect(await replays.count()).toBe(0);
+
+    // A replay belongs to its page, and ends when the designer goes back to Playtest.
+    await menu.getByRole('button', { name: 'Replays' }).click();
+    await replays.getByRole('button', { name: /^Watch / }).click();
+    await bar.waitFor();
+    await menu.getByRole('button', { name: 'Code' }).click();
+    await menu.getByRole('button', { name: 'Replays' }).click();
+    await bar.waitFor();
+    await again.getByRole('button', { name: 'Close replay' }).click();
+    await replays.getByRole('button', { name: /^Watch / }).click();
+    await bar.waitFor();
+    await menu.getByRole('button', { name: 'Playtest' }).click();
+
+    await unfinished.getByRole('button', { name: /^Continue / }).click();
+    await again.getByRole('button', { name: 'Undo' }).click();
+    // A match goes on behind the list.
+    await menu.getByRole('button', { name: 'Replays' }).click();
+    await replays.waitFor();
+    await menu.getByRole('button', { name: 'Playtest' }).click();
+    await again.getByRole('button', { name: 'Leave match' }).waitFor();
+  });
+
+  it('stores the key for uploads where bgs finds it, and never shows it', async () => {
+    const studio = await startStudio([createGame()]);
+    const { list, home } = studio;
+    const file = path.join(home, '.env');
+    await list.getByRole('button', { name: 'Settings', exact: true }).click();
+    await list.getByLabel('Upload key').fill('something else');
+    await list.getByRole('button', { name: 'Store key' }).click();
+    await list
+      .getByRole('alert')
+      .getByText(/not an upload key/)
+      .waitFor();
+    expect(existsSync(file)).toBe(false);
+    await list.getByLabel('Upload key').fill('BGS_UPLOAD_KEY=bgs_upload_test');
+    await list.getByRole('button', { name: 'Store key' }).click();
+    await list.getByText(/^A key is stored/).waitFor();
+    expect(readFileSync(file, 'utf8')).toContain('BGS_UPLOAD_KEY=bgs_upload_test');
+    expect(await list.getByLabel('Upload key').inputValue()).toBe('');
+    expect(await list.content()).not.toContain('bgs_upload_test');
+    await list.getByRole('button', { name: 'Games' }).click();
+
+    // The same settings are in the bar of a game, and a match goes on behind them.
+    const page = await openGame(studio, '');
+    const game = await getGameFrame(page);
+    await page.getByRole('button', { name: 'Start the playtest' }).click();
+    await game.getByRole('button', { name: /roll/i }).click();
+    await page.getByRole('button', { name: 'Settings', exact: true }).click();
+    await page.getByRole('button', { name: 'Remove key' }).click();
+    await page.getByText('No key is stored.').waitFor();
+    expect(readFileSync(file, 'utf8')).not.toContain('bgs_upload_test');
+    await page.getByRole('button', { name: 'Settings', exact: true }).click();
+    await page.getByRole('button', { name: 'Undo' }).click();
   });
 
   it('gives a game no way out', async () => {

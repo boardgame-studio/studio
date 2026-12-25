@@ -1,5 +1,5 @@
 import type { Session, WebContents } from 'electron';
-import { API_PATH, readGameHost } from '@boardgame-studio/studio-protocol';
+import { API_PATH, readBuildId, readGameHost } from '@boardgame-studio/studio-protocol';
 import { answerWithPage } from './pages.js';
 
 /** The page of the app around a game. The game expects it on `localhost`, with the port of `bgs`. */
@@ -60,6 +60,12 @@ export async function lockSession(session: Session, origin: string): Promise<voi
   });
 }
 
+/** Whether an address is the page of this game, or of one of its builds. */
+function isPageOf(id: string, url: string): boolean {
+  const found = readGameHost(new URL(url).hostname);
+  return found !== null && (found === id || readBuildId(found)?.game === id);
+}
+
 /** Keeps a window on the page that it shows, and closes the other ways out. */
 export function lockContents(contents: WebContents, origin: string, id: string): void {
   contents.setWebRTCIPHandlingPolicy('disable_non_proxied_udp');
@@ -69,7 +75,7 @@ export function lockContents(contents: WebContents, origin: string, id: string):
   });
   contents.on('will-frame-navigate', (event) => {
     const target = readAddress(event.url, origin);
-    const isGame = target === 'game' && readGameHost(new URL(event.url).hostname) === id;
+    const isGame = target === 'game' && isPageOf(id, event.url);
     if (event.isMainFrame ? target !== 'studio' : !isGame) event.preventDefault();
   });
 }

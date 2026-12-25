@@ -35,13 +35,13 @@ async function test() {
   const findGame = (host) => mainFrame.framesInSubtree.find(({ url }) => url.includes(host));
   const game = await waitFor('the page of the game', () => findGame('.localhost'));
   await waitFor('a loaded game', () =>
-    mainFrame.executeJavaScript(`document.body.innerText.includes('Start match')`),
+    mainFrame.executeJavaScript(`document.body.innerText.includes('Start the playtest')`),
   );
   const { osProcessId } = game;
   game.executeJavaScript('setTimeout(() => { for (;;); })').catch(() => undefined);
   await click(page, 'Load the game again');
   const next = await waitFor('a new page', () => findGame('--2.localhost'));
-  await click(page, 'Start match');
+  await click(page, 'Start the playtest');
   await waitFor('a match', () => next.executeJavaScript(`/roll/i.test(document.body.innerText)`));
   await waitFor('the end of the old process', () => {
     try {

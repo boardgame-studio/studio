@@ -8,13 +8,13 @@ import { onTestFinished } from 'vitest';
 import { createFolder } from '../folder.js';
 
 const repository = path.resolve(import.meta.dirname, '../..');
+const bgs = path.join(repository, 'node_modules/@boardgame-studio/studio-cli/dist/main.js');
 
 /** Makes a new game with `bgs create`. It uses the packages of this repository. */
 export function createGame(): string {
   const parent = path.join(repository, 'test/.games');
   mkdirSync(parent, { recursive: true });
   const folder = path.join(createFolder(parent), 'dice');
-  const bgs = path.join(repository, 'node_modules/@boardgame-studio/studio-cli/dist/main.js');
   execFileSync(process.execPath, [bgs, 'create', folder, '--no-git'], { stdio: 'pipe' });
   // What `pnpm install` does with the packages of the game itself.
   for (const part of ['core', 'client/dom']) {
@@ -26,6 +26,11 @@ export function createGame(): string {
     symlinkSync(path.join(folder, part), link, 'junction');
   }
   return folder;
+}
+
+/** Makes a build of a game, as `bgs build` in its folder. */
+export function buildGame(folder: string): void {
+  execFileSync(process.execPath, [bgs, 'build', '--keep'], { cwd: folder, stdio: 'pipe' });
 }
 
 export interface Studio {
@@ -85,7 +90,7 @@ export const openGame = ({ app, list }: Studio, name: string): Promise<Page> =>
 
 /** The page of the game itself, when it has loaded. */
 export async function getGameFrame(page: Page): Promise<Frame> {
-  await page.getByRole('button', { name: 'Start match' }).waitFor();
+  await page.getByRole('button', { name: 'Start the playtest' }).waitFor();
   const [, frame] = page.frames();
   if (!frame) throw new Error('The game has no page.');
   return frame;
