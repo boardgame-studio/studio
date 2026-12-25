@@ -1,0 +1,92 @@
+import { execFile, execFileSync } from 'node:child_process';
+import { mkdirSync, readFileSync, symlinkSync, writeFileSync } from 'node:fs';
+import path from 'node:path';
+import { promisify } from 'node:util';
+import electron from 'electron';
+import { _electron, type ElectronApplication, type Frame, type Page } from 'playwright';
+import { onTestFinished } from 'vitest';
+import { createFolder } from '../folder.js';
+
+const repository = path.resolve(import.meta.dirname, '../..');
+
+/** Makes a new game with `bgs create`. It uses the packages of this repository. */
+export function createGame(): string {
+  const parent = path.join(repository, 'test/.games');
+  mkdirSync(parent, { recursive: true });
+  const folder = path.join(createFolder(parent), 'dice');
+  const bgs = path.join(repository, 'node_modules/@boardgame-studio/studio-cli/dist/main.js');
+  execFileSync(process.execPath, [bgs, 'create', folder, '--no-git'], { stdio: 'pipe' });
+  // What `pnpm install` does with the packages of the game itself.
+  for (const part of ['core', 'client/dom']) {
+    const { name } = JSON.parse(readFileSync(path.join(folder, part, 'package.json'), 'utf8')) as {
+      readonly name: string;
+    };
+    const link = path.join(folder, 'node_modules', name);
+    mkdirSync(path.dirname(link), { recursive: true });
+    symlinkSync(path.join(folder, part), link, 'junction');
+  }
+  return folder;
+}
+
+export interface Studio {
+  readonly app: ElectronApplication;
+  /** The window with the list of games. */
+  readonly list: Page;
+  readonly home: string;
+}
+
+/** Makes a home for the app, with these folders in its list, and returns its environment. */
+function createHome(folders: readonly string[]) {
+  const home = createFolder();
+  writeFileSync(path.join(home, 'library.json'), JSON.stringify({ folders }));
+  const variables = process.env as Record<string, string>;
+  return { home, env: { ...variables, BGS_HOME: home, STUDIO_APP_HOME: home } };
+}
+
+/** Starts a program that starts the app itself. Throws when it fails. */
+export async function runInApp(program: string, folders: readonly string[]): Promise<void> {
+  const { env } = createHome(folders);
+  // In Node.js, the package is the path of the program.
+  await promisify(execFile)(electron as unknown as string, [program], { env, timeout: 28_000 });
+}
+
+/** Starts the app with these folders in its list. */
+export async function startStudio(folders: readonly string[]): Promise<Studio> {
+  const { home, env } = createHome(folders);
+  const app = await _electron.launch({ args: [repository], env });
+  let isClosed = false;
+  app.on('close', () => {
+    isClosed = true;
+  });
+  onTestFinished(async () => {
+    if (!isClosed) await app.close();
+  });
+  const list = await app.firstWindow();
+  list.setDefaultTimeout(20_000);
+  return { app, list, home };
+}
+
+/** Does something that opens a window, and returns the page of the window. */
+export async function waitForWindow(
+  app: ElectronApplication,
+  action: () => Promise<void>,
+): Promise<Page> {
+  const [page] = await Promise.all([app.waitForEvent('window', { timeout: 30_000 }), action()]);
+  page.setDefaultTimeout(20_000);
+  return page;
+}
+
+/** Opens a game that is not trusted yet. */
+export const openGame = ({ app, list }: Studio, name: string): Promise<Page> =>
+  waitForWindow(app, async () => {
+    await list.getByRole('button', { name: `Open ${name}` }).click();
+    await list.getByRole('button', { name: 'Trust and open' }).click();
+  });
+
+/** The page of the game itself, when it has loaded. */
+export async function getGameFrame(page: Page): Promise<Frame> {
+  await page.getByRole('button', { name: 'Start match' }).waitFor();
+  const [, frame] = page.frames();
+  if (!frame) throw new Error('The game has no page.');
+  return frame;
+}

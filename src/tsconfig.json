@@ -1,0 +1,12 @@
+{
+  // The main process and the preload scripts. The pages have their own configuration.
+  "extends": "../tsconfig.base.json",
+  "compilerOptions": {
+    "rootDir": ".",
+    "outDir": "../dist",
+    "sourceMap": true,
+    "lib": ["ES2024", "DOM", "DOM.Iterable"],
+    "types": ["node"]
+  },
+  "include": ["main", "preload", "shared"]
+}

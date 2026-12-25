@@ -1,0 +1,35 @@
+import type { LibraryFolder } from '@boardgame-studio/studio-protocol';
+
+// What a page can ask of the main process. The preload scripts offer it as `window.studio`.
+
+/** Why something did not work, for the designer. An error would lose its text on the way. */
+export type Answer = { readonly ok: true } | { readonly ok: false; readonly problem: string };
+
+export type OpenAnswer =
+  | Answer
+  /** Nothing has started. Ask, and then open the game again with `trust`. */
+  | { readonly ok: false; readonly asksTrust: true };
+
+export type ListAnswer =
+  | { readonly ok: true; readonly folders: readonly LibraryFolder[] }
+  | { readonly ok: false; readonly problem: string };
+
+/** For the page with the list of games. */
+export interface ListBridge {
+  readList(): Promise<ListAnswer>;
+  /** Asks for a folder, and adds it. It is fine when the designer chooses none. */
+  addFolder(): Promise<Answer>;
+  /** Forgets a folder. Its files stay as they are. */
+  removeFolder(folder: string): Promise<Answer>;
+  /** Opens the window of a game. `trust` says that the designer trusts the code of the game. */
+  openGame(folder: string, trust: boolean): Promise<OpenAnswer>;
+}
+
+/** For the page around a game. The game itself does not get it. */
+export interface GameBridge {
+  showList(): Promise<void>;
+  /** Opens a website in the browser of the designer. */
+  openWebsite(url: string): Promise<void>;
+  /** Ends the page of a game that does not answer. An endless loop would continue without it. */
+  endGamePage(): Promise<void>;
+}
