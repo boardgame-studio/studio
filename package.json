@@ -1,0 +1,50 @@
+{
+  "name": "@boardgame-studio/app",
+  "version": "0.0.0",
+  "private": true,
+  "license": "MIT",
+  "description": "The app to make board games with Boardgame Studio",
+  "type": "module",
+  "main": "dist/main/main.js",
+  "packageManager": "pnpm@11.0.9",
+  "engines": {
+    "node": ">=24"
+  },
+  "scripts": {
+    "start": "pnpm build && electron .",
+    "build": "tsc -p src && vite build --config vite.config.js",
+    "typecheck": "tsc -p src --noEmit && tsc -p src/pages && tsc -p test",
+    "lint": "eslint . && prettier --check .",
+    "format": "eslint . --fix && prettier --write .",
+    "test": "vitest run --project node",
+    "test:app": "pnpm build && vitest run --project app",
+    "check": "pnpm typecheck && pnpm lint && pnpm test && pnpm test:app"
+  },
+  "dependencies": {
+    "@boardgame-studio/studio-project": "0.1.0-next.26",
+    "@boardgame-studio/studio-protocol": "0.1.0-next.26"
+  },
+  "devDependencies": {
+    "@boardgame-studio/core-engine": "0.1.0-next.26",
+    "@boardgame-studio/renderer-kit-dom": "0.1.0-next.26",
+    "@boardgame-studio/renderer-protocol": "0.1.0-next.26",
+    "@boardgame-studio/sdk": "0.1.0-next.26",
+    "@boardgame-studio/studio-cli": "0.1.0-next.26",
+    "@eslint/js": "10.0.1",
+    "@types/node": "24.19.5",
+    "@types/react": "19.3.4",
+    "@types/react-dom": "19.3.0",
+    "electron": "45.8.2",
+    "eslint": "10.17.0",
+    "eslint-plugin-react-hooks": "7.1.1",
+    "playwright": "1.66.0",
+    "prettier": "3.10.3",
+    "radix-ui": "1.9.0",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
+    "typescript": "6.0.3",
+    "typescript-eslint": "8.76.0",
+    "vite": "8.4.4",
+    "vitest": "5.1.2"
+  }
+}
