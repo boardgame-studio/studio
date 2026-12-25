@@ -11,7 +11,12 @@ export type OpenAnswer =
   | { readonly ok: false; readonly asksTrust: true };
 
 export type ListAnswer =
-  | { readonly ok: true; readonly folders: readonly LibraryFolder[] }
+  | {
+      readonly ok: true;
+      readonly folders: readonly LibraryFolder[];
+      /** The folders of the games that run. */
+      readonly running: readonly string[];
+    }
   | { readonly ok: false; readonly problem: string };
 
 /** For the page with the list of games. */
@@ -21,12 +26,17 @@ export interface ListBridge {
   addFolder(): Promise<Answer>;
   /** Forgets a folder. Its files stay as they are. */
   removeFolder(folder: string): Promise<Answer>;
-  /** Opens the window of a game. `trust` says that the designer trusts the code of the game. */
+  /** Shows a game, and starts it first when it does not run. `trust` says that the designer trusts the code of the game. */
   openGame(folder: string, trust: boolean): Promise<OpenAnswer>;
+  /** Ends a game that runs. A match in it is lost, unless it is saved. */
+  stopGame(folder: string): Promise<Answer>;
+  /** Calls `listener` each time the designer returns from a game. Returns how to end that. */
+  onShown(listener: () => void): () => void;
 }
 
 /** For the page around a game. The game itself does not get it. */
 export interface GameBridge {
+  /** Returns to the list. The game goes on. */
   showList(): Promise<void>;
   /** Opens a website in the browser of the designer. */
   openWebsite(url: string): Promise<void>;

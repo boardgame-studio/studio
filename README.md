@@ -17,18 +17,19 @@ The list shows the same games as `bgs studio`. **Add a folder…** adds a game, 
 
 ## How it works
 
-- **Each game has its own window.** The app starts the `bgs` that is installed in the game, with `bgs serve` and the Node.js inside Electron. It ends with the window, and also when the app crashes.
+- **There is one window.** A game opens inside it, above the list, and goes on when you return to the list. **Stop** ends it there.
+- **Each game has a `bgs`, a session and a view of its own.** The app starts the `bgs` that is installed in the game, with `bgs serve` and the Node.js inside Electron. It ends with the game, with the window, and also when the app crashes.
 - **The app asks once for each game whether you trust its folder.** Opening a game runs its code and its packages with your permissions.
 - **The page of a game is locked in.** It has no internet, and reaches neither other programs on the computer nor the app. This holds for the page only, not for `bgs` or the packages of the game.
 - **The app and the `bgs` of a game must have the same contract,** `CONTRACT_VERSION` of `@boardgame-studio/studio-protocol`.
 
-| Folder             | What it is                                                              |
-| ------------------ | ----------------------------------------------------------------------- |
-| `src/main`         | The main process: windows, the list, trust, `bgs`, and the lock         |
-| `src/preload`      | What the pages may ask of the main process (`src/shared/bridge.ts`)     |
-| `src/pages/list`   | The page with the list of games                                         |
-| `src/pages/game`   | The page around a game: matches, replays, saves and the tools beside it |
-| `test`, `test/app` | Tests without the app, and tests that start it                          |
+| Folder             | What it is                                                                    |
+| ------------------ | ----------------------------------------------------------------------------- |
+| `src/main`         | The main process: windows, the list, trust, `bgs`, and the lock               |
+| `src/preload`      | What the pages may ask of the main process (`src/shared/bridge.ts`)           |
+| `src/pages/list`   | The page with the list of games                                               |
+| `src/pages/game`   | The page around a game, which is `@boardgame-studio/studio-pages` of the core |
+| `test`, `test/app` | Tests without the app, and tests that start it                                |
 
 ## Work on it
 

@@ -30,7 +30,7 @@ export function createGame(): string {
 
 export interface Studio {
   readonly app: ElectronApplication;
-  /** The window with the list of games. */
+  /** The page with the list of games. */
   readonly list: Page;
   readonly home: string;
 }
@@ -66,8 +66,8 @@ export async function startStudio(folders: readonly string[]): Promise<Studio> {
   return { app, list, home };
 }
 
-/** Does something that opens a window, and returns the page of the window. */
-export async function waitForWindow(
+/** Does something that starts a game, and returns the page around the game. */
+export async function waitForGame(
   app: ElectronApplication,
   action: () => Promise<void>,
 ): Promise<Page> {
@@ -78,7 +78,7 @@ export async function waitForWindow(
 
 /** Opens a game that is not trusted yet. */
 export const openGame = ({ app, list }: Studio, name: string): Promise<Page> =>
-  waitForWindow(app, async () => {
+  waitForGame(app, async () => {
     await list.getByRole('button', { name: `Open ${name}` }).click();
     await list.getByRole('button', { name: 'Trust and open' }).click();
   });

@@ -1,0 +1,26 @@
+/* The rest of the style is in @boardgame-studio/studio-pages. */
+.overlay {
+  position: fixed;
+  inset: 0;
+  background: rgb(15 17 21 / 80%);
+}
+
+.dialog {
+  position: fixed;
+  inset: 0;
+  display: grid;
+  gap: 12px;
+  width: min(480px, calc(100% - 32px));
+  height: fit-content;
+  margin: auto;
+}
+
+.dialog .hint {
+  overflow-wrap: anywhere;
+}
+
+.dialog .actions {
+  display: flex;
+  gap: 8px;
+  justify-content: flex-end;
+}

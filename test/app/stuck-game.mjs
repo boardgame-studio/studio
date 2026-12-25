@@ -1,6 +1,6 @@
 // Runs inside of the app, for studio.test.ts: a game gets stuck, and is loaded again. Playwright
 // cannot do this. For it, the whole page has crashed when the process of one frame ends.
-import { app, BrowserWindow } from 'electron';
+import { app, BrowserWindow, webContents } from 'electron';
 
 const wait = (milliseconds) => new Promise((resolve) => setTimeout(resolve, milliseconds));
 
@@ -13,9 +13,9 @@ async function waitFor(what, find) {
   throw new Error(`This did not happen: ${what}`);
 }
 
-const click = (window, text) =>
+const click = (contents, text) =>
   waitFor(`a button "${text}"`, () =>
-    window.webContents.executeJavaScript(`(() => {
+    contents.executeJavaScript(`(() => {
       const button = [...document.querySelectorAll('button')].find(({ ariaLabel, textContent }) =>
         (ariaLabel ?? textContent).startsWith(${JSON.stringify(text)}));
       button?.click();
@@ -24,13 +24,14 @@ const click = (window, text) =>
   );
 
 async function test() {
-  const list = await waitFor('the list', () => BrowserWindow.getAllWindows()[0]);
+  const window = await waitFor('the window', () => BrowserWindow.getAllWindows()[0]);
+  const list = window.webContents;
   await click(list, 'Open ');
   await click(list, 'Trust and open');
-  const window = await waitFor('the window of the game', () =>
-    BrowserWindow.getAllWindows().find((other) => other !== list),
+  const page = await waitFor('the page around the game', () =>
+    webContents.getAllWebContents().find((other) => other !== list),
   );
-  const { mainFrame } = window.webContents;
+  const { mainFrame } = page;
   const findGame = (host) => mainFrame.framesInSubtree.find(({ url }) => url.includes(host));
   const game = await waitFor('the page of the game', () => findGame('.localhost'));
   await waitFor('a loaded game', () =>
@@ -38,9 +39,9 @@ async function test() {
   );
   const { osProcessId } = game;
   game.executeJavaScript('setTimeout(() => { for (;;); })').catch(() => undefined);
-  await click(window, 'Load the game again');
+  await click(page, 'Load the game again');
   const next = await waitFor('a new page', () => findGame('--2.localhost'));
-  await click(window, 'Start match');
+  await click(page, 'Start match');
   await waitFor('a match', () => next.executeJavaScript(`/roll/i.test(document.body.innerText)`));
   await waitFor('the end of the old process', () => {
     try {

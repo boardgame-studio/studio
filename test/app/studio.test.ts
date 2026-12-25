@@ -10,7 +10,7 @@ import {
   openGame,
   runInApp,
   startStudio,
-  waitForWindow,
+  waitForGame,
 } from './studio.js';
 
 /** The processes whose command names this folder. */
@@ -34,12 +34,12 @@ describe('the app', () => {
     const page = await openGame(studio, '');
     await getGameFrame(page);
     expect(findProcesses(folder)).toHaveLength(1);
-    // The game ends with its window.
-    await page.close();
+    await page.getByRole('button', { name: 'All games' }).click();
+    await list.getByRole('button', { name: /^Stop / }).click();
     await vi.waitFor(() => {
       expect(findProcesses(folder)).toEqual([]);
     }, 5000);
-    const again = await waitForWindow(app, () =>
+    const again = await waitForGame(app, () =>
       list.getByRole('button', { name: /^Open / }).click(),
     );
     await getGameFrame(again);
@@ -47,6 +47,42 @@ describe('the app', () => {
     await vi.waitFor(() => {
       expect(findProcesses(folder)).toEqual([]);
     }, 5000);
+  });
+
+  it('shows a game inside its one window, and keeps the match while the list is open', async () => {
+    const studio = await startStudio([createGame()]);
+    const { app, list } = studio;
+    const page = await openGame(studio, '');
+    const game = await getGameFrame(page);
+    const readWindows = () =>
+      app.evaluate(({ BrowserWindow }) =>
+        BrowserWindow.getAllWindows().map((window) => ({
+          title: window.getTitle(),
+          views: window.contentView.children.length,
+        })),
+      );
+    const [opened, ...others] = await readWindows();
+    expect(others).toEqual([]);
+    expect(opened?.title).toMatch(/ - Boardgame Studio$/);
+    await page.getByRole('button', { name: 'Start match' }).click();
+    await game.getByRole('button', { name: /roll/i }).click();
+
+    await page.getByRole('button', { name: 'All games' }).click();
+    await list.getByRole('button', { name: /^Continue / }).waitFor();
+    const [left] = await readWindows();
+    expect(left?.title).toBe('Boardgame Studio');
+    expect(left?.views).toBe((opened?.views ?? 0) - 1);
+    await list.getByRole('button', { name: /^Continue / }).click();
+    await vi.waitFor(async () => {
+      expect(await readWindows()).toEqual([opened]);
+    });
+    // The match goes on, so there is a move to take back.
+    await page.getByRole('button', { name: 'Undo' }).click();
+
+    // The game ends with the window.
+    await app.evaluate(({ BrowserWindow }) => {
+      BrowserWindow.getAllWindows()[0]?.close();
+    });
   });
 
   it('plays a match, saves it, and replays it', async () => {

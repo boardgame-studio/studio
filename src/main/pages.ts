@@ -8,6 +8,7 @@ const TYPES: Readonly<Record<string, string>> = {
   '.html': 'text/html; charset=utf-8',
   '.js': 'text/javascript; charset=utf-8',
   '.css': 'text/css; charset=utf-8',
+  '.woff2': 'font/woff2',
 };
 
 /** Answers with one of the pages of the app, or one of their files. `frames` may be inside of it. */
@@ -29,6 +30,8 @@ export async function answerWithPage(name: string, frames = "'none'"): Promise<R
       'content-security-policy': [
         "default-src 'self'",
         "img-src 'self' data: blob:",
+        // The build puts the smallest fonts into the style.
+        "font-src 'self' data:",
         "style-src 'self' 'unsafe-inline'",
         `frame-src ${frames}`,
         "frame-ancestors 'none'",
