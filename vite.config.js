@@ -1,4 +1,5 @@
 import path from 'node:path';
+import tailwindcss from '@tailwindcss/vite';
 import { defineConfig } from 'vite';
 
 const root = path.join(import.meta.dirname, 'src/pages');
@@ -8,6 +9,9 @@ export default defineConfig({
   root,
   // Two addresses serve the same files, so the links between them are relative.
   base: './',
+  plugins: [tailwindcss()],
+  // The workers of the editor.
+  worker: { format: 'es' },
   build: {
     outDir: path.join(import.meta.dirname, 'dist/pages'),
     emptyOutDir: true,

@@ -4,6 +4,7 @@ import type {
   LocalSettings,
   SettingsInfo,
 } from '@boardgame-studio/studio-protocol';
+import type { WorkBridge } from './work.js';
 
 // What a page can ask of the main process. The preload scripts offer it as `window.studio`.
 
@@ -46,6 +47,8 @@ export interface ListBridge {
 
 /** For the page around a game. The game itself does not get it. */
 export interface GameBridge {
+  /** For the pages where the designer works on the game. */
+  readonly work: WorkBridge;
   readSettings(): Promise<SettingsAnswer>;
   changeSettings(change: Partial<LocalSettings>): Promise<SettingsAnswer>;
   setKey(name: KeyName, key: string): Promise<SettingsAnswer>;

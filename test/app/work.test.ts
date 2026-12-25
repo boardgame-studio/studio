@@ -1,0 +1,125 @@
+import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
+import path from 'node:path';
+import type { Page } from 'playwright';
+import { describe, expect, it } from 'vitest';
+import { startFakeAnthropic } from '../fake-anthropic.js';
+import { createGame, getGameFrame, openGame, startStudio } from './studio.js';
+
+const show = (page: Page, name: string) =>
+  page.getByRole('navigation', { name: 'Pages of the game' }).getByRole('button', { name }).click();
+
+const listFiles = (folder: string) => (existsSync(folder) ? readdirSync(folder) : []);
+
+describe('the page Code', () => {
+  it('saves by hand, and never over the change of another program', async () => {
+    const folder = createGame();
+    const file = path.join(folder, 'game.json');
+    const original = readFileSync(file, 'utf8');
+    const page = await openGame(await startStudio([folder]), '');
+    await getGameFrame(page);
+    await show(page, 'Code');
+    const editor = page.locator('.monaco-editor').first();
+    await editor.getByText('"name"').first().waitFor();
+    // The types of the packages are there, so the game has no problems.
+    await page.getByText(/^None in \d+ files$/).waitFor();
+
+    const save = page.getByRole('button', { name: 'Save', exact: true });
+    const type = async (text: string) => {
+      await editor.locator('.view-lines').click();
+      await page.keyboard.press('ControlOrMeta+ArrowDown');
+      await page.keyboard.insertText(text);
+    };
+    await type('\n\n');
+    // What is not saved stays while another page shows.
+    await show(page, 'Builds');
+    expect(readFileSync(file, 'utf8')).toBe(original);
+    await show(page, 'Code');
+    await save.click();
+    await page.getByText('Saved', { exact: true }).waitFor();
+    const saved = readFileSync(file, 'utf8');
+    expect(saved).not.toBe(original);
+
+    await type('\n');
+    writeFileSync(file, original);
+    await save.click();
+    await page.getByText(/^Another program changed a file/).waitFor();
+    expect(readFileSync(file, 'utf8')).toBe(original);
+    await page.getByRole('button', { name: 'Load it here' }).click();
+    await page.getByRole('button', { name: 'Load it', exact: true }).click();
+    await page.getByText('Saved', { exact: true }).waitFor();
+    expect(readFileSync(file, 'utf8')).toBe(original);
+  });
+});
+
+describe('the pages Builds and Simulation Lab', () => {
+  it('make a build to playtest, and play many matches', async () => {
+    const folder = createGame();
+    const page = await openGame(await startStudio([folder]), '');
+    await getGameFrame(page);
+    await show(page, 'Builds');
+    await page.getByRole('button', { name: 'Build the game' }).click();
+    const dialog = page.getByRole('dialog');
+    await dialog.getByText('0.1.1').waitFor();
+    await dialog.getByRole('button', { name: 'Build 0.1.0' }).click();
+    await page.getByText('Version 0.1.0 is ready').waitFor();
+    expect(existsSync(path.join(folder, '.bgs/0.1.0/build'))).toBe(true);
+    await page.getByRole('button', { name: 'Playtest 0.1.0' }).click();
+    await page.locator('iframe[src*="-build-"]').waitFor();
+
+    await show(page, 'Simulation Lab');
+    await page.getByLabel('Matches', { exact: true }).fill('20');
+    await page.getByRole('button', { name: 'Start the simulation' }).click();
+    await page.getByRole('button', { name: 'Open the result' }).click();
+    await page.getByRole('heading', { name: 'Wins by seat' }).waitFor();
+    const results = path.join(folder, '.bgs/0.1.0/simulations');
+    expect(listFiles(results)).toHaveLength(2);
+    await page.getByRole('button', { name: 'Delete', exact: true }).click();
+    await page.getByRole('button', { name: 'Delete it' }).click();
+    await page.getByText('No result yet').waitFor();
+    expect(listFiles(results)).toEqual([]);
+  });
+});
+
+describe('the page AI Design Agent', () => {
+  it('shows a change with its checks, and gives it to the game when the designer accepts', async () => {
+    const folder = createGame();
+    const file = path.join(folder, 'game.json');
+    const original = readFileSync(file, 'utf8');
+    const { name } = JSON.parse(original) as { readonly name: string };
+    const { url, requests } = await startFakeAnthropic([
+      [
+        { type: 'text', text: 'I give it another name.' },
+        {
+          type: 'tool_use',
+          name: 'edit_file',
+          input: { path: 'game.json', old_text: `"${name}"`, new_text: '"Thunder"' },
+        },
+      ],
+      [{ type: 'tool_use', name: 'run_checks', input: {} }],
+      [{ type: 'text', text: 'It is Thunder now.' }],
+    ]);
+    const studio = await startStudio([folder], {
+      ANTHROPIC_BASE_URL: url,
+      ANTHROPIC_API_KEY: 'test',
+    });
+    const page = await openGame(studio, '');
+    await getGameFrame(page);
+    await show(page, 'AI Design Agent');
+    await page.getByLabel('Your message').fill('Find a better name');
+    await page.getByRole('button', { name: 'Send' }).click();
+    // The copy of the agent works like the game: it builds, and its tests run.
+    await page.getByRole('button', { name: 'Run it' }).click();
+    await page.getByText('It is Thunder now.').waitFor();
+    expect(JSON.stringify(requests.at(-1)?.messages)).toContain('The build works.');
+    const changes = page.getByRole('region', { name: 'Changes' });
+    await changes.getByText('Thunder').waitFor();
+    expect(readFileSync(file, 'utf8')).toBe(original);
+
+    await changes.getByRole('button', { name: 'Accept' }).click();
+    await page.getByText('In your game now: game.json').waitFor();
+    expect(readFileSync(file, 'utf8')).toContain('"Thunder"');
+    await page.getByRole('button', { name: 'Undo' }).last().click();
+    await page.getByText('You undid the change of game.json.').waitFor();
+    expect(readFileSync(file, 'utf8')).toBe(original);
+  });
+});

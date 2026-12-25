@@ -112,7 +112,7 @@ export class MainWindow {
       return { ok: true };
     });
     this.#handle('stop-game', async (_event, folder): Promise<Answer> => {
-      if (typeof folder === 'string') await this.#games.stop(folder);
+      if (typeof folder === 'string') await this.#games.askAndStop(folder);
       return { ok: true };
     });
   }

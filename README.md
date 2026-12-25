@@ -18,21 +18,26 @@ The list shows the same games as `bgs studio`. **Add a folder…** adds a game, 
 ## How it works
 
 - **There is one window.** A game opens inside it, above the list, and goes on when you return to the list. **Stop** ends it there.
-- **A game has the menu of a project on the platform's site.** Playtest, Replays and Settings exist. The other pages say what they will do. A match goes on while you look at them. Drag the border of the menu to change its width; past a point, or after a double click, only its icons are left.
+- **A game has the menu of a project on the platform's site:** Code, Playtest, Replays, Builds, Simulation Lab, AI Design Agent and Settings. A match, a simulation, the agent and what you have not saved go on while you look at another page. Drag the border of the menu to change its width; past a point, or after a double click, only its icons are left.
 - **Each game has a `bgs`, a session and a view of its own.** The app starts the `bgs` that is installed in the game, with `bgs serve` and the Node.js inside Electron. It ends with the game, with the window, and also when the app crashes.
-- **Settings are in the same menu.** The key for uploads goes to `~/.boardgame-studio/.env`, where `bgs` reads it. No page gets it back.
+- **Code changes the files in the folder of the game, and only when you save.** When another program changed a file in the meantime, the Studio says so and does not write over it. A new, copied or deleted file changes the folder at once; deleted ones go to the trash. **Open in…** opens VS Code or Cursor.
+- **Builds and simulations are those of `bgs`,** which the app runs with the Node.js inside Electron. One runs at a time. Nothing goes to the platform until you choose **Upload**.
+- **Settings are in the same menu.** The keys for uploads and for Anthropic go to `~/.boardgame-studio/.env`, where `bgs` reads them. No page gets them back.
 - **Everything that the app makes for a game is in its folder,** in `.bgs`, with a folder for each version.
 - **The app asks once for each game whether you trust its folder.** Opening a game runs its code and its packages with your permissions.
+- **The AI Design Agent works on a copy of the game,** in a temporary folder. You see every line that it changed, and the game gets it when you accept. You can undo that until you close the game or start a new conversation. What the agent reads goes to Anthropic with your own key, except files with secrets, such as `.env`. The build, the tests and simulations run code that the agent wrote with your permissions, so the app asks before.
 - **The page of a game is locked in.** It has no internet, and reaches neither other programs on the computer nor the app. This holds for the page only, not for `bgs` or the packages of the game.
 - **The app and the `bgs` of a game must have the same contract,** `CONTRACT_VERSION` of `@boardgame-studio/studio-protocol`.
 
-| Folder             | What it is                                                                    |
-| ------------------ | ----------------------------------------------------------------------------- |
-| `src/main`         | The main process: windows, the list, trust, `bgs`, and the lock               |
-| `src/preload`      | What the pages may ask of the main process (`src/shared/bridge.ts`)           |
-| `src/pages/list`   | The page with the list of games                                               |
-| `src/pages/game`   | The page around a game, which is `@boardgame-studio/studio-pages` of the core |
-| `test`, `test/app` | Tests without the app, and tests that start it                                |
+| Folder             | What it is                                                                                                     |
+| ------------------ | -------------------------------------------------------------------------------------------------------------- |
+| `src/main`         | The main process: windows, the list, trust, `bgs`, and the lock                                                |
+| `src/preload`      | What the pages may ask of the main process (`src/shared/bridge.ts`)                                            |
+| `src/pages/list`   | The page with the list of games                                                                                |
+| `src/main/agent`   | The AI Design Agent, its tools and its copy of a game                                                          |
+| `src/pages/game`   | The page around a game, which is `@boardgame-studio/studio-pages` of the core, and the other pages of its menu |
+| `src/pages/ui`     | The buttons, fields and colors of the platform's site                                                          |
+| `test`, `test/app` | Tests without the app, and tests that start it                                                                 |
 
 ## Work on it
 

@@ -56,8 +56,12 @@ export async function runInApp(program: string, folders: readonly string[]): Pro
 }
 
 /** Starts the app with these folders in its list. */
-export async function startStudio(folders: readonly string[]): Promise<Studio> {
-  const { home, env } = createHome(folders);
+export async function startStudio(
+  folders: readonly string[],
+  variables: Readonly<Record<string, string>> = {},
+): Promise<Studio> {
+  const { home, env: own } = createHome(folders);
+  const env = { ...own, ...variables };
   const app = await _electron.launch({ args: [repository], env });
   let isClosed = false;
   app.on('close', () => {

@@ -9,6 +9,8 @@ const TYPES: Readonly<Record<string, string>> = {
   '.js': 'text/javascript; charset=utf-8',
   '.css': 'text/css; charset=utf-8',
   '.woff2': 'font/woff2',
+  // The icons of the editor.
+  '.ttf': 'font/ttf',
 };
 
 /** Answers with one of the pages of the app, or one of their files. `frames` may be inside of it. */
