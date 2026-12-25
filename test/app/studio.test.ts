@@ -150,8 +150,9 @@ describe('the app', () => {
     const page = await openGame(studio, '');
     await getGameFrame(page);
     const select = page.getByLabel('Build', { exact: true });
-    expect(await select.inputValue()).toBe('');
-    await select.selectOption({ index: 1 });
+    expect(await select.textContent()).toMatch(/^Latest/);
+    await select.click();
+    await page.getByRole('option').nth(1).click();
     await page.locator('iframe[src*="-build-"]').waitFor();
     const game = await getGameFrame(page);
     await page.getByRole('button', { name: 'Start the playtest' }).click();
@@ -254,10 +255,10 @@ describe('the app', () => {
     await menu.getByText('Replays').waitFor();
     await page.mouse.move(20, box.y + 200, { steps: 5 });
     await menu.getByText('Replays').waitFor({ state: 'hidden' });
-    await page.mouse.move(300, box.y + 200, { steps: 5 });
+    await page.mouse.move(200, box.y + 200, { steps: 5 });
     await page.mouse.up();
     await menu.getByText('Replays').waitFor();
-    expect((await menu.boundingBox())?.width).toBeCloseTo(300, -1);
+    expect((await menu.boundingBox())?.width).toBeCloseTo(200, -1);
   });
 
   it('gives a game no way out', async () => {
