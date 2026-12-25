@@ -2,7 +2,7 @@ import { GameView, type StudioHost } from '@boardgame-studio/studio-pages';
 import { StrictMode, useMemo, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import type { GameBridge } from '../../shared/bridge.js';
-import { AppSettings, SettingsButton } from '../settings.js';
+import { AppSettings } from './settings.js';
 import { GameMenu, PAGES, PlannedPage, type PageId } from './pages.js';
 import '@boardgame-studio/studio-pages/style.css';
 import './style.css';
@@ -25,22 +25,13 @@ const host: StudioHost = {
 
 /** The game stays loaded behind the other pages, so that a match goes on. */
 function Game({ id }: { id: string }) {
-  const [shown, setShown] = useState<PageId | 'settings'>('playtest');
+  const [shown, setShown] = useState<PageId>('playtest');
   const withMenu = useMemo((): StudioHost => {
     const page = PAGES.find((page) => page.id === shown);
     return {
       ...host,
       section: shown === 'replays' ? 'replays' : 'playtest',
       menu: <GameMenu shown={shown} onShow={setShown} />,
-      settingsLink: (
-        <SettingsButton
-          isCurrent={shown === 'settings'}
-          onOpen={() => {
-            // The cog closes the settings too.
-            setShown(shown === 'settings' ? 'playtest' : 'settings');
-          }}
-        />
-      ),
       ...(shown === 'settings' && { page: <AppSettings /> }),
       ...(page && 'plan' in page && { page: <PlannedPage page={page} /> }),
     };

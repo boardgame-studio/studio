@@ -203,35 +203,46 @@ describe('the app', () => {
 
   it('stores the key for uploads where bgs finds it, and never shows it', async () => {
     const studio = await startStudio([createGame()]);
-    const { list, home } = studio;
-    const file = path.join(home, '.env');
-    await list.getByRole('button', { name: 'Settings', exact: true }).click();
-    await list.getByLabel('Upload key').fill('something else');
-    await list.getByRole('button', { name: 'Store key' }).click();
-    await list
-      .getByRole('alert')
-      .getByText(/not an upload key/)
-      .waitFor();
-    expect(existsSync(file)).toBe(false);
-    await list.getByLabel('Upload key').fill('BGS_UPLOAD_KEY=bgs_upload_test');
-    await list.getByRole('button', { name: 'Store key' }).click();
-    await list.getByText(/^A key is stored/).waitFor();
-    expect(readFileSync(file, 'utf8')).toContain('BGS_UPLOAD_KEY=bgs_upload_test');
-    expect(await list.getByLabel('Upload key').inputValue()).toBe('');
-    expect(await list.content()).not.toContain('bgs_upload_test');
-    await list.getByRole('button', { name: 'Games' }).click();
-
-    // The same settings are in the bar of a game, and a match goes on behind them.
+    const file = path.join(studio.home, '.env');
     const page = await openGame(studio, '');
     const game = await getGameFrame(page);
     await page.getByRole('button', { name: 'Start the playtest' }).click();
     await game.getByRole('button', { name: /roll/i }).click();
-    await page.getByRole('button', { name: 'Settings', exact: true }).click();
+    const menu = page.getByRole('navigation', { name: 'Pages of the game' });
+    await menu.getByRole('button', { name: 'Settings' }).click();
+    await page.getByLabel('Upload key').fill('something else');
+    await page.getByRole('button', { name: 'Store key' }).click();
+    await page
+      .getByRole('alert')
+      .getByText(/not an upload key/)
+      .waitFor();
+    expect(existsSync(file)).toBe(false);
+    await page.getByLabel('Upload key').fill('BGS_UPLOAD_KEY=bgs_upload_test');
+    await page.getByRole('button', { name: 'Store key' }).click();
+    await page.getByText(/^A key is stored/).waitFor();
+    expect(readFileSync(file, 'utf8')).toContain('BGS_UPLOAD_KEY=bgs_upload_test');
+    expect(await page.getByLabel('Upload key').inputValue()).toBe('');
+    expect(await page.content()).not.toContain('bgs_upload_test');
     await page.getByRole('button', { name: 'Remove key' }).click();
     await page.getByText('No key is stored.').waitFor();
     expect(readFileSync(file, 'utf8')).not.toContain('bgs_upload_test');
-    await page.getByRole('button', { name: 'Settings', exact: true }).click();
+    // The match went on behind the settings.
+    await menu.getByRole('button', { name: 'Playtest' }).click();
     await page.getByRole('button', { name: 'Undo' }).click();
+  });
+
+  it('shows only the icons of the menu when the designer wants, and remembers it', async () => {
+    const page = await openGame(await startStudio([createGame()]), '');
+    await getGameFrame(page);
+    const menu = page.getByRole('navigation', { name: 'Pages of the game' });
+    await menu.getByText('Replays').waitFor();
+    await menu.getByRole('button', { name: 'Show only the icons of the menu' }).click();
+    await menu.getByText('Replays').waitFor({ state: 'hidden' });
+    await page.reload();
+    await menu.getByRole('button', { name: 'Replays' }).click();
+    await page.getByRole('heading', { name: 'Replays' }).waitFor();
+    await menu.getByRole('button', { name: 'Show the names of the menu' }).click();
+    await menu.getByText('Replays').waitFor();
   });
 
   it('gives a game no way out', async () => {

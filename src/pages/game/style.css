@@ -57,3 +57,18 @@
   font-size: 13px;
   color: var(--text);
 }
+
+/* What the settings will have too. */
+.settings-page section.card {
+  color: var(--quiet);
+}
+
+.settings-page section h3 {
+  margin: 0 0 8px;
+  font-size: 17px;
+}
+
+.settings-page section ul {
+  margin: 0;
+  padding-left: 20px;
+}

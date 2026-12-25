@@ -9,11 +9,6 @@ const bridge: ListBridge = {
   removeFolder: (folder) => ipcRenderer.invoke('remove-folder', folder),
   openGame: (folder, trust) => ipcRenderer.invoke('open-game', folder, trust),
   stopGame: (folder) => ipcRenderer.invoke('stop-game', folder),
-  readSettings: () => ipcRenderer.invoke('read-settings'),
-  changeSettings: (change) => ipcRenderer.invoke('change-settings', change),
-  setKey: (name, key) => ipcRenderer.invoke('set-key', name, key),
-  removeKey: (name) => ipcRenderer.invoke('remove-key', name),
-  openWebsite: (url) => ipcRenderer.invoke('open-website', url),
   onShown: (listener) => {
     const listen = () => {
       listener();

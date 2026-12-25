@@ -10,7 +10,7 @@ import { KEY_NAMES, localSettingsSchema, type KeyName } from '@boardgame-studio/
 import type { SettingsAnswer } from '../shared/bridge.js';
 
 /**
- * Answers what every page of the app can ask: the settings and the keys, which `bgs` reads too, and
+ * Answers what the page around a game asks: the settings and the keys, which `bgs` reads too, and
  * opening a website. A key goes into the store, and no answer contains one.
  */
 export function answerSettings(contents: WebContents): void {

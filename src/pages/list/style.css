@@ -1,8 +1,4 @@
 /* The rest of the style is in @boardgame-studio/studio-pages. */
-.games[hidden] {
-  display: none;
-}
-
 .overlay {
   position: fixed;
   inset: 0;

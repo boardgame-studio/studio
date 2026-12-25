@@ -29,18 +29,8 @@ export type SettingsAnswer =
   | { readonly ok: true; readonly info: SettingsInfo }
   | { readonly ok: false; readonly problem: string };
 
-/** For every page of the app. */
-export interface SettingsBridge {
-  readSettings(): Promise<SettingsAnswer>;
-  changeSettings(change: Partial<LocalSettings>): Promise<SettingsAnswer>;
-  setKey(name: KeyName, key: string): Promise<SettingsAnswer>;
-  removeKey(name: KeyName): Promise<SettingsAnswer>;
-  /** Opens a website in the browser of the designer. */
-  openWebsite(url: string): Promise<void>;
-}
-
 /** For the page with the list of games. */
-export interface ListBridge extends SettingsBridge {
+export interface ListBridge {
   readList(): Promise<ListAnswer>;
   /** Asks for a folder, and adds it. It is fine when the designer chooses none. */
   addFolder(): Promise<Answer>;
@@ -55,7 +45,13 @@ export interface ListBridge extends SettingsBridge {
 }
 
 /** For the page around a game. The game itself does not get it. */
-export interface GameBridge extends SettingsBridge {
+export interface GameBridge {
+  readSettings(): Promise<SettingsAnswer>;
+  changeSettings(change: Partial<LocalSettings>): Promise<SettingsAnswer>;
+  setKey(name: KeyName, key: string): Promise<SettingsAnswer>;
+  removeKey(name: KeyName): Promise<SettingsAnswer>;
+  /** Opens a website in the browser of the designer. */
+  openWebsite(url: string): Promise<void>;
   /** Returns to the list. The game goes on. */
   showList(): Promise<void>;
   /** Ends the page of a game that does not answer. An endless loop would continue without it. */

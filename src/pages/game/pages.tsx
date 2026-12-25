@@ -3,17 +3,20 @@ import {
   FlaskConical,
   History,
   Package,
+  PanelLeftClose,
+  PanelLeftOpen,
   Play,
+  Settings,
   Sparkles,
   type LucideIcon,
 } from 'lucide-react';
-import type { ReactNode } from 'react';
+import { useState, type ReactNode } from 'react';
 
 interface MenuPage {
   readonly id: string;
   readonly title: string;
   readonly icon: LucideIcon;
-  /** What a page that does not exist yet will do. The pages without it are parts of `GameView`. */
+  /** What a page that does not exist yet will do. The pages without it exist. */
   readonly plan?: {
     readonly lead: string;
     readonly points: readonly string[];
@@ -89,34 +92,49 @@ export const PAGES = [
       ],
     },
   },
+  { id: 'settings', title: 'Settings', icon: Settings },
 ] as const satisfies readonly MenuPage[];
 
 export type PageId = (typeof PAGES)[number]['id'];
 
+/** Remembers that the menu shows only its icons. */
+const COLLAPSED = 'studio:menu-collapsed';
+
 /** Leads to the pages of the game. */
-export function GameMenu({
-  shown,
-  onShow,
-}: {
-  /** The page that shows, which can be the settings. */
-  shown: PageId | 'settings';
-  onShow: (page: PageId) => void;
-}) {
+export function GameMenu({ shown, onShow }: { shown: PageId; onShow: (page: PageId) => void }) {
+  const [isCollapsed, setCollapsed] = useState(() => localStorage.getItem(COLLAPSED) !== null);
+  const toggle = isCollapsed ? 'Show the names of the menu' : 'Show only the icons of the menu';
+  const ToggleIcon = isCollapsed ? PanelLeftOpen : PanelLeftClose;
   return (
-    <nav className="menu" aria-label="Pages of the game">
+    <nav className={isCollapsed ? 'menu collapsed' : 'menu'} aria-label="Pages of the game">
+      <button
+        type="button"
+        className="collapse"
+        aria-label={toggle}
+        title={toggle}
+        onClick={() => {
+          if (isCollapsed) localStorage.removeItem(COLLAPSED);
+          else localStorage.setItem(COLLAPSED, 'yes');
+          setCollapsed(!isCollapsed);
+        }}
+      >
+        <ToggleIcon aria-hidden />
+      </button>
       {PAGES.map((page) => {
         const { id, title, icon: Icon } = page;
         const button = (
           <button
             key={id}
             type="button"
+            aria-label={title}
+            title={isCollapsed ? title : undefined}
             aria-current={id === shown ? 'page' : undefined}
             onClick={() => {
               onShow(id);
             }}
           >
             <Icon aria-hidden />
-            {title}
+            <span className="name">{title}</span>
             {'plan' in page && <span className="soon">Soon</span>}
           </button>
         );

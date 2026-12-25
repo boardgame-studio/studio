@@ -11,7 +11,6 @@ import type { Answer, ListAnswer, OpenAnswer } from '../shared/bridge.js';
 import { BACKGROUND, GameViews } from './game-views.js';
 import { answerWithPage } from './pages.js';
 import { readList } from './read-list.js';
-import { answerSettings } from './settings.js';
 import type { TrustedFolders } from './trust.js';
 
 /** The address of the pages of the app that belong to no game. */
@@ -65,7 +64,6 @@ export class MainWindow {
       event.preventDefault();
     });
     this.#answerList();
-    answerSettings(contents);
     void contents.loadURL(`${ORIGIN}/list.html`);
   }
 
