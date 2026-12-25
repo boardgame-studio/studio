@@ -3,14 +3,13 @@ import {
   FlaskConical,
   History,
   Package,
-  PanelLeftClose,
-  PanelLeftOpen,
   Play,
   Settings,
   Sparkles,
   type LucideIcon,
 } from 'lucide-react';
-import { useState, type ReactNode } from 'react';
+import { SidePanel } from '@boardgame-studio/studio-pages';
+import type { ReactNode } from 'react';
 
 interface MenuPage {
   readonly id: string;
@@ -97,50 +96,35 @@ export const PAGES = [
 
 export type PageId = (typeof PAGES)[number]['id'];
 
-/** Remembers that the menu shows only its icons. */
-const COLLAPSED = 'studio:menu-collapsed';
-
 /** Leads to the pages of the game. */
 export function GameMenu({ shown, onShow }: { shown: PageId; onShow: (page: PageId) => void }) {
-  const [isCollapsed, setCollapsed] = useState(() => localStorage.getItem(COLLAPSED) !== null);
-  const toggle = isCollapsed ? 'Show the names of the menu' : 'Show only the icons of the menu';
-  const ToggleIcon = isCollapsed ? PanelLeftOpen : PanelLeftClose;
   return (
-    <nav className={isCollapsed ? 'menu collapsed' : 'menu'} aria-label="Pages of the game">
-      <button
-        type="button"
-        className="collapse"
-        aria-label={toggle}
-        title={toggle}
-        onClick={() => {
-          if (isCollapsed) localStorage.removeItem(COLLAPSED);
-          else localStorage.setItem(COLLAPSED, 'yes');
-          setCollapsed(!isCollapsed);
-        }}
-      >
-        <ToggleIcon aria-hidden />
-      </button>
-      {PAGES.map((page) => {
-        const { id, title, icon: Icon } = page;
-        const button = (
-          <button
-            key={id}
-            type="button"
-            aria-label={title}
-            title={isCollapsed ? title : undefined}
-            aria-current={id === shown ? 'page' : undefined}
-            onClick={() => {
-              onShow(id);
-            }}
-          >
-            <Icon aria-hidden />
-            <span className="name">{title}</span>
-            {'plan' in page && <span className="soon">Soon</span>}
-          </button>
-        );
-        return id === 'ai-design-agent' ? [<hr key="line" />, button] : button;
-      })}
-    </nav>
+    <SidePanel name="menu" side="left" label="the menu" className="menu">
+      {(isCollapsed) => (
+        <nav aria-label="Pages of the game">
+          {PAGES.map((page) => {
+            const { id, title, icon: Icon } = page;
+            const button = (
+              <button
+                key={id}
+                type="button"
+                aria-label={title}
+                title={isCollapsed ? title : undefined}
+                aria-current={id === shown ? 'page' : undefined}
+                onClick={() => {
+                  onShow(id);
+                }}
+              >
+                <Icon aria-hidden />
+                <span className="name">{title}</span>
+                {'plan' in page && <span className="soon">Soon</span>}
+              </button>
+            );
+            return id === 'ai-design-agent' ? [<hr key="line" />, button] : button;
+          })}
+        </nav>
+      )}
+    </SidePanel>
   );
 }
 

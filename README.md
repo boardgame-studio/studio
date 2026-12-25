@@ -18,7 +18,7 @@ The list shows the same games as `bgs studio`. **Add a folder…** adds a game, 
 ## How it works
 
 - **There is one window.** A game opens inside it, above the list, and goes on when you return to the list. **Stop** ends it there.
-- **A game has the menu of a project on the platform's site.** Playtest, Replays and Settings exist. The other pages say what they will do. A match goes on while you look at them.
+- **A game has the menu of a project on the platform's site.** Playtest, Replays and Settings exist. The other pages say what they will do. A match goes on while you look at them. Drag the border of the menu to change its width; past a point, or after a double click, only its icons are left.
 - **Each game has a `bgs`, a session and a view of its own.** The app starts the `bgs` that is installed in the game, with `bgs serve` and the Node.js inside Electron. It ends with the game, with the window, and also when the app crashes.
 - **Settings are in the same menu.** The key for uploads goes to `~/.boardgame-studio/.env`, where `bgs` reads it. No page gets it back.
 - **Everything that the app makes for a game is in its folder,** in `.bgs`, with a folder for each version.

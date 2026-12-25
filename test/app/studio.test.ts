@@ -236,13 +236,28 @@ describe('the app', () => {
     await getGameFrame(page);
     const menu = page.getByRole('navigation', { name: 'Pages of the game' });
     await menu.getByText('Replays').waitFor();
-    await menu.getByRole('button', { name: 'Show only the icons of the menu' }).click();
+    const edge = page.getByRole('separator', { name: 'Edge of the menu' });
+    await edge.dblclick();
     await menu.getByText('Replays').waitFor({ state: 'hidden' });
     await page.reload();
     await menu.getByRole('button', { name: 'Replays' }).click();
     await page.getByRole('heading', { name: 'Replays' }).waitFor();
-    await menu.getByRole('button', { name: 'Show the names of the menu' }).click();
+    await edge.dblclick();
     await menu.getByText('Replays').waitFor();
+
+    // Dragging the edge far enough does the same, also over the game.
+    const box = await edge.boundingBox();
+    if (!box) throw new Error('There is no edge.');
+    await page.mouse.move(box.x + 5, box.y + 200);
+    await page.mouse.down();
+    await page.mouse.move(150, box.y + 200, { steps: 5 });
+    await menu.getByText('Replays').waitFor();
+    await page.mouse.move(20, box.y + 200, { steps: 5 });
+    await menu.getByText('Replays').waitFor({ state: 'hidden' });
+    await page.mouse.move(300, box.y + 200, { steps: 5 });
+    await page.mouse.up();
+    await menu.getByText('Replays').waitFor();
+    expect((await menu.boundingBox())?.width).toBeCloseTo(300, -1);
   });
 
   it('gives a game no way out', async () => {
