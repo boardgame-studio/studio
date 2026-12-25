@@ -1,0 +1,28 @@
+# This repository
+dist/
+test/.games/
+
+# Files of the operating system and of editors
+.DS_Store
+._*
+Thumbs.db
+Desktop.ini
+.idea/
+*.swp
+*~
+
+# Secrets and settings of one computer
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+.claude/settings.local.json
+
+# Output of tools
+node_modules/
+coverage/
+test-results/
+playwright-report/
+*.tsbuildinfo
+*.log
