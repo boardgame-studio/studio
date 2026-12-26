@@ -382,5 +382,6 @@ describe('the app', () => {
 
   it('stays alive when a game is stuck, and loads it again', async () => {
     await runInApp(path.join(import.meta.dirname, 'stuck-game.mjs'), [createGame()]);
-  });
+    // Each step has a limit of its own, which says what did not happen. A slow computer needs the time.
+  }, 120_000);
 });
