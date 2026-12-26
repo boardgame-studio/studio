@@ -3,6 +3,7 @@ import type { AddressInfo } from 'node:net';
 import { existsSync, mkdirSync, readFileSync, symlinkSync, writeFileSync } from 'node:fs';
 import { homedir } from 'node:os';
 import path from 'node:path';
+import type { Duplex } from 'node:stream';
 import { afterEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 import { findSandboxProblem, runGameProgram } from '../src/main/sandbox.js';
 import { createFolder } from './folder.js';
@@ -120,6 +121,37 @@ describe.skipIf(problem !== null)('a program of a game', () => {
       else await write(file);
       expect(existsSync(path.join(folder, file)), file).toBe(false);
     }
+  });
+
+  it('talks through its channel, and sees that a file has changed', async () => {
+    const folder = createGame();
+    mkdirSync(path.join(folder, 'client'));
+    const file = path.join(folder, 'program.mjs');
+    writeFileSync(
+      file,
+      `import fs from 'node:fs'; import net from 'node:net';
+      const channel = new net.Socket({ fd: 3, readable: true, writable: true });
+      fs.watch('client', { recursive: true }, (_event, name) => channel.write(name + ';'));
+      channel.on('data', (data) => channel.write('echo ' + data + ';'));`,
+    );
+    const { child, kill } = await runGameProgram({
+      folder,
+      args: [file],
+      cwd: folder,
+      hasChannel: true,
+    });
+    onTestFinished(kill);
+    const channel = child.stdio[3] as Duplex;
+    let said = '';
+    channel.on('data', (data: Buffer) => (said += data.toString()));
+    channel.write('hello');
+    await vi.waitFor(() => {
+      expect(said).toContain('echo hello;');
+    }, 5000);
+    await vi.waitFor(() => {
+      writeFileSync(path.join(folder, 'client/board.ts'), String(Math.random()));
+      expect(said).toContain('board.ts;');
+    }, 5000);
   });
 
   it('reaches neither the internet nor another program on this computer', async () => {

@@ -5,7 +5,11 @@ import { promisify } from 'node:util';
 import electron from 'electron';
 import { _electron, type ElectronApplication, type Frame, type Page } from 'playwright';
 import { onTestFinished } from 'vitest';
+import { findSandboxProblem } from '../../src/main/sandbox.js';
 import { createFolder } from '../folder.js';
+
+/** Why there is no sandbox on this computer, or `null`. */
+export const problem = await findSandboxProblem();
 
 const repository = path.resolve(import.meta.dirname, '../..');
 const bgs = path.join(repository, 'node_modules/@boardgame-studio/studio-cli/dist/main.js');
@@ -54,7 +58,9 @@ function createHome(folders: readonly string[]) {
 
 /** Starts a program that starts the app itself. Throws when it fails. */
 export async function runInApp(program: string, folders: readonly string[]): Promise<void> {
-  const { env } = createHome(folders);
+  const { env: own } = createHome(folders);
+  // So that the program finds the same dialogs on each system.
+  const env = { ...own, STUDIO_SANDBOX: 'off' };
   // In Node.js, the package is the path of the program.
   await promisify(execFile)(electron as unknown as string, [program], { env, timeout: 110_000 });
 }
@@ -89,11 +95,11 @@ export async function waitForGame(
   return page;
 }
 
-/** Opens a game that is not trusted yet. */
+/** Opens a game. Where there is no sandbox, it is not trusted yet. */
 export const openGame = ({ app, list }: Studio, name: string): Promise<Page> =>
   waitForGame(app, async () => {
     await list.getByRole('button', { name: `Open ${name}` }).click();
-    await list.getByRole('button', { name: 'Trust and open' }).click();
+    if (problem !== null) await list.getByRole('button', { name: 'Trust and open' }).click();
   });
 
 /** The page of the game itself, when it has loaded. */
