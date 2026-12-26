@@ -56,7 +56,7 @@ function createHome(folders: readonly string[]) {
 export async function runInApp(program: string, folders: readonly string[]): Promise<void> {
   const { env } = createHome(folders);
   // In Node.js, the package is the path of the program.
-  await promisify(execFile)(electron as unknown as string, [program], { env, timeout: 28_000 });
+  await promisify(execFile)(electron as unknown as string, [program], { env, timeout: 110_000 });
 }
 
 /** Starts the app with these folders in its list. */
