@@ -13,7 +13,7 @@ pnpm install
 pnpm start
 ```
 
-The list shows the same games as `bgs studio`. **Add a folder…** adds a game, or a folder with several games. When a game has no packages yet, or asks for others, the Studio offers to install them. Its core must fit the Studio. If it does not, the Studio says what to update.
+The list shows the same games as `bgs studio`. **New game…** makes one from a small dice game, with the `bgs create` that the app brings, in a new folder of the place that you choose. **Add a folder…** adds a game, or a folder with several games. When a game has no packages yet, or asks for others, the Studio offers to install them. Its core must fit the Studio. If it does not, the Studio says what to update.
 
 ## How it works
 

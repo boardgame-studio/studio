@@ -41,11 +41,23 @@ export type SettingsAnswer =
   | { readonly ok: true; readonly info: SettingsInfo }
   | { readonly ok: false; readonly problem: string };
 
+/** Where new games go, as a complete path. */
+export type PlaceAnswer =
+  { readonly ok: true; readonly place: string } | { readonly ok: false; readonly problem: string };
+
+export type CreateAnswer =
+  { readonly ok: true; readonly folder: string } | { readonly ok: false; readonly problem: string };
+
 /** For the page with the list of games. */
 export interface ListBridge {
   readList(): Promise<ListAnswer>;
   /** Asks for a folder, and adds it. It is fine when the designer chooses none. */
   addFolder(): Promise<Answer>;
+  readPlace(): Promise<PlaceAnswer>;
+  /** Asks where new games go. It stays as it is when the designer chooses nothing. */
+  choosePlace(): Promise<PlaceAnswer>;
+  /** Makes a small game to start from, in a new folder at that place, and adds it to the list. */
+  createGame(name: string): Promise<CreateAnswer>;
   /** Forgets a folder. Its files stay as they are. */
   removeFolder(folder: string): Promise<Answer>;
   /**

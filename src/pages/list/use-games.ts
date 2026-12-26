@@ -17,6 +17,8 @@ export interface GamesState {
   /** The game that gets its packages now, and how far it is, or `null`. */
   readonly installing: { readonly folder: string; readonly text: string } | null;
   readonly add: () => void;
+  /** Makes a game, installs its packages and opens it. Gives a problem, or `null`. */
+  readonly create: (name: string) => Promise<string | null>;
   readonly remove: (folder: string) => void;
   readonly open: (folder: string, how?: { trust?: boolean; asItIs?: boolean }) => void;
   /** Installs the packages of a game, and opens it. */
@@ -91,6 +93,19 @@ export function useGames(studio: ListBridge): GamesState {
     },
     [studio, open, load],
   );
+  const create = async (name: string) => {
+    const answer = await studio.createGame(name);
+    if (!answer.ok) return answer.problem;
+    const { folder } = answer;
+    await load();
+    // Without a sandbox, the designer must trust the packages first.
+    const opened = await studio.openGame(folder, false, false);
+    if (opened.ok) return null;
+    if ('asksTrust' in opened) setAsking(folder);
+    else if ('asksPackages' in opened) void install(folder);
+    else setError(opened.problem);
+    return null;
+  };
   useEffect(
     () =>
       studio.onInstallProgress((text) => {
@@ -108,6 +123,7 @@ export function useGames(studio: ListBridge): GamesState {
     unready,
     installing,
     add: () => void change(studio.addFolder()),
+    create,
     remove: (folder) => void change(studio.removeFolder(folder)),
     open: (folder, { trust, asItIs } = {}) => void open(folder, trust, asItIs),
     install: (folder) => void install(folder),

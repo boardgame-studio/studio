@@ -3,6 +3,7 @@ import { TopBar } from '@boardgame-studio/studio-pages';
 import { AlertDialog } from 'radix-ui';
 import type { ReactNode } from 'react';
 import type { ListBridge } from '../../shared/bridge.js';
+import { NewGame } from './new-game.js';
 import { useGames, type GamesState } from './use-games.js';
 
 /** The list of all games of the designer. */
@@ -20,9 +21,12 @@ export function GamesPage({ studio }: { studio: ListBridge }) {
       <main className="games">
         <div className="folder">
           <h1>Games</h1>
-          <button type="button" onClick={state.add}>
-            Add a folder…
-          </button>
+          <div className="actions">
+            <button type="button" onClick={state.add}>
+              Add a folder…
+            </button>
+            <NewGame studio={studio} create={state.create} />
+          </div>
         </div>
         {error !== null && (
           <pre role="alert" className="problem">
@@ -30,7 +34,9 @@ export function GamesPage({ studio }: { studio: ListBridge }) {
           </pre>
         )}
         {folders === null && error === null && <p role="status">Looking for games…</p>}
-        {folders?.length === 0 && <p>There are no games yet. Add the folder of your first game.</p>}
+        {folders?.length === 0 && (
+          <p>There are no games yet. Make a new one, or add the folder of a game.</p>
+        )}
         {folders?.map((folder) => (
           <Folder key={folder.folder} folder={folder} state={state} />
         ))}
