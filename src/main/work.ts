@@ -1,14 +1,16 @@
 import path from 'node:path';
 import { app, shell, type WebContents } from 'electron';
 import { z } from '@boardgame-studio/sdk';
-import { getVersionFolder, Problem, SettingsStore } from '@boardgame-studio/studio-project';
+import { getVersionFolder, Problem, type SettingsStore } from '@boardgame-studio/studio-project';
 import { MOST_MATCHES, MOST_THREADS, type TaskRequest, type WorkBridge } from '../shared/work.js';
 import { DesignAgent } from './agent/design-agent.js';
 import { createRunInCopy } from './agent/run-in-copy.js';
+import type { Keys } from './keys.js';
 import { GameFiles } from './game-files.js';
 import { collectTypes } from './game-types.js';
 import { answer } from './reply.js';
 import { Tasks } from './tasks.js';
+import { createUpload } from './upload.js';
 
 const text = z.string();
 const version = z.string().regex(/^\d+\.\d+\.\d+$/);
@@ -49,19 +51,29 @@ export interface Work {
 export function answerWork(
   contents: WebContents,
   folder: string,
-  /** Asks the designer, when it is not clear yet. */
-  mayUpload: () => Promise<boolean>,
+  settings: SettingsStore,
+  keys: Keys,
 ): Work {
   const files = new GameFiles(folder);
   const send = (name: 'onTask' | 'onAgent', value: unknown) => {
     if (!contents.isDestroyed()) contents.send(`work:${name}`, value);
   };
-  const tasks = new Tasks(folder, (task) => {
-    send('onTask', task);
-  });
-  const agent = new DesignAgent(folder, new SettingsStore(), createRunInCopy(folder), (state) => {
-    send('onAgent', state);
-  });
+  const tasks = new Tasks(
+    folder,
+    (task) => {
+      send('onTask', task);
+    },
+    createUpload(folder, settings, keys),
+  );
+  const agent = new DesignAgent(
+    folder,
+    settings,
+    () => keys.read('anthropic'),
+    createRunInCopy(folder),
+    (state) => {
+      send('onAgent', state);
+    },
+  );
   let unsaved = 0;
   const handle = (name: keyof WorkBridge, action: (...values: unknown[]) => unknown) => {
     answer(contents, `work:${name}`, action);
@@ -112,12 +124,8 @@ export function answerWork(
   });
 
   handle('readTask', () => tasks.last);
-  handle('startTask', async (value) => {
-    const request = requestSchema.parse(value);
-    if (request.kind.startsWith('upload') && !(await mayUpload())) {
-      throw new Problem('Nothing was uploaded, because the folder of the game is not trusted.');
-    }
-    tasks.start(request);
+  handle('startTask', (value) => {
+    tasks.start(requestSchema.parse(value));
     return null;
   });
   handle('cancelTask', () => {

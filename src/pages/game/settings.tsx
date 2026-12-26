@@ -18,6 +18,9 @@ const api: SettingsApi = {
   removeKey: async (name) => {
     await read(studio.removeKey(name));
   },
+  moveKey: async (name) => {
+    await read(studio.moveKey(name));
+  },
 };
 
 /** The settings of the designer, for all games. */

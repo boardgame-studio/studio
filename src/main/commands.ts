@@ -71,19 +71,17 @@ export function runNode(
     hasChannel = false,
   }: {
     readonly input?: 'pipe' | 'ignore';
-    /** Instead of the environment of the app, for code that the designer did not write. */
-    readonly own?: Readonly<Record<string, string>>;
+    /** Added to the environment, which loses everything that looks like a secret. */
+    readonly own: Readonly<Record<string, string>>;
     /** Adds a pipe in both directions, after the three usual ones. */
     readonly hasChannel?: boolean;
-  } = {},
+  },
 ): ChildProcess {
-  const given = own
-    ? Object.fromEntries(
-        Object.entries(process.env).filter(
-          ([name]) => !/^(?:ANTHROPIC|BGS)_|KEY|TOKEN|SECRET|PASSWORD/i.test(name),
-        ),
-      )
-    : process.env;
+  const given = Object.fromEntries(
+    Object.entries(process.env).filter(
+      ([name]) => !/^(?:ANTHROPIC|BGS)_|KEY|TOKEN|SECRET|PASSWORD/i.test(name),
+    ),
+  );
   const env: NodeJS.ProcessEnv = { ...given, ...own, ELECTRON_RUN_AS_NODE: '1', NO_COLOR: '1' };
   delete env.FORCE_COLOR;
   return spawn(process.execPath, args, {

@@ -35,6 +35,7 @@ async function startAgent(
   const agent = new DesignAgent(
     folder,
     new SettingsStore(createFolder(), {}),
+    () => Promise.resolve(null),
     run,
     () => undefined,
     () => new Anthropic({ apiKey: 'test', baseURL: url, maxRetries: 0 }),
