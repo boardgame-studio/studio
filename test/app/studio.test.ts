@@ -334,6 +334,7 @@ describe('the app', () => {
     await store.click();
     await page.getByText(/^A key is stored/).waitFor();
     await form.getByText(/keeps it encrypted/).waitFor();
+    await form.getByText('Key stored and encrypted').waitFor();
     expect(readFileSync(file, 'utf8')).toContain('"platform"');
     expect(readFileSync(file, 'utf8')).not.toContain('bgs_upload_test');
     expect(existsSync(plain)).toBe(false);
