@@ -17,6 +17,9 @@ function listen(channel: string, listener: (value: string) => void): () => void 
 const bridge: ListBridge = {
   readList: () => ipcRenderer.invoke('read-list'),
   addFolder: () => ipcRenderer.invoke('add-folder'),
+  readPlace: () => ipcRenderer.invoke('read-place'),
+  choosePlace: () => ipcRenderer.invoke('choose-place'),
+  createGame: (name) => ipcRenderer.invoke('create-game', name),
   removeFolder: (folder) => ipcRenderer.invoke('remove-folder', folder),
   openGame: (folder, trust, asItIs) => ipcRenderer.invoke('open-game', folder, trust, asItIs),
   installPackages: (folder) => ipcRenderer.invoke('install-packages', folder),

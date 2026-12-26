@@ -8,7 +8,14 @@ import {
   type WebContents,
 } from 'electron';
 import { type Library, Problem, type SettingsStore } from '@boardgame-studio/studio-project';
-import type { Answer, ListAnswer, OpenAnswer } from '../shared/bridge.js';
+import type {
+  Answer,
+  CreateAnswer,
+  ListAnswer,
+  OpenAnswer,
+  PlaceAnswer,
+} from '../shared/bridge.js';
+import { createGame, GamesPlace } from './create-game.js';
 import { BACKGROUND, GameViews } from './game-views.js';
 import type { Keys } from './keys.js';
 import { checkPackages, installPackages } from './packages.js';
@@ -42,6 +49,7 @@ export class MainWindow {
   readonly #library: Library;
   readonly #trusted: TrustedFolders;
   readonly #games: GameViews;
+  readonly #place = new GamesPlace(app.getPath('userData'));
   /** Cancels the installation that runs, or `null`. */
   #installing: AbortController | null = null;
 
@@ -107,6 +115,22 @@ export class MainWindow {
       const [folder] = filePaths;
       if (folder !== undefined) this.#library.add(folder);
       return { ok: true };
+    });
+    this.#handle('read-place', (): PlaceAnswer => ({ ok: true, place: this.#place.folder }));
+    this.#handle('choose-place', async (): Promise<PlaceAnswer> => {
+      const { filePaths } = await dialog.showOpenDialog(this.window, {
+        title: 'Where do new games go?',
+        buttonLabel: 'Choose',
+        properties: ['openDirectory', 'createDirectory'],
+      });
+      const [folder] = filePaths;
+      if (folder !== undefined) await this.#place.choose(folder);
+      return { ok: true, place: this.#place.folder };
+    });
+    this.#handle('create-game', async (_event, name): Promise<CreateAnswer> => {
+      const folder = await createGame(this.#place.folder, typeof name === 'string' ? name : '');
+      this.#library.add(folder);
+      return { ok: true, folder };
     });
     this.#handle('remove-folder', (_event, folder): Answer => {
       if (typeof folder === 'string') this.#library.remove(folder);
@@ -183,7 +207,7 @@ export class MainWindow {
   }
 
   /** Answers with the text of a problem. An error would arrive without its own words. */
-  #handle<A extends OpenAnswer | ListAnswer>(
+  #handle<A extends OpenAnswer | ListAnswer | PlaceAnswer | CreateAnswer>(
     channel: string,
     action: (event: IpcMainInvokeEvent, ...values: unknown[]) => A | Promise<A>,
   ): void {

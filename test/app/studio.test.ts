@@ -64,6 +64,30 @@ describe('the app', () => {
     }, 5000);
   });
 
+  it.skipIf(problem !== null)('makes a new game, and installs its packages', async () => {
+    // It has none of the packages, so the installation ends with a problem.
+    const registry = await startFakeRegistry([]);
+    const { app, list } = await startStudio([], { STUDIO_REGISTRY: registry });
+    const place = createFolder();
+    await app.evaluate(({ dialog }, folder) => {
+      dialog.showOpenDialog = () => Promise.resolve({ canceled: false, filePaths: [folder] });
+    }, place);
+    await list.getByRole('button', { name: 'New game…' }).click();
+    await list.getByRole('button', { name: 'Choose another place' }).click();
+    await list.getByLabel('Name').fill('Cave Café');
+    const folder = path.join(place, 'cave-cafe');
+    await list.getByText(folder).waitFor();
+    await list.getByRole('button', { name: 'Create and open' }).click();
+    await list.getByText('does not exist').waitFor();
+    await list.getByRole('heading', { name: 'Cave Café' }).waitFor();
+    expect(existsSync(path.join(folder, 'game.json'))).toBe(true);
+
+    await list.getByRole('button', { name: 'New game…' }).click();
+    await list.getByLabel('Name').fill('Cave cafe');
+    await list.getByRole('button', { name: 'Create and open' }).click();
+    await list.getByRole('dialog').getByText('exists already').waitFor();
+  });
+
   it.skipIf(problem !== null)('installs the packages of a game before it opens', async () => {
     const cli = '@boardgame-studio/studio-cli';
     const registry = await startFakeRegistry([
