@@ -46,7 +46,12 @@ export interface Work {
 }
 
 /** Answers the pages Code, Builds, Simulation Lab and AI Design Agent of a game. */
-export function answerWork(contents: WebContents, folder: string): Work {
+export function answerWork(
+  contents: WebContents,
+  folder: string,
+  /** Asks the designer, when it is not clear yet. */
+  mayUpload: () => Promise<boolean>,
+): Work {
   const files = new GameFiles(folder);
   const send = (name: 'onTask' | 'onAgent', value: unknown) => {
     if (!contents.isDestroyed()) contents.send(`work:${name}`, value);
@@ -107,8 +112,12 @@ export function answerWork(contents: WebContents, folder: string): Work {
   });
 
   handle('readTask', () => tasks.last);
-  handle('startTask', (request) => {
-    tasks.start(requestSchema.parse(request));
+  handle('startTask', async (value) => {
+    const request = requestSchema.parse(value);
+    if (request.kind.startsWith('upload') && !(await mayUpload())) {
+      throw new Problem('Nothing was uploaded, because the folder of the game is not trusted.');
+    }
+    tasks.start(request);
     return null;
   });
   handle('cancelTask', () => {

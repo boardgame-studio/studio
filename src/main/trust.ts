@@ -2,8 +2,8 @@ import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from '
 import path from 'node:path';
 
 /**
- * The game folders whose code the designer trusts. Opening a game runs its code and the packages
- * that it has installed, with all permissions of the designer.
+ * The game folders whose code the designer trusts. That code runs with all permissions of the
+ * designer when there is no sandbox, and when it uploads something.
  */
 export class TrustedFolders {
   readonly #file: string;

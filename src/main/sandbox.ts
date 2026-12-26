@@ -17,6 +17,8 @@ export interface GameProgram {
   readonly cwd: string;
   /** The game whose installed packages a copy uses. */
   readonly packagesOf?: string;
+  /** Adds a pipe in both directions, `child.stdio[3]`. A program has no other way to be reached. */
+  readonly hasChannel?: boolean;
 }
 
 export interface Program {
@@ -72,6 +74,7 @@ export function findSandboxProblem(): Promise<string | null> {
 }
 
 async function prepare(): Promise<string | null> {
+  if (process.env.STUDIO_SANDBOX === 'off') return 'The sandbox is switched off.';
   if (process.platform === 'win32') return 'The sandbox does not work on Windows yet.';
   if (!SandboxManager.isSupportedPlatform()) return 'The sandbox does not work on this system.';
   const { errors } = SandboxManager.checkDependencies();
@@ -79,7 +82,13 @@ async function prepare(): Promise<string | null> {
   const home = await createHome();
   try {
     await SandboxManager.initialize({
-      network: { allowedDomains: [], deniedDomains: [] },
+      network: {
+        allowedDomains: [],
+        deniedDomains: [],
+        // Without it, `bgs serve` does not see on macOS that a file has changed. It tells a program
+        // the names of files that change elsewhere, but not what is in them.
+        allowMachLookup: ['com.apple.FSEvents'],
+      },
       filesystem: { denyRead: [], allowWrite: [], denyWrite: [] },
     });
     // Some systems have the programs, and still refuse to lock one in.
@@ -109,7 +118,12 @@ export async function runGameProgram(program: GameProgram): Promise<Program> {
   const home = await createHome();
   const clean = () => void rm(home, { recursive: true, force: true, maxRetries: 3 });
   if (problem !== null) {
-    const child = runNode(program.args, program.cwd, 'ignore', { BGS_HOME: home });
+    const child = runNode(program.args, program.cwd, {
+      input: 'pipe',
+      own: { BGS_HOME: home },
+      hasChannel: program.hasChannel === true,
+    });
+    child.stdin?.on('error', () => undefined);
     child.once('close', clean).once('error', clean);
     return {
       child,
@@ -125,6 +139,7 @@ export async function runGameProgram(program: GameProgram): Promise<Program> {
       home,
       read: listReadable(program),
       write: await prepareWritable(program),
+      hasChannel: program.hasChannel === true,
     });
     // It can end before it reads its input.
     child.stdin?.on('error', () => undefined);
@@ -154,6 +169,7 @@ async function startInside(program: {
   readonly home: string;
   readonly read: readonly string[];
   readonly write: readonly string[];
+  readonly hasChannel?: boolean;
 }): Promise<ChildProcess> {
   const { home } = program;
   const env: NodeJS.ProcessEnv = {
@@ -192,7 +208,7 @@ async function startInside(program: {
   const child = spawn(file, args, {
     cwd: program.cwd,
     env: { ...pickChanged(given), ...env },
-    stdio: ['pipe', 'pipe', 'pipe'],
+    stdio: ['pipe', 'pipe', 'pipe', ...(program.hasChannel ? (['pipe'] as const) : [])],
     // A group of its own, so that the app can end the program with everything around it.
     detached: true,
   });

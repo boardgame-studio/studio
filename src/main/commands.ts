@@ -59,15 +59,23 @@ function findTestRoot(folder: string): string | null {
 }
 
 /**
- * Runs a program of a game with the Node.js inside Electron, so nobody has to install one. This runs
- * code from the game folder, so the designer must trust it.
+ * Runs a program of a game with the Node.js inside Electron, so nobody has to install one. It runs
+ * outside the sandbox, so the designer must trust the code of the game.
  */
 export function runNode(
   args: readonly string[],
   cwd: string,
-  input: 'pipe' | 'ignore' = 'ignore',
-  /** Instead of the environment of the app, for code that the designer did not write. */
-  own?: Readonly<Record<string, string>>,
+  {
+    input = 'ignore',
+    own,
+    hasChannel = false,
+  }: {
+    readonly input?: 'pipe' | 'ignore';
+    /** Instead of the environment of the app, for code that the designer did not write. */
+    readonly own?: Readonly<Record<string, string>>;
+    /** Adds a pipe in both directions, after the three usual ones. */
+    readonly hasChannel?: boolean;
+  } = {},
 ): ChildProcess {
   const given = own
     ? Object.fromEntries(
@@ -81,7 +89,7 @@ export function runNode(
   return spawn(process.execPath, args, {
     cwd,
     env,
-    stdio: [input, 'pipe', 'pipe'],
+    stdio: [input, 'pipe', 'pipe', ...(hasChannel ? (['pipe'] as const) : [])],
     windowsHide: true,
   });
 }

@@ -1,5 +1,5 @@
 import { execFileSync } from 'node:child_process';
-import { existsSync, readdirSync, readFileSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import path from 'node:path';
@@ -9,6 +9,7 @@ import {
   createGame,
   getGameFrame,
   openGame,
+  problem,
   runInApp,
   startStudio,
   waitForGame,
@@ -28,9 +29,9 @@ const readVersion = (folder: string) =>
   ).version ?? '0.0.0';
 
 describe('the app', () => {
-  it('asks before it runs a game, and only once', async () => {
+  it('asks before it runs a game without a sandbox, and only once', async () => {
     const folder = createGame();
-    const studio = await startStudio([folder]);
+    const studio = await startStudio([folder], { STUDIO_SANDBOX: 'off' });
     const { app, list, home } = studio;
     await list.getByRole('button', { name: /^Open / }).click();
     await list.getByText('Do you trust this folder?').waitFor();
@@ -39,7 +40,10 @@ describe('the app', () => {
     expect(findProcesses(folder)).toEqual([]);
     expect(existsSync(path.join(home, 'trusted-folders.json'))).toBe(false);
 
-    const page = await openGame(studio, '');
+    const page = await waitForGame(app, async () => {
+      await list.getByRole('button', { name: /^Open / }).click();
+      await list.getByRole('button', { name: 'Trust and open' }).click();
+    });
     await getGameFrame(page);
     expect(findProcesses(folder)).toHaveLength(1);
     await page.getByRole('button', { name: 'All games' }).click();
@@ -56,6 +60,36 @@ describe('the app', () => {
       expect(findProcesses(folder)).toEqual([]);
     }, 5000);
   });
+
+  it.skipIf(problem !== null)(
+    'runs a game in the sandbox without a question, and asks before an upload',
+    async () => {
+      const folder = createGame();
+      buildGame(folder);
+      const { app, list, home } = await startStudio([folder]);
+      const page = await waitForGame(app, () =>
+        list.getByRole('button', { name: /^Open / }).click(),
+      );
+      const game = await getGameFrame(page);
+      await page.getByRole('button', { name: 'Start the playtest' }).click();
+      await game.getByRole('button', { name: 'Roll' }).waitFor();
+      // The page is loaded again after a change in the code.
+      const file = path.join(folder, 'client/dom/src/board.ts');
+      writeFileSync(file, readFileSync(file, 'utf8').replaceAll("'Roll'", "'Throw'"));
+      await page.frameLocator('iframe').getByRole('button', { name: 'Throw' }).waitFor();
+
+      // It refuses, as the button does that has the focus.
+      await app.evaluate(({ dialog }) => {
+        dialog.showMessageBox = () => Promise.resolve({ response: 0, checkboxChecked: false });
+      });
+      const menu = page.getByRole('navigation', { name: 'Pages of the game' });
+      await menu.getByRole('button', { name: 'Builds' }).click();
+      await page.getByRole('button', { name: /^Upload / }).click();
+      await page.getByRole('button', { name: 'Upload it' }).click();
+      await page.getByText(/^Nothing was uploaded/).waitFor();
+      expect(existsSync(path.join(home, 'trusted-folders.json'))).toBe(false);
+    },
+  );
 
   it('shows a game inside its one window, and keeps the match while the list is open', async () => {
     const studio = await startStudio([createGame()]);

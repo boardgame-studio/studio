@@ -140,9 +140,9 @@ function TrustDialog({ game, state }: { game: GameEntry; state: GamesState }) {
           <AlertDialog.Title>Do you trust this folder?</AlertDialog.Title>
           <p className="hint">{game.folder}</p>
           <AlertDialog.Description>
-            Opening {getTitle(game)} runs the code in its folder and the packages that it has
-            installed. They can read and change your files, as any program you start. Open it only
-            when you trust the people who wrote it.
+            There is no sandbox on this computer, so opening {getTitle(game)} runs the code in its
+            folder and the packages that it has installed. They can read and change your files, as
+            any program you start. Open it only when you trust the people who wrote it.
           </AlertDialog.Description>
           <div className="actions">
             <AlertDialog.Cancel asChild>

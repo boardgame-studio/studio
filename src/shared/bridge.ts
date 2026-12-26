@@ -13,7 +13,7 @@ export type Answer = { readonly ok: true } | { readonly ok: false; readonly prob
 
 export type OpenAnswer =
   | Answer
-  /** Nothing has started. Ask, and then open the game again with `trust`. */
+  /** Nothing has started, because there is no sandbox. Ask, and then open the game again with `trust`. */
   | { readonly ok: false; readonly asksTrust: true };
 
 export type ListAnswer =

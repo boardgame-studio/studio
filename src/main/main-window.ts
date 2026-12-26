@@ -11,6 +11,7 @@ import type { Answer, ListAnswer, OpenAnswer } from '../shared/bridge.js';
 import { BACKGROUND, GameViews } from './game-views.js';
 import { answerWithPage } from './pages.js';
 import { readList } from './read-list.js';
+import { findSandboxProblem } from './sandbox.js';
 import type { TrustedFolders } from './trust.js';
 
 /** The address of the pages of the app that belong to no game. */
@@ -56,7 +57,7 @@ export class MainWindow {
       },
     });
     const { webContents: contents } = this.window;
-    this.#games = new GameViews(this.window, () => {
+    this.#games = new GameViews(this.window, trusted, () => {
       this.#showList();
     });
     contents.setWindowOpenHandler(() => ({ action: 'deny' }));
@@ -107,7 +108,10 @@ export class MainWindow {
         throw new Problem('This game is no longer in the list.');
       }
       if (trust === true) this.#trusted.add(folder);
-      if (!this.#trusted.has(folder)) return { ok: false, asksTrust: true };
+      // In the sandbox, a game can do no harm.
+      if (!this.#trusted.has(folder) && (await findSandboxProblem()) !== null) {
+        return { ok: false, asksTrust: true };
+      }
       await this.#games.open(folder);
       return { ok: true };
     });

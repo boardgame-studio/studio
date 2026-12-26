@@ -1,7 +1,10 @@
 import { createInterface } from 'node:readline';
 import { PLATFORM_VERSION, Problem } from '@boardgame-studio/studio-project';
-import { readServedGame, type ServedGame } from '@boardgame-studio/studio-protocol';
-import { findBgs, runNode } from './commands.js';
+import { readServedGame, SERVE_CHANNEL, type ServedGame } from '@boardgame-studio/studio-protocol';
+import type { Duplex } from 'node:stream';
+import { findBgs } from './commands.js';
+import { openPort } from './game-port.js';
+import { runGameProgram } from './sandbox.js';
 
 /** In milliseconds. The first start of a large game prepares its packages. */
 const LONGEST_START = 60_000;
@@ -18,31 +21,47 @@ export interface RunningGame extends ServedGame {
 }
 
 /**
- * Starts the `bgs` that is installed in a game. This runs code from the game folder, so the designer
- * must trust it. `bgs` ends when this program ends, also after a crash.
+ * Starts the `bgs` that is installed in a game, in the sandbox. Without one, the designer must trust
+ * the game. `bgs` ends when this program ends, also after a crash.
  */
 export async function serveGame(folder: string, port: number): Promise<RunningGame> {
-  const child = runNode([findBgs(folder), 'serve', folder, '--port', String(port)], folder, 'pipe');
+  const bgs = findBgs(folder);
+  const door = await openPort(port);
+  let program;
+  try {
+    program = await runGameProgram({
+      folder,
+      args: [bgs, 'serve', folder, '--port', String(door.number)],
+      cwd: folder,
+      hasChannel: true,
+    });
+  } catch (error) {
+    door.close();
+    throw error;
+  }
+  const { child } = program;
   const { stdin, stdout, stderr } = child;
-  if (!stdin || !stdout || !stderr) throw new Error('bgs has no streams.');
+  const channel = child.stdio[SERVE_CHANNEL] as Duplex | null | undefined;
+  if (!stdin || !stdout || !stderr || !channel) throw new Error('bgs has no streams.');
+  door.join(channel);
   let output = '';
   const keep = (text: string) => {
     output = (output + text).slice(-KEPT_OUTPUT);
   };
   stderr.setEncoding('utf8').on('data', keep);
-  // It can end before it reads its input.
-  stdin.on('error', () => undefined);
   const ended = new Promise<string>((resolve) => {
     child.on('close', () => {
+      door.close();
       resolve(output.trim());
     });
     child.on('error', ({ message }) => {
+      door.close();
       resolve(message);
     });
   });
   const stop = async () => {
     stdin.end();
-    const timer = setTimeout(() => child.kill('SIGKILL'), LONGEST_STOP);
+    const timer = setTimeout(program.kill, LONGEST_STOP);
     await ended;
     clearTimeout(timer);
   };
@@ -81,7 +100,7 @@ function explainEnd(words: string): string {
 
 /**
  * A port for a folder, the same each time: the browser keeps settings such as the names of players
- * by port. `bgs` uses the next free one when it is busy.
+ * by port. `openPort` takes the next free one when it is busy.
  */
 export function choosePort(folder: string): number {
   let hash = 0;
