@@ -1,0 +1,136 @@
+// What the pages Code, Builds, Simulation Lab and AI Design Agent ask of the main process.
+
+export type Reply<T> =
+  | { readonly ok: true; readonly value: T }
+  | {
+      readonly ok: false;
+      readonly problem: string;
+      /** Another program changed the file in the meantime. */
+      readonly isConflict?: true;
+    };
+
+/** A file of a game. */
+export interface GameFile {
+  /** From the folder of the game, with `/`. */
+  readonly path: string;
+  /** Another one when the content changed. */
+  readonly hash: string;
+  /** In bytes. */
+  readonly size: number;
+}
+
+export type Change = 'patch' | 'minor' | 'major' | 'keep';
+
+/** What `bgs` or the tests of the game can do for a page. */
+export type TaskRequest =
+  | { readonly kind: 'build'; readonly change: Change }
+  | { readonly kind: 'test' }
+  | {
+      readonly kind: 'simulate';
+      readonly matches: number;
+      /** One for each seat. */
+      readonly bots: readonly string[];
+      readonly seed: string | null;
+      readonly rotate: boolean;
+    }
+  /** Sends a build to the platform. */
+  | { readonly kind: 'upload-build'; readonly version: string }
+  /** Sends a result of the Simulation Lab to the platform. */
+  | { readonly kind: 'upload-result'; readonly version: string; readonly name: string };
+
+export interface Task {
+  readonly id: number;
+  readonly request: TaskRequest;
+  readonly status: 'running' | 'complete' | 'cancelled' | 'failed';
+  /** What it printed. */
+  readonly log: string;
+  /** How far a simulation is, such as `40 of 1000 matches, 4%`. */
+  readonly progress: string | null;
+  /** The build that it made, by its version. */
+  readonly build: string | null;
+  /** The result of a simulation that it wrote. */
+  readonly result: { readonly version: string; readonly name: string } | null;
+  /** The page on the platform, after an upload. */
+  readonly page: string | null;
+}
+
+/** A line of a change. */
+export interface DiffLine {
+  readonly kind: 'same' | 'added' | 'removed' | 'gap';
+  readonly text: string;
+  /** Its number in the new file, or in the old one for a removed line. */
+  readonly number: number | null;
+}
+
+export interface FileChange {
+  readonly path: string;
+  readonly kind: 'added' | 'changed' | 'deleted';
+  readonly added: number;
+  readonly removed: number;
+  readonly lines: readonly DiffLine[];
+}
+
+/** What happened in the conversation, from the first to the last. */
+export type AgentItem =
+  | { readonly kind: 'you'; readonly text: string }
+  | { readonly kind: 'agent'; readonly text: string }
+  /** Something that the agent did, such as reading a file. */
+  | { readonly kind: 'step'; readonly text: string; readonly failed: boolean }
+  | {
+      readonly kind: 'accepted';
+      readonly id: number;
+      readonly files: readonly string[];
+      readonly isUndone: boolean;
+    }
+  | { readonly kind: 'note'; readonly text: string; readonly failed: boolean };
+
+/** The conversation with the design agent. It belongs to the open game, and ends with it. */
+export interface AgentState {
+  readonly status: 'idle' | 'working' | 'asking';
+  readonly items: readonly AgentItem[];
+  /** What the agent says now, before the message is complete. */
+  readonly writing: string;
+  /** What the agent changed on its copy, and the designer has not decided yet. */
+  readonly changes: readonly FileChange[];
+  /** Whether the changes passed the build and the tests, as they are now. */
+  readonly checks: 'none' | 'passed' | 'failed';
+  /** What the agent wants to run, while it waits for the answer. */
+  readonly question: { readonly title: string; readonly text: string } | null;
+  readonly model: string;
+}
+
+export interface WorkBridge {
+  listFiles(): Promise<Reply<readonly GameFile[]>>;
+  readFile(path: string): Promise<Reply<{ readonly text: string; readonly hash: string }>>;
+  /** `hash` is the content that the change started from, or `null` for a new file. Gives the new one. */
+  writeFile(path: string, text: string, hash: string | null): Promise<Reply<string>>;
+  copyFile(from: string, to: string): Promise<Reply<null>>;
+  /** Moves a file to the trash, or a folder when the path ends with `/`. */
+  removeFile(path: string): Promise<Reply<null>>;
+  /** The types of the packages that the game uses, by their address for the editor. */
+  readTypes(): Promise<Reply<Readonly<Record<string, string>>>>;
+  /** Opens the folder of the game, and one of its files, in another editor. */
+  openEditor(editor: Editor, path: string | null): Promise<Reply<null>>;
+  /** Says how many files have changes that are not saved, so that the app asks before it closes. */
+  setUnsaved(count: number): Promise<Reply<null>>;
+  showBuild(version: string): Promise<Reply<null>>;
+
+  readTask(): Promise<Reply<Task | null>>;
+  startTask(request: TaskRequest): Promise<Reply<null>>;
+  cancelTask(): Promise<Reply<null>>;
+  onTask(listener: (task: Task) => void): () => void;
+
+  readAgent(): Promise<Reply<AgentState>>;
+  sendToAgent(text: string): Promise<Reply<null>>;
+  stopAgent(): Promise<Reply<null>>;
+  /** Answers `question`. `always` holds until the conversation ends. */
+  answerAgent(isAllowed: boolean, always: boolean): Promise<Reply<null>>;
+  acceptChanges(): Promise<Reply<null>>;
+  discardChanges(): Promise<Reply<null>>;
+  undoChanges(id: number): Promise<Reply<null>>;
+  /** Starts a new conversation. What was accepted stays. */
+  resetAgent(): Promise<Reply<null>>;
+  onAgent(listener: (state: AgentState) => void): () => void;
+}
+
+export type Editor = 'vscode' | 'cursor';

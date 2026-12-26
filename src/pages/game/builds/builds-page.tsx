@@ -1,0 +1,157 @@
+import { useBuildChoice } from '@boardgame-studio/studio-pages';
+import { FolderOpen, Hammer, PackageOpen, Play, Upload } from 'lucide-react';
+import { useState } from 'react';
+import { toast } from 'sonner';
+import { Button } from '../../ui/button.js';
+import { Card } from '../../ui/card.js';
+import { Confirm } from '../../ui/dialog.js';
+import { State } from '../../ui/state.js';
+import { messageOf, time } from '../../ui/words.js';
+import { read, work } from '../bridge.js';
+import { BuildDialog } from '../build-dialog.js';
+import { PageHead } from '../page-head.js';
+import { TaskPanel } from '../task-panel.js';
+import { startTask, useIsRunning, useTask } from '../tasks.js';
+
+/** The builds of the game on this computer. */
+export function BuildsPage({ onPlaytest }: { onPlaytest: (version: string) => void }) {
+  const { builds } = useBuildChoice();
+  const [isAsking, setIsAsking] = useState(false);
+  const isRunning = useIsRunning();
+  const task = useTask('build', 'upload-build');
+  const upload = (version: string) => {
+    void startTask({ kind: 'upload-build', version }).then((wrong) => {
+      if (wrong !== null) toast.error(wrong);
+    });
+  };
+  const newest = builds[0];
+  return (
+    <div className="grid gap-5 px-9 py-8 max-md:px-5 max-md:py-6">
+      <PageHead title="Builds">
+        A build is a finished version of your game. It has no source, and it does not change
+        anymore, so you can test it and give it to others.
+      </PageHead>
+      <Card className="flex flex-wrap items-center justify-between gap-4 border-play/45">
+        <div className="grid gap-0.5">
+          <h3 className="text-[22px]">A new build</h3>
+          <p className="text-quiet">
+            {newest === undefined
+              ? 'It is made of your files as they are now, and stays on this computer.'
+              : `The newest one is ${newest.version}.`}
+          </p>
+        </div>
+        <Button
+          look="play"
+          disabled={isRunning}
+          onClick={() => {
+            setIsAsking(true);
+          }}
+        >
+          <Hammer aria-hidden />
+          Build the game
+        </Button>
+      </Card>
+      {task && (
+        <TaskPanel task={task} className="overflow-hidden rounded-xl border">
+          {task.status === 'complete' && task.build !== null && (
+            <Button
+              size="small"
+              look="play"
+              onClick={() => {
+                if (task.build !== null) onPlaytest(task.build);
+              }}
+            >
+              <Play aria-hidden />
+              Playtest it
+            </Button>
+          )}
+        </TaskPanel>
+      )}
+      <Card className="grid gap-3">
+        <div className="grid gap-0.5">
+          <h3 className="text-[22px]">On this computer</h3>
+          <p className="max-w-[68ch] text-quiet">
+            Upload a build to play it with others. Only you see it on the platform until you release
+            it there.
+          </p>
+        </div>
+        {builds.length === 0 ? (
+          <State icon={PackageOpen} title="No build yet" />
+        ) : (
+          <ol>
+            {builds.map(({ version, builtAt }) => (
+              <li
+                key={version}
+                className="flex flex-wrap items-center gap-x-5 gap-y-3 border-t border-line py-3.5"
+              >
+                <div className="grid min-w-50 flex-1 gap-1">
+                  <strong className="text-lg">{version}</strong>
+                  <span className="text-[15px] text-quiet">Built {time(builtAt)}</span>
+                </div>
+                <div className="flex flex-wrap items-center gap-2">
+                  <Button
+                    size="small"
+                    aria-label={`Playtest ${version}`}
+                    onClick={() => {
+                      onPlaytest(version);
+                    }}
+                  >
+                    <Play aria-hidden />
+                    Playtest
+                  </Button>
+                  <Confirm
+                    trigger={
+                      <Button size="small" disabled={isRunning} aria-label={`Upload ${version}`}>
+                        <Upload aria-hidden />
+                        Upload
+                      </Button>
+                    }
+                    title={`Upload ${version}?`}
+                    text={
+                      <>
+                        <p>
+                          The build goes to the platform, with its charts from{' '}
+                          <code>analytics.json</code>. Your code stays on this computer.
+                        </p>
+                        <p>
+                          The platform takes each version once. Only you see it there until you
+                          release it.
+                        </p>
+                      </>
+                    }
+                    action="Upload it"
+                    look="play"
+                    onConfirm={() => {
+                      upload(version);
+                    }}
+                  />
+                  <Button
+                    size="small"
+                    look="ghost"
+                    className="px-2"
+                    title="Show it in its folder"
+                    aria-label={`Show ${version} in its folder`}
+                    onClick={() => {
+                      read(work.showBuild(version)).catch((error: unknown) => {
+                        toast.error(messageOf(error));
+                      });
+                    }}
+                  >
+                    <FolderOpen aria-hidden />
+                  </Button>
+                </div>
+              </li>
+            ))}
+          </ol>
+        )}
+      </Card>
+      <BuildDialog
+        open={isAsking}
+        versions={builds.map(({ version }) => version)}
+        onClose={() => {
+          setIsAsking(false);
+        }}
+      />
+    </div>
+  );
+}

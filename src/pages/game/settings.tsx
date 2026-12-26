@@ -1,7 +1,6 @@
 import { SettingsView, type SettingsApi } from '@boardgame-studio/studio-pages';
-import type { SettingsAnswer, GameBridge } from '../../shared/bridge.js';
-
-const { studio } = window as unknown as { readonly studio: GameBridge };
+import type { SettingsAnswer } from '../../shared/bridge.js';
+import { studio } from './bridge.js';
 
 /** Reads an answer of the main process. Throws its problem. */
 async function read(answer: Promise<SettingsAnswer>) {
@@ -29,7 +28,6 @@ export function AppSettings() {
         <h3>Planned here</h3>
         <ul>
           <li>The packages that this game has installed, with their versions</li>
-          <li>Keys for the AI agents</li>
           <li>More preferences</li>
         </ul>
       </section>

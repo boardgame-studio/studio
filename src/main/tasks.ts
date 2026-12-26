@@ -1,0 +1,144 @@
+import type { ChildProcess } from 'node:child_process';
+import path from 'node:path';
+import { stripVTControlCharacters } from 'node:util';
+import { getVersionFolder, Problem } from '@boardgame-studio/studio-project';
+import type { Task, TaskRequest } from '../shared/work.js';
+import { findBgs, findTests, runNode } from './commands.js';
+
+/** How much of what a program said is kept, in characters. */
+const KEPT_LOG = 200_000;
+/** How long a program may take to stop by itself, in milliseconds. */
+const LONGEST_STOP = 10_000;
+
+/** What to run for a request. */
+export function planTask(
+  folder: string,
+  request: TaskRequest,
+): { readonly cwd: string; readonly args: readonly string[] } {
+  if (request.kind === 'test') return findTests(folder);
+  const bgs = (...args: string[]) => ({ cwd: folder, args: [findBgs(folder), ...args] });
+  switch (request.kind) {
+    case 'build':
+      return bgs('build', `--${request.change}`);
+    case 'simulate':
+      return bgs(
+        'simulate',
+        '--progress',
+        `--matches=${request.matches}`,
+        `--bots=${request.bots.join(',')}`,
+        ...(request.seed === null ? [] : [`--seed=${request.seed}`]),
+        ...(request.rotate ? [] : ['--no-rotate']),
+      );
+    case 'upload-build':
+      return bgs('upload', `--build=${request.version}`);
+    case 'upload-result':
+      return bgs(
+        'upload',
+        path.join(getVersionFolder(folder, request.version), 'simulations', `${request.name}.json`),
+      );
+  }
+}
+
+/** Runs one program of a game after the other, and says how far it is. */
+export class Tasks {
+  readonly #folder: string;
+  readonly #onChange: (task: Task) => void;
+  #task: Task | null = null;
+  #child: ChildProcess | null = null;
+  #isCancelled = false;
+
+  constructor(folder: string, onChange: (task: Task) => void) {
+    this.#folder = folder;
+    this.#onChange = onChange;
+  }
+
+  /** The one that runs, or the last one. */
+  get last(): Task | null {
+    return this.#task;
+  }
+
+  start(request: TaskRequest): void {
+    if (this.#child) throw new Problem('Something else runs already. Wait for it, or cancel it.');
+    const { cwd, args } = planTask(this.#folder, request);
+    this.#isCancelled = false;
+    this.#task = {
+      id: (this.#task?.id ?? 0) + 1,
+      request,
+      status: 'running',
+      log: '',
+      progress: null,
+      build: null,
+      result: null,
+      page: null,
+    };
+    const child = runNode(args, cwd);
+    this.#child = child;
+    let rest = '';
+    const read = (text: string) => {
+      const lines = (rest + stripVTControlCharacters(text)).split('\n');
+      rest = lines.pop() ?? '';
+      if (lines.length > 0) this.#read(lines);
+    };
+    child.stdout?.setEncoding('utf8').on('data', read);
+    child.stderr?.setEncoding('utf8').on('data', read);
+    child.on('error', ({ message }) => {
+      this.#read([message]);
+    });
+    child.on('close', (code) => {
+      if (rest !== '') this.#read([rest]);
+      this.#child = null;
+      this.#change({
+        progress: null,
+        status: this.#isCancelled ? 'cancelled' : code === 0 ? 'complete' : 'failed',
+      });
+    });
+    this.#onChange(this.#task);
+  }
+
+  /** Stops the program. A simulation keeps the matches that are over. */
+  cancel(): void {
+    const child = this.#child;
+    if (!child) return;
+    this.#isCancelled = true;
+    child.kill('SIGINT');
+    const timer = setTimeout(() => child.kill('SIGKILL'), LONGEST_STOP);
+    child.once('close', () => {
+      clearTimeout(timer);
+    });
+  }
+
+  #read(lines: readonly string[]): void {
+    let change: Partial<Task> = {};
+    const said: string[] = [];
+    for (const line of lines) {
+      const progress = /^Progress: (.*)$/.exec(line)?.[1];
+      if (progress !== undefined) {
+        change = { ...change, progress };
+        continue;
+      }
+      said.push(line);
+      const data = /^Data: +(.*\.json)$/.exec(line)?.[1];
+      if (data !== undefined) change = { ...change, result: readResult(data) };
+      const page = /(https?:\/\/\S+)$/.exec(line)?.[1];
+      if (page !== undefined && this.#task?.request.kind.startsWith('upload') === true) {
+        change = { ...change, page };
+      }
+      const build = /[\\/]\.bgs[\\/](\d+\.\d+\.\d+)[\\/]build/.exec(line)?.[1];
+      if (build !== undefined) change = { ...change, build };
+    }
+    const log = said.length === 0 ? '' : `${said.join('\n')}\n`;
+    this.#change({ ...change, log: ((this.#task?.log ?? '') + log).slice(-KEPT_LOG) });
+  }
+
+  #change(change: Partial<Task>): void {
+    if (!this.#task) return;
+    this.#task = { ...this.#task, ...change };
+    this.#onChange(this.#task);
+  }
+}
+
+/** The name of a result, from the path of its file. */
+function readResult(file: string): Task['result'] {
+  const [name = '', , version = ''] = file.split(/[\\/]/).toReversed();
+  return { version, name: name.replace(/\.json$/, '') };
+}

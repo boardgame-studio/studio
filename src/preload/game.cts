@@ -1,9 +1,47 @@
 import electron = require('electron');
 import type { GameBridge } from '../shared/bridge.js' with { 'resolution-mode': 'import' };
+import type { WorkBridge } from '../shared/work.js' with { 'resolution-mode': 'import' };
 
 const { contextBridge, ipcRenderer } = electron;
 
+/** Calls `listener` with each message, and returns how to end that. */
+function listen(name: 'onTask' | 'onAgent', listener: (value: never) => void): () => void {
+  const receive = (_event: unknown, value: unknown) => {
+    listener(value as never);
+  };
+  ipcRenderer.on(`work:${name}`, receive);
+  return () => {
+    ipcRenderer.off(`work:${name}`, receive);
+  };
+}
+
+const work: WorkBridge = {
+  listFiles: () => ipcRenderer.invoke('work:listFiles'),
+  readFile: (path) => ipcRenderer.invoke('work:readFile', path),
+  writeFile: (path, text, hash) => ipcRenderer.invoke('work:writeFile', path, text, hash),
+  copyFile: (from, to) => ipcRenderer.invoke('work:copyFile', from, to),
+  removeFile: (path) => ipcRenderer.invoke('work:removeFile', path),
+  readTypes: () => ipcRenderer.invoke('work:readTypes'),
+  openEditor: (editor, path) => ipcRenderer.invoke('work:openEditor', editor, path),
+  setUnsaved: (count) => ipcRenderer.invoke('work:setUnsaved', count),
+  showBuild: (version) => ipcRenderer.invoke('work:showBuild', version),
+  readTask: () => ipcRenderer.invoke('work:readTask'),
+  startTask: (request) => ipcRenderer.invoke('work:startTask', request),
+  cancelTask: () => ipcRenderer.invoke('work:cancelTask'),
+  readAgent: () => ipcRenderer.invoke('work:readAgent'),
+  sendToAgent: (text) => ipcRenderer.invoke('work:sendToAgent', text),
+  stopAgent: () => ipcRenderer.invoke('work:stopAgent'),
+  answerAgent: (isAllowed, always) => ipcRenderer.invoke('work:answerAgent', isAllowed, always),
+  acceptChanges: () => ipcRenderer.invoke('work:acceptChanges'),
+  discardChanges: () => ipcRenderer.invoke('work:discardChanges'),
+  undoChanges: (id) => ipcRenderer.invoke('work:undoChanges', id),
+  resetAgent: () => ipcRenderer.invoke('work:resetAgent'),
+  onTask: (listener) => listen('onTask', listener),
+  onAgent: (listener) => listen('onAgent', listener),
+};
+
 const bridge: GameBridge = {
+  work,
   showList: () => ipcRenderer.invoke('show-list'),
   readSettings: () => ipcRenderer.invoke('read-settings'),
   changeSettings: (change) => ipcRenderer.invoke('change-settings', change),

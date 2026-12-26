@@ -114,7 +114,7 @@ describe('the app', () => {
     await undo.waitFor();
     for (const name of ['Code', 'Builds', 'Simulation Lab', 'AI Design Agent']) {
       await menu.getByRole('button', { name }).click();
-      await page.getByRole('heading', { name }).waitFor();
+      await page.getByRole('heading', { name, exact: true }).waitFor({ state: 'attached' });
       expect(await undo.isVisible()).toBe(false);
       expect(await page.locator('iframe').isVisible()).toBe(false);
     }
@@ -211,15 +211,17 @@ describe('the app', () => {
     await game.getByRole('button', { name: /roll/i }).click();
     const menu = page.getByRole('navigation', { name: 'Pages of the game' });
     await menu.getByRole('button', { name: 'Settings' }).click();
+    const form = page.locator('form').filter({ has: page.getByLabel('Upload key') });
+    const store = form.getByRole('button', { name: 'Store key' });
     await page.getByLabel('Upload key').fill('something else');
-    await page.getByRole('button', { name: 'Store key' }).click();
+    await store.click();
     await page
       .getByRole('alert')
       .getByText(/not an upload key/)
       .waitFor();
     expect(existsSync(file)).toBe(false);
     await page.getByLabel('Upload key').fill('BGS_UPLOAD_KEY=bgs_upload_test');
-    await page.getByRole('button', { name: 'Store key' }).click();
+    await store.click();
     await page.getByText(/^A key is stored/).waitFor();
     expect(readFileSync(file, 'utf8')).toContain('BGS_UPLOAD_KEY=bgs_upload_test');
     expect(await page.getByLabel('Upload key').inputValue()).toBe('');

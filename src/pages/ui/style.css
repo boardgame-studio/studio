@@ -1,0 +1,114 @@
+/*
+ * The look of the platform's site for the pages where the designer works, so that its parts can be
+ * the same here. The style of the core stays in a layer below: its rules for buttons and fields are
+ * for its own pages, and `.site` takes them back.
+ */
+@layer theme, shared, site, components, utilities;
+@import '@boardgame-studio/studio-pages/style.css' layer(shared);
+@import 'tailwindcss/theme.css' layer(theme);
+@import 'tailwindcss/utilities.css' layer(utilities) source('../');
+
+@theme static {
+  --color-*: initial;
+  --color-page: #0f1115;
+  --color-surface: #171a20;
+  --color-raised: #1f232b;
+  --color-line: #2c323d;
+  --color-ink: #eceef2;
+  --color-quiet: #a4adbb;
+  --color-play: #ff9f52;
+  --color-on-play: #1f1004;
+  --color-dev: #7db2ff;
+  --color-on-dev: #07172e;
+  --color-lab: #bda4ff;
+  --color-on-lab: #1c1236;
+  --color-ok: #5fd397;
+  --color-bad: #ff8f85;
+
+  --font-sans: 'Inter Variable', system-ui, sans-serif;
+  --font-display: 'Schibsted Grotesk Variable', system-ui, sans-serif;
+  --font-mono: 'JetBrains Mono Variable', ui-monospace, monospace;
+
+  /* In pixels, because the pages of the core have a smaller root size than the site. */
+  --spacing: 4px;
+  --text-xs: 12px;
+  --text-sm: 14px;
+  --text-base: 16px;
+  --text-lg: 18px;
+  --text-xl: 20px;
+  --text-2xl: 24px;
+  --text-3xl: 30px;
+  --radius-sm: 4px;
+  --radius-md: 6px;
+  --radius-lg: 8px;
+  --radius-xl: 12px;
+  --container-md: 448px;
+  --container-lg: 512px;
+  --container-xl: 576px;
+}
+
+@layer site {
+  .site {
+    font: 16px/1.5 var(--font-sans);
+    color: var(--color-ink);
+  }
+
+  :where(.site, .site *) {
+    &,
+    &::before,
+    &::after {
+      box-sizing: border-box;
+      padding: 0;
+      margin: 0;
+      border: 0 solid;
+    }
+  }
+
+  .site :where(button, input, select, textarea) {
+    font: inherit;
+    color: inherit;
+    min-height: auto;
+    background: transparent;
+    border-radius: 0;
+  }
+
+  .site :where(h1, h2, h3) {
+    font-family: var(--font-display);
+    font-size: inherit;
+    font-weight: 700;
+    text-wrap: balance;
+  }
+
+  .site :where(ol, ul) {
+    list-style: none;
+  }
+
+  .site :where(table) {
+    border-collapse: collapse;
+  }
+
+  .site :where(svg) {
+    display: block;
+    flex: none;
+  }
+
+  .site :where(code, pre) {
+    font-family: var(--font-mono);
+    font-size: 0.9em;
+  }
+
+  .site :where(button:not(:disabled)) {
+    cursor: pointer;
+  }
+
+  .site :where(:focus-visible) {
+    outline: 3px solid var(--color-dev);
+    outline-offset: 2px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .site * {
+    animation: none !important;
+  }
+}
