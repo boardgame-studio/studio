@@ -286,3 +286,17 @@
   padding-left: 0;
   text-align: left;
 }
+
+/* Two charts to compare. They are drawn for the width that they have. */
+.chart-pair {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 24px;
+}
+.chart-pair-beside {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.chart-pair .chart svg {
+  min-width: 0;
+  margin-inline: auto;
+}

@@ -1,5 +1,6 @@
 import {
   createView,
+  pairViews,
   parseAnalytics,
   parseReport,
   viewOfSimulation,
@@ -20,6 +21,8 @@ import { duration, messageOf, number, plural, time } from '../../ui/words.js';
 import { startTask, useIsRunning } from '../tasks.js';
 import { Compared } from './compared.js';
 import { Stopped } from './lab-page.js';
+import { Failures, KeyMatches, useWatch, type OnWatch } from './key-matches.js';
+import { PairedCharts, type ChartName } from './paired-charts.js';
 import { ReportCharts } from './report-charts.js';
 import { botsText, keyOf } from './words.js';
 
@@ -69,12 +72,14 @@ export function ResultPage({
   others,
   onClose,
   onDeleted,
+  onWatch,
   children,
 }: {
   info: SimulationInfo;
   others: readonly SimulationInfo[];
   onClose: () => void;
   onDeleted: () => void;
+  onWatch: OnWatch;
   children: ReactNode;
 }) {
   const api = useGameApi();
@@ -83,6 +88,7 @@ export function ResultPage({
   const [other, setOther] = useState(NOTHING);
   const second = others.find((item) => keyOf(item) === other) ?? null;
   const compared = useResult(second);
+  const watch = useWatch(info, onWatch);
   const report = result === null || typeof result === 'string' ? null : result.report;
   return (
     <div className="grid gap-5 px-9 py-8 max-md:px-5 max-md:py-6">
@@ -184,13 +190,21 @@ export function ResultPage({
               <Compared first={report} second={compared.report} secondInfo={second} />
             )}
           </Card>
-          <Failures report={report} />
+          <KeyMatches report={report} watch={watch} />
+          <Failures report={report} watch={watch} />
           {result.problem !== null && (
             <p role="alert" className="rounded-xl border border-line bg-raised px-5.5 py-4">
               <code>analytics.json</code> does not fit, so every chart shows: {result.problem}
             </p>
           )}
-          <Charts report={report} analytics={result.analytics} />
+          <Charts
+            first={result}
+            second={compared === null || typeof compared === 'string' ? null : compared}
+            names={[
+              { title: 'This result', detail: detailOf(info) },
+              { title: 'Compared with', detail: second ? detailOf(second) : '' },
+            ]}
+          />
           <Settings report={report} />
         </>
       )}
@@ -198,39 +212,34 @@ export function ResultPage({
   );
 }
 
+const detailOf = ({ version, bots, matches, savedAt }: SimulationInfo) =>
+  `Version ${version}, ${botsText(bots)}, ${plural(matches, 'match', 'matches')}, ${time(savedAt)}`;
+
 const pick = ({ version, name }: SimulationInfo) => ({ version, name });
 
-function Charts({ report, analytics }: Pick<Result, 'report' | 'analytics'>) {
+/** All charts of a result, or each beside the same one of another result. */
+function Charts({
+  first: { report, analytics },
+  second,
+  names,
+}: {
+  first: Result;
+  second: Result | null;
+  names: readonly [ChartName, ChartName];
+}) {
   const sections = useMemo(
     () => createView(viewOfSimulation(report), analytics),
     [report, analytics],
   );
-  return <ReportCharts sections={sections} />;
-}
-
-function Failures({ report }: { report: SimulationReport }) {
-  const failures = report.matches.flatMap(({ index, seed, failure }) =>
-    failure === null ? [] : [{ index, seed, failure }],
+  const pairs = useMemo(
+    // `analytics.json` is of the game as it is now, so it chooses the charts of both.
+    () => second && pairViews(sections, createView(viewOfSimulation(second.report), analytics)),
+    [sections, second, analytics],
   );
-  if (failures.length === 0) return null;
-  return (
-    <Card className="grid gap-3">
-      <CardTitle>Matches that failed</CardTitle>
-      <ul className="grid gap-2 text-[15px]">
-        {failures.slice(0, 20).map(({ index, seed, failure }) => (
-          <li key={index} className="grid gap-0.5 border-t border-line pt-2 wrap-anywhere">
-            <span className="font-semibold">Match {index + 1}</span>
-            <span>{failure.message}</span>
-            <span className="text-sm text-quiet">Seed: {seed}</span>
-          </li>
-        ))}
-      </ul>
-      {failures.length > 20 && (
-        <p className="text-sm text-quiet">
-          The first 20 of {number(failures.length)}. The file of the result has all of them.
-        </p>
-      )}
-    </Card>
+  return pairs ? (
+    <PairedCharts sections={pairs} names={names} />
+  ) : (
+    <ReportCharts sections={sections} />
   );
 }
 

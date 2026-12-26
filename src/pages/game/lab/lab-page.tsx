@@ -8,18 +8,22 @@ import { Card, CardTitle } from '../../ui/card.js';
 import { Loading, State } from '../../ui/state.js';
 import { messageOf, number, plural, time } from '../../ui/words.js';
 import { PageHead } from '../page-head.js';
+import { useStore } from '../store.js';
 import { TaskPanel } from '../task-panel.js';
 import { useTask } from '../tasks.js';
+import type { OnWatch } from './key-matches.js';
 import { NewRun } from './new-run.js';
+import { openResult } from './open-result.js';
 import { ResultPage } from './result-page.js';
 import { botsText, keyOf } from './words.js';
 
 /** What many matches between bots say. They run on this computer. */
-export function LabPage() {
+export function LabPage({ onWatch }: { onWatch: OnWatch }) {
   const api = useGameApi();
   const [results, setResults] = useState<readonly SimulationInfo[] | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
-  const [open, setOpen] = useState<Pick<SimulationInfo, 'version' | 'name'> | null>(null);
+  const open = useStore(openResult);
+  const setOpen = openResult.set;
   const task = useTask('simulate', 'upload-result');
   const status = task?.status;
 
@@ -56,6 +60,7 @@ export function LabPage() {
         key={keyOf(shown)}
         info={shown}
         others={(results ?? []).filter((item) => item !== shown)}
+        onWatch={onWatch}
         onClose={() => {
           setOpen(null);
         }}

@@ -1,6 +1,7 @@
 import { mkdirSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it, vi } from 'vitest';
+import { writeSimulationProgress } from '@boardgame-studio/studio-protocol';
 import type { Task } from '../src/shared/work.js';
 import { planTask, Tasks } from '../src/main/tasks.js';
 import { createFolder } from './folder.js';
@@ -35,7 +36,10 @@ const SIMULATE = {
   bots: ['easy', 'Random'],
   seed: 'a b',
   rotate: false,
+  threads: 2,
 } as const;
+
+const PROGRESS = { done: 5, matches: 10, failed: 0, left: 900, threads: [3, 2] };
 
 describe('what bgs does for a page', () => {
   it('gets its settings', () => {
@@ -45,6 +49,7 @@ describe('what bgs does for a page', () => {
       '--progress',
       '--matches=10',
       '--bots=easy,Random',
+      '--workers=2',
       '--seed=a b',
       '--no-rotate',
     ]);
@@ -58,7 +63,7 @@ describe('what bgs does for a page', () => {
   it('says how far it is, and where its result is', async () => {
     const { tasks, states, waitForEnd } = startTasks(`
       console.log('Playing');
-      console.log('Progress: 5 of 10 matches, 50%');
+      console.log(${JSON.stringify(writeSimulationProgress(PROGRESS))});
       setTimeout(() => console.log('Data:   /games/x/.bgs/0.1.0/simulations/2026-12-26 10-00-00.json'), 100);
     `);
     tasks.start(SIMULATE);
@@ -70,8 +75,8 @@ describe('what bgs does for a page', () => {
       progress: null,
       result: { version: '0.1.0', name: '2026-12-26 10-00-00' },
     });
-    expect(states.map(({ progress }) => progress)).toContain('5 of 10 matches, 50%');
-    expect(tasks.last?.log).not.toContain('Progress');
+    expect(states.map(({ progress }) => progress)).toContainEqual(PROGRESS);
+    expect(tasks.last?.log).not.toContain('threads');
   });
 
   it('fails with what the program said, and can be cancelled', async () => {

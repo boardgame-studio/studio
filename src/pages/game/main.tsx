@@ -1,4 +1,4 @@
-import { GameView, type StudioHost } from '@boardgame-studio/studio-pages';
+import { GameView, type HostRecording, type StudioHost } from '@boardgame-studio/studio-pages';
 import {
   lazy,
   StrictMode,
@@ -18,7 +18,7 @@ import { AgentPage } from './agent/agent-page.js';
 import { studio } from './bridge.js';
 import { BuildsPage } from './builds/builds-page.js';
 import { LabPage } from './lab/lab-page.js';
-import { GameMenu, type PageId, type WantedBuild } from './pages.js';
+import { GameMenu, type BuildBefore, type PageId, type WantedBuild } from './pages.js';
 import { AppSettings } from './settings.js';
 import '../ui/style.css';
 import './style.css';
@@ -66,10 +66,30 @@ function Game({ id }: { id: string }) {
     return element;
   });
   const [hasCode, setHasCode] = useState(false);
-  const show = useCallback((page: PageId) => {
-    if (page === 'code') setHasCode(true);
-    setShown(page);
+  /** A match of a simulation that the designer watches. It is a part of the page Simulation Lab. */
+  const [recording, setRecording] = useState<HostRecording>();
+  const buildBefore: BuildBefore = useRef(null);
+  const endRecording = useCallback((isPlaying: boolean) => {
+    setRecording(undefined);
+    // Who plays on from a move stays in the build of the match.
+    if (!isPlaying) return;
+    buildBefore.current = null;
+    setShown('playtest');
   }, []);
+  const watch = useCallback(
+    (version: string, file: unknown) => {
+      setRecording({ version, file, onEnd: endRecording });
+    },
+    [endRecording],
+  );
+  const show = useCallback(
+    (page: PageId) => {
+      if (page === 'code') setHasCode(true);
+      if (recording) endRecording(false);
+      setShown(page);
+    },
+    [recording, endRecording],
+  );
   const playtest = useCallback((version: string) => {
     setWanted({ version });
     setShown('playtest');
@@ -84,7 +104,7 @@ function Game({ id }: { id: string }) {
       ),
       'simulation-lab': (
         <div className="site">
-          <LabPage />
+          <LabPage onWatch={watch} />
         </div>
       ),
       'ai-design-agent': (
@@ -98,14 +118,23 @@ function Game({ id }: { id: string }) {
       ),
       settings: <AppSettings />,
     };
-    const page = pages[shown];
+    const page = recording ? undefined : pages[shown];
     return {
       ...host,
       section: shown === 'replays' ? 'replays' : 'playtest',
-      menu: <GameMenu shown={shown} wanted={wanted} onShow={show} />,
+      menu: (
+        <GameMenu
+          shown={shown}
+          wanted={wanted}
+          recording={recording}
+          buildBefore={buildBefore}
+          onShow={show}
+        />
+      ),
+      recording,
       ...(page !== undefined && { page }),
     };
-  }, [shown, wanted, codeElement, show, playtest]);
+  }, [shown, wanted, recording, codeElement, show, playtest, watch]);
   return (
     <>
       <GameView id={id} host={withMenu} />

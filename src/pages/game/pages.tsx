@@ -8,8 +8,8 @@ import {
   Sparkles,
   type LucideIcon,
 } from 'lucide-react';
-import { SidePanel, useBuildChoice } from '@boardgame-studio/studio-pages';
-import { useEffect } from 'react';
+import { SidePanel, useBuildChoice, type HostRecording } from '@boardgame-studio/studio-pages';
+import { useEffect, useRef, type RefObject } from 'react';
 import { agent } from './agent/agent-store.js';
 import { code } from './code/code-store.js';
 import { useStore } from './store.js';
@@ -43,13 +43,20 @@ export interface WantedBuild {
 export function GameMenu({
   shown,
   wanted,
+  recording,
+  buildBefore,
   onShow,
 }: {
   shown: PageId;
   wanted: WantedBuild | null;
+  /** The match that the designer watches. It needs its own build. */
+  recording: HostRecording | undefined;
+  /** Kept by the parent, because another build makes the menu anew. */
+  buildBefore: BuildBefore;
   onShow: (page: PageId) => void;
 }) {
   useBuildsOf(wanted);
+  useBuildOfRecording(recording, buildBefore);
   const notes = useNotes();
   return (
     <SidePanel name="menu" side="left" label="the menu" className="menu">
@@ -112,4 +119,32 @@ function useBuildsOf(wanted: WantedBuild | null): void {
       choose(wanted.version);
     });
   }, [wanted, choose, refresh]);
+}
+
+/** The build that was chosen before a recording. */
+export type BuildBefore = RefObject<{ readonly chosen: string | null } | null>;
+
+/** Chooses the build of a recording, and goes back to the one from before when it ends. */
+function useBuildOfRecording(recording: HostRecording | undefined, beforeRef: BuildBefore): void {
+  const { chosen, choose, refresh } = useBuildChoice();
+  const current = useRef(chosen);
+  useEffect(() => {
+    current.current = chosen;
+  }, [chosen]);
+  useEffect(() => {
+    if (!recording) {
+      if (beforeRef.current) choose(beforeRef.current.chosen);
+      beforeRef.current = null;
+      return;
+    }
+    let isWanted = true;
+    beforeRef.current ??= { chosen: current.current };
+    // First the list, so that the page knows how new the build is.
+    void refresh().then(() => {
+      if (isWanted) choose(recording.version);
+    });
+    return () => {
+      isWanted = false;
+    };
+  }, [recording, beforeRef, choose, refresh]);
 }
