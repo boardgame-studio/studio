@@ -85,3 +85,10 @@ export function runNode(
     windowsHide: true,
   });
 }
+
+/**
+ * The file that `bgs simulate` says it wrote, from what it printed. A game runs the command of its
+ * own core, and the one before 0.1.0-next.32 names the file "Data".
+ */
+export const findReport = (log: string): string | null =>
+  /^(?:Report|Data): +(.*\.json)$/m.exec(log)?.[1] ?? null;

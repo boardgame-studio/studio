@@ -1,16 +1,13 @@
 import {
   createView,
   pairViews,
-  parseAnalytics,
-  parseReport,
   viewOfSimulation,
-  type AnalyticsSettings,
   type SimulationReport,
 } from '@boardgame-studio/runtime-batch';
 import { useGameApi } from '@boardgame-studio/studio-pages';
 import type { SimulationInfo } from '@boardgame-studio/studio-protocol';
 import { ArrowLeft, Trash2, Upload } from 'lucide-react';
-import { useEffect, useMemo, useState, type ReactNode } from 'react';
+import { useMemo, type ReactNode } from 'react';
 import { toast } from 'sonner';
 import { Button } from '../../ui/button.js';
 import { Card, CardTitle } from '../../ui/card.js';
@@ -26,45 +23,8 @@ import { Failures, KeyMatches, useWatch, type OnWatch } from './key-matches.js';
 import { comparisons } from './open-result.js';
 import { PairedCharts, type ChartName } from './paired-charts.js';
 import { ReportCharts } from './report-charts.js';
+import { useResult, type Result } from './use-result.js';
 import { botsText, keyOf } from './words.js';
-
-interface Result {
-  readonly report: SimulationReport;
-  readonly analytics: AnalyticsSettings | undefined;
-  /** What is wrong with `analytics.json`. */
-  readonly problem: string | null;
-}
-
-function useResult(info: Pick<SimulationInfo, 'version' | 'name'> | null) {
-  const api = useGameApi();
-  const [result, setResult] = useState<{ key: string; value: Result | string } | null>(null);
-  const key = info && keyOf(info);
-  useEffect(() => {
-    if (!info || key === null) return;
-    let isActive = true;
-    void api.simulations
-      .read(info)
-      .then(({ report: json, analytics: settings }): Result => {
-        const report = parseReport(json);
-        if (settings === null) return { report, analytics: undefined, problem: null };
-        try {
-          return { report, analytics: parseAnalytics(settings, report.metrics), problem: null };
-        } catch (error) {
-          return { report, analytics: undefined, problem: messageOf(error) };
-        }
-      })
-      .catch(messageOf)
-      .then((value) => {
-        if (isActive) setResult({ key, value });
-      });
-    return () => {
-      isActive = false;
-    };
-    // The list comes again after each task, and the result stays the same.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [api, key]);
-  return result?.key === key ? result.value : null;
-}
 
 const NOTHING = 'nothing';
 
@@ -136,7 +96,7 @@ export function ResultPage({
                 </Button>
               }
               title="Delete this result?"
-              text="Its two files go from the folder of your game. This cannot be undone. With its seed, you can play the same matches again."
+              text="It goes from the folder of your game. This cannot be undone. With its seed, you can play the same matches again."
               action="Delete it"
               cancel="Keep it"
               onConfirm={() => {

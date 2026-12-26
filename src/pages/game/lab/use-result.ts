@@ -1,0 +1,69 @@
+import {
+  parseAnalytics,
+  parseReport,
+  type AnalyticsSettings,
+  type SimulationReport,
+} from '@boardgame-studio/runtime-batch';
+import { useGameApi } from '@boardgame-studio/studio-pages';
+import type { SimulationInfo } from '@boardgame-studio/studio-protocol';
+import { useCallback, useEffect, useState } from 'react';
+import { messageOf } from '../../ui/words.js';
+import { useTask } from '../tasks.js';
+import { keyOf } from './words.js';
+
+/** The results in the folder of the game, the newest first. They come again after each task. */
+export function useResults() {
+  const api = useGameApi();
+  const [results, setResults] = useState<readonly SimulationInfo[] | null>(null);
+  const [problem, setProblem] = useState<string | null>(null);
+  const status = useTask('simulate', 'upload-result')?.status;
+  const load = useCallback(
+    () =>
+      api.simulations.list().then(setResults, (error: unknown) => {
+        setProblem(messageOf(error));
+      }),
+    [api],
+  );
+  useEffect(() => {
+    if (status !== 'running') void load();
+  }, [load, status]);
+  return { results, problem, load };
+}
+
+export interface Result {
+  readonly report: SimulationReport;
+  readonly analytics: AnalyticsSettings | undefined;
+  /** What is wrong with `analytics.json`. */
+  readonly problem: string | null;
+}
+
+/** Reads a result. A text says why it cannot be read, and `null` that it still loads. */
+export function useResult(info: Pick<SimulationInfo, 'version' | 'name'> | null) {
+  const api = useGameApi();
+  const [result, setResult] = useState<{ key: string; value: Result | string } | null>(null);
+  const key = info && keyOf(info);
+  useEffect(() => {
+    if (!info || key === null) return;
+    let isActive = true;
+    void api.simulations
+      .read(info)
+      .then(({ report: json, analytics: settings }): Result => {
+        const report = parseReport(json);
+        if (settings === null) return { report, analytics: undefined, problem: null };
+        try {
+          return { report, analytics: parseAnalytics(settings, report.metrics), problem: null };
+        } catch (error) {
+          return { report, analytics: undefined, problem: messageOf(error) };
+        }
+      })
+      .catch(messageOf)
+      .then((value) => {
+        if (isActive) setResult({ key, value });
+      });
+    return () => {
+      isActive = false;
+    };
+    // The list comes again after each task, and the result stays the same.
+  }, [api, key]);
+  return result?.key === key ? result.value : null;
+}

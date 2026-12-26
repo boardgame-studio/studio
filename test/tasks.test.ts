@@ -1,3 +1,4 @@
+import { findReport } from '../src/main/commands.js';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it, vi } from 'vitest';
@@ -92,5 +93,15 @@ describe('what bgs does for a page', () => {
     endless.tasks.start({ kind: 'build', change: 'keep' });
     endless.tasks.cancel();
     expect(await endless.waitForEnd()).toMatchObject({ status: 'cancelled' });
+  });
+});
+
+describe('the file of a finished simulation', () => {
+  it('is found in what the command prints, before and since 0.1.0-next.32', () => {
+    const file = '/games/my game/.bgs/0.1.0/simulations/one.json';
+    expect(findReport(`20 matches\n\nReport: ${file}\n`)).toBe(file);
+    const page = file.replace('.json', '.html');
+    expect(findReport(`20 matches\n\nReport: ${page}\nData:   ${file}\n`)).toBe(file);
+    expect(findReport('It failed.')).toBeNull();
   });
 });

@@ -1,12 +1,10 @@
-import { useGameApi } from '@boardgame-studio/studio-pages';
 import type { SimulationInfo } from '@boardgame-studio/studio-protocol';
 import { FlaskConical } from 'lucide-react';
-import { useCallback, useEffect, useState } from 'react';
 import { Badge } from '../../ui/badge.js';
 import { Button } from '../../ui/button.js';
 import { Card, CardTitle } from '../../ui/card.js';
 import { Loading, State } from '../../ui/state.js';
-import { messageOf, number, plural, time } from '../../ui/words.js';
+import { number, plural, time } from '../../ui/words.js';
 import { PageHead } from '../page-head.js';
 import { useStore } from '../store.js';
 import { TaskPanel } from '../task-panel.js';
@@ -15,28 +13,15 @@ import type { OnWatch } from './key-matches.js';
 import { NewRun } from './new-run.js';
 import { openResult } from './open-result.js';
 import { ResultPage } from './result-page.js';
+import { useResults } from './use-result.js';
 import { botsText, keyOf } from './words.js';
 
 /** What many matches between bots say. They run on this computer. */
 export function LabPage({ onWatch }: { onWatch: OnWatch }) {
-  const api = useGameApi();
-  const [results, setResults] = useState<readonly SimulationInfo[] | null>(null);
-  const [problem, setProblem] = useState<string | null>(null);
+  const { results, problem, load } = useResults();
   const open = useStore(openResult);
   const setOpen = openResult.set;
   const task = useTask('simulate', 'upload-result');
-  const status = task?.status;
-
-  const load = useCallback(
-    () =>
-      api.simulations.list().then(setResults, (error: unknown) => {
-        setProblem(messageOf(error));
-      }),
-    [api],
-  );
-  useEffect(() => {
-    if (status !== 'running') void load();
-  }, [load, status]);
 
   const shown = results?.find((item) => open !== null && keyOf(item) === keyOf(open));
   const panel = task && (

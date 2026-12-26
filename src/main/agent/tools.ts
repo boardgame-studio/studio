@@ -4,7 +4,7 @@ import type Anthropic from '@anthropic-ai/sdk';
 import { z } from '@boardgame-studio/sdk';
 import { listVersions, getVersionFolder, Problem } from '@boardgame-studio/studio-project';
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
-import { findBgs, findTests } from '../commands.js';
+import { findBgs, findReport, findTests } from '../commands.js';
 import { isText } from '../game-files.js';
 import type { GameCopy } from './game-copy.js';
 
@@ -184,8 +184,8 @@ const TOOLS = {
         folder,
         context.signal,
       );
-      const data = /^Data: +(.*\.json)$/m.exec(log)?.[1];
-      return data === undefined ? log : summarize(readFileSync(data, 'utf8'));
+      const report = findReport(log);
+      return report === null ? log : summarize(readFileSync(report, 'utf8'));
     },
   }),
   list_simulations: define({

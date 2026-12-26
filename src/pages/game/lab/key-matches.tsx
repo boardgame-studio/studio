@@ -16,8 +16,8 @@ import { messageOf, number, plural } from '../../ui/words.js';
 
 type Match = SimulationReport['matches'][number];
 
-/** Opens the file of a match in the build that played it. */
-export type OnWatch = (version: string, file: unknown) => void;
+/** Opens the file of a match on the page Replays, in the build that played it. */
+export type OnWatch = (info: SimulationInfo, file: unknown) => void;
 
 const REASONS = {
   quickest: 'Quickest',
@@ -40,7 +40,7 @@ export function useWatch(info: SimulationInfo, onWatch: OnWatch) {
       .playAgain(info, index)
       .then(
         (file) => {
-          onWatch(info.version, file);
+          onWatch(info, file);
         },
         (error: unknown) => {
           setProblem(messageOf(error));
