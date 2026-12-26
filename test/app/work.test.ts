@@ -211,6 +211,9 @@ describe('a result of a simulation', () => {
     await page.getByRole('button', { name: /12 matches/ }).click();
     await page.getByRole('combobox', { name: 'Compare this result with' }).click();
     await page.getByRole('option', { name: /30 matches/ }).click();
+    // Only the page scrolls. If the window did, the top bar would go away.
+    expect(await page.locator('.page').evaluate((e) => e.scrollHeight > e.clientHeight)).toBe(true);
+    expect(await page.evaluate('document.documentElement.scrollHeight - innerHeight')).toBe(0);
     const pair = page.locator('.chart-pair').first();
     const [first, second] = [pair.locator('figure').nth(0), pair.locator('figure').nth(1)];
     await first.getByText('This result').waitFor();
