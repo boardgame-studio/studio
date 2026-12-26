@@ -1,4 +1,5 @@
 import { GameView, type HostRecording, type StudioHost } from '@boardgame-studio/studio-pages';
+import type { SimulationInfo } from '@boardgame-studio/studio-protocol';
 import {
   lazy,
   StrictMode,
@@ -18,8 +19,12 @@ import { AgentPage } from './agent/agent-page.js';
 import { studio } from './bridge.js';
 import { BuildsPage } from './builds/builds-page.js';
 import { LabPage } from './lab/lab-page.js';
+import { openResult, showsSimulations, watchedResult } from './lab/open-result.js';
+import { SimulatedMatches } from './lab/simulated-matches.js';
+import { keyOf } from './lab/words.js';
 import { GameMenu, type BuildBefore, type PageId, type WantedBuild } from './pages.js';
 import { AppSettings } from './settings.js';
+import { useStore } from './store.js';
 import '../ui/style.css';
 import './style.css';
 
@@ -66,7 +71,8 @@ function Game({ id }: { id: string }) {
     return element;
   });
   const [hasCode, setHasCode] = useState(false);
-  /** A match of a simulation that the designer watches. It is a part of the page Simulation Lab. */
+  const isSimulated = useStore(showsSimulations);
+  /** A match of a simulation that the designer watches. It is a part of the page Replays. */
   const [recording, setRecording] = useState<HostRecording>();
   const buildBefore: BuildBefore = useRef(null);
   const endRecording = useCallback((isPlaying: boolean) => {
@@ -77,8 +83,13 @@ function Game({ id }: { id: string }) {
     setShown('playtest');
   }, []);
   const watch = useCallback(
-    (version: string, file: unknown) => {
-      setRecording({ version, file, onEnd: endRecording });
+    (info: SimulationInfo, file: unknown) => {
+      // The page Replays shows its simulation when the match closes.
+      showsSimulations.set(true);
+      const { build } = watchedResult.get();
+      watchedResult.set({ build: build === info.version ? build : null, key: keyOf(info) });
+      setShown('replays');
+      setRecording({ version: info.version, file, onEnd: endRecording });
     },
     [endRecording],
   );
@@ -136,9 +147,24 @@ function Game({ id }: { id: string }) {
         />
       ),
       recording,
+      simulations: {
+        isShown: isSimulated,
+        onShow: showsSimulations.set,
+        content: (
+          <div className="site">
+            <SimulatedMatches
+              onWatch={watch}
+              onOpenResult={(info) => {
+                if (info) openResult.set(info);
+                show('simulation-lab');
+              }}
+            />
+          </div>
+        ),
+      },
       ...(page !== undefined && { page }),
     };
-  }, [shown, wanted, recording, codeElement, show, playtest, watch, forget]);
+  }, [shown, wanted, recording, isSimulated, codeElement, show, playtest, watch, forget]);
   return (
     <>
       <GameView id={id} host={withMenu} />

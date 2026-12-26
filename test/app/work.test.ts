@@ -117,7 +117,7 @@ describe('a result of a simulation', () => {
     runBgs(folder, 'simulate', '--bots', 'Random,Random', '--matches', String(matches));
   };
 
-  it('shows its key matches again, and comes back to the result', async () => {
+  it('shows its key matches on the page Replays, with a way back to the result', async () => {
     const folder = createGame();
     simulate(folder, 12);
     const page = await openGame(await startStudio([folder]), '');
@@ -135,8 +135,27 @@ describe('a result of a simulation', () => {
       .click();
     await page.locator('iframe[src*="-build-"]').waitFor();
     await page.getByText('Replay with 0.1.0').waitFor();
+    const menu = page.getByRole('navigation', { name: 'Pages of the game' });
+    const current = menu.locator('[aria-current="page"]');
+    expect(await current.getAttribute('aria-label')).toBe('Replays');
     await page.getByRole('button', { name: 'Close replay' }).click();
-    await page.getByRole('heading', { name: 'Key matches' }).waitFor();
+
+    // The page has the matches of this simulation, and of the others.
+    const replays = page.getByRole('region', { name: 'Replays' });
+    await replays.getByRole('heading', { name: 'Key matches' }).waitFor();
+    await replays
+      .getByRole('combobox', { name: 'Simulation' })
+      .getByText(/12 matches/)
+      .waitFor();
+    await replays.getByLabel('Another match, by its number').fill('5');
+    await replays.getByRole('button', { name: 'Watch it' }).click();
+    await page.getByRole('button', { name: 'Close replay' }).click();
+    await replays.getByRole('button', { name: 'Playtests' }).click();
+    await replays.getByText('Open a file as a replay').waitFor();
+    await replays.getByRole('button', { name: 'Simulations' }).click();
+    await replays.getByRole('button', { name: 'Open its result' }).click();
+    await page.getByRole('heading', { name: 'Settings' }).waitFor();
+    expect(await current.getAttribute('aria-label')).toBe('Simulation Lab');
 
     // The build goes back to the one from before, here the files as they are now.
     await show(page, 'Playtest');
