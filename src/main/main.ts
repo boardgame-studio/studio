@@ -1,7 +1,7 @@
-import { app, protocol, type BrowserWindow } from 'electron';
+import { app, protocol } from 'electron';
 import { Library } from '@boardgame-studio/studio-project';
-import { GameWindows } from './game-windows.js';
-import { APP_SCHEME, createListWindow, prepareListSession } from './list-window.js';
+import { APP_SCHEME, MainWindow, prepareListSession } from './main-window.js';
+import { setMenu } from './menu.js';
 import { TrustedFolders } from './trust.js';
 
 app.setName('Boardgame Studio');
@@ -15,26 +15,27 @@ protocol.registerSchemesAsPrivileged([
 
 if (app.requestSingleInstanceLock()) {
   // A window without a reference disappears, so this keeps it.
-  let list: BrowserWindow | null = null;
+  let main: MainWindow | null = null;
   const library = new Library();
   const trusted = new TrustedFolders(app.getPath('userData'));
-  const games = new GameWindows(showList);
 
-  function showList(): void {
-    if (list === null || list.isDestroyed()) list = createListWindow(library, trusted, games);
-    if (list.isMinimized()) list.restore();
-    list.show();
-  }
+  const show = () => {
+    if (main === null || main.window.isDestroyed()) main = new MainWindow(library, trusted);
+    const { window } = main;
+    if (window.isMinimized()) window.restore();
+    window.show();
+  };
 
-  app.on('second-instance', showList);
-  app.on('activate', showList);
+  app.on('second-instance', show);
+  app.on('activate', show);
   app.on('window-all-closed', () => {
     if (process.platform !== 'darwin') app.quit();
   });
   // Electron is ready only after this file has ended, so an `await` here would never return.
   void app.whenReady().then(() => {
     prepareListSession();
-    showList();
+    setMenu(() => (main === null || main.window.isDestroyed() ? null : main.shownContents));
+    show();
   });
 } else {
   app.quit();

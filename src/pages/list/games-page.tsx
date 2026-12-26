@@ -1,4 +1,5 @@
 import type { GameEntry, LibraryFolder } from '@boardgame-studio/studio-protocol';
+import { TopBar } from '@boardgame-studio/studio-pages';
 import { AlertDialog } from 'radix-ui';
 import type { ReactNode } from 'react';
 import type { ListBridge } from '../../shared/bridge.js';
@@ -10,25 +11,28 @@ export function GamesPage({ studio }: { studio: ListBridge }) {
   const { folders, error, asking } = state;
   const asked = folders?.flatMap(({ games }) => games).find(({ folder }) => folder === asking);
   return (
-    <main className="games">
-      <div className="folder">
-        <h1>Games</h1>
-        <button type="button" onClick={state.add}>
-          Add a folder…
-        </button>
-      </div>
-      {error !== null && (
-        <pre role="alert" className="problem">
-          {error}
-        </pre>
-      )}
-      {folders === null && error === null && <p role="status">Looking for games…</p>}
-      {folders?.length === 0 && <p>There are no games yet. Add the folder of your first game.</p>}
-      {folders?.map((folder) => (
-        <Folder key={folder.folder} folder={folder} state={state} />
-      ))}
-      {asked && <TrustDialog game={asked} state={state} />}
-    </main>
+    <>
+      <TopBar />
+      <main className="games">
+        <div className="folder">
+          <h1>Games</h1>
+          <button type="button" onClick={state.add}>
+            Add a folder…
+          </button>
+        </div>
+        {error !== null && (
+          <pre role="alert" className="problem">
+            {error}
+          </pre>
+        )}
+        {folders === null && error === null && <p role="status">Looking for games…</p>}
+        {folders?.length === 0 && <p>There are no games yet. Add the folder of your first game.</p>}
+        {folders?.map((folder) => (
+          <Folder key={folder.folder} folder={folder} state={state} />
+        ))}
+        {asked && <TrustDialog game={asked} state={state} />}
+      </main>
+    </>
   );
 }
 
@@ -81,6 +85,8 @@ function Game({
 }) {
   const { folder, description, problem } = game;
   const title = getTitle(game);
+  const isRunning = state.running.includes(folder);
+  const action = isRunning ? 'Continue' : 'Open';
   return (
     <article className="card game">
       <div>
@@ -90,16 +96,28 @@ function Game({
       </div>
       <div className="actions">
         {remove}
+        {isRunning && (
+          <button
+            type="button"
+            aria-label={`Stop ${title}`}
+            title="A match that is not saved is lost"
+            onClick={() => {
+              state.stop(folder);
+            }}
+          >
+            Stop
+          </button>
+        )}
         <button
           type="button"
           className="primary"
-          aria-label={`Open ${title}`}
-          disabled={problem !== null || state.opening !== null}
+          aria-label={`${action} ${title}`}
+          disabled={(problem !== null && !isRunning) || state.opening !== null}
           onClick={() => {
             state.open(folder);
           }}
         >
-          {state.opening === folder ? 'Opening…' : 'Open'}
+          {state.opening === folder ? 'Opening…' : action}
         </button>
       </div>
       {problem !== null && <pre className="problem">{problem}</pre>}

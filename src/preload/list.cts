@@ -8,5 +8,15 @@ const bridge: ListBridge = {
   addFolder: () => ipcRenderer.invoke('add-folder'),
   removeFolder: (folder) => ipcRenderer.invoke('remove-folder', folder),
   openGame: (folder, trust) => ipcRenderer.invoke('open-game', folder, trust),
+  stopGame: (folder) => ipcRenderer.invoke('stop-game', folder),
+  onShown: (listener) => {
+    const listen = () => {
+      listener();
+    };
+    ipcRenderer.on('list-shown', listen);
+    return () => {
+      ipcRenderer.off('list-shown', listen);
+    };
+  },
 };
 contextBridge.exposeInMainWorld('studio', bridge);

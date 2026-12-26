@@ -8,13 +8,13 @@ import { onTestFinished } from 'vitest';
 import { createFolder } from '../folder.js';
 
 const repository = path.resolve(import.meta.dirname, '../..');
+const bgs = path.join(repository, 'node_modules/@boardgame-studio/studio-cli/dist/main.js');
 
 /** Makes a new game with `bgs create`. It uses the packages of this repository. */
 export function createGame(): string {
   const parent = path.join(repository, 'test/.games');
   mkdirSync(parent, { recursive: true });
   const folder = path.join(createFolder(parent), 'dice');
-  const bgs = path.join(repository, 'node_modules/@boardgame-studio/studio-cli/dist/main.js');
   execFileSync(process.execPath, [bgs, 'create', folder, '--no-git'], { stdio: 'pipe' });
   // What `pnpm install` does with the packages of the game itself.
   for (const part of ['core', 'client/dom']) {
@@ -28,9 +28,14 @@ export function createGame(): string {
   return folder;
 }
 
+/** Makes a build of a game, as `bgs build` in its folder. */
+export function buildGame(folder: string): void {
+  execFileSync(process.execPath, [bgs, 'build', '--keep'], { cwd: folder, stdio: 'pipe' });
+}
+
 export interface Studio {
   readonly app: ElectronApplication;
-  /** The window with the list of games. */
+  /** The page with the list of games. */
   readonly list: Page;
   readonly home: string;
 }
@@ -66,8 +71,8 @@ export async function startStudio(folders: readonly string[]): Promise<Studio> {
   return { app, list, home };
 }
 
-/** Does something that opens a window, and returns the page of the window. */
-export async function waitForWindow(
+/** Does something that starts a game, and returns the page around the game. */
+export async function waitForGame(
   app: ElectronApplication,
   action: () => Promise<void>,
 ): Promise<Page> {
@@ -78,14 +83,14 @@ export async function waitForWindow(
 
 /** Opens a game that is not trusted yet. */
 export const openGame = ({ app, list }: Studio, name: string): Promise<Page> =>
-  waitForWindow(app, async () => {
+  waitForGame(app, async () => {
     await list.getByRole('button', { name: `Open ${name}` }).click();
     await list.getByRole('button', { name: 'Trust and open' }).click();
   });
 
 /** The page of the game itself, when it has loaded. */
 export async function getGameFrame(page: Page): Promise<Frame> {
-  await page.getByRole('button', { name: 'Start match' }).waitFor();
+  await page.getByRole('button', { name: 'Start the playtest' }).waitFor();
   const [, frame] = page.frames();
   if (!frame) throw new Error('The game has no page.');
   return frame;

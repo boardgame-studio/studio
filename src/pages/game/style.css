@@ -1,0 +1,74 @@
+/* The rest of the style is in @boardgame-studio/studio-pages, also the one of the menu. */
+.planned {
+  display: grid;
+  gap: 20px;
+  max-width: 720px;
+  padding: 32px 36px 64px;
+}
+
+.planned .coming {
+  justify-self: start;
+  padding: 2px 10px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--lab);
+  background: rgb(189 164 255 / 12%);
+  border-radius: 6px;
+}
+
+.planned h2 {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  font-size: 36px;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+}
+
+.planned h2 svg {
+  flex: none;
+  width: 32px;
+  height: 32px;
+  color: var(--lab);
+}
+
+.planned .lead {
+  font-size: 17px;
+  color: var(--quiet);
+}
+
+.planned h3 {
+  margin: 0 0 8px;
+  font-size: 17px;
+}
+
+.planned ul {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+  padding-left: 20px;
+}
+
+.planned :is(li, .card p) {
+  color: var(--quiet);
+}
+
+.planned code {
+  font-size: 13px;
+  color: var(--text);
+}
+
+/* What the settings will have too. */
+.settings-page section.card {
+  color: var(--quiet);
+}
+
+.settings-page section h3 {
+  margin: 0 0 8px;
+  font-size: 17px;
+}
+
+.settings-page section ul {
+  margin: 0;
+  padding-left: 20px;
+}
