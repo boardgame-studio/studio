@@ -1,7 +1,10 @@
+import process from 'node:process';
 import { defineConfig } from 'vitest/config';
 
 export default defineConfig({
   test: {
+    // The computers of the CI are small: two apps that start at once can crash there.
+    fileParallelism: !process.env.CI,
     projects: [
       {
         test: {
