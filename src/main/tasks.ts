@@ -4,7 +4,7 @@ import { stripVTControlCharacters } from 'node:util';
 import { getVersionFolder, Problem } from '@boardgame-studio/studio-project';
 import { readSimulationProgress } from '@boardgame-studio/studio-protocol';
 import type { Task, TaskRequest } from '../shared/work.js';
-import { findBgs, findTests, runNode } from './commands.js';
+import { findBgs, findReport, findTests, runNode } from './commands.js';
 
 /** How much of what a program said is kept, in characters. */
 const KEPT_LOG = 200_000;
@@ -119,8 +119,8 @@ export class Tasks {
         continue;
       }
       said.push(line);
-      const data = /^Data: +(.*\.json)$/.exec(line)?.[1];
-      if (data !== undefined) change = { ...change, result: readResult(data) };
+      const report = findReport(line);
+      if (report !== null) change = { ...change, result: readResult(report) };
       const page = /(https?:\/\/\S+)$/.exec(line)?.[1];
       if (page !== undefined && this.#task?.request.kind.startsWith('upload') === true) {
         change = { ...change, page };

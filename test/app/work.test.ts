@@ -72,7 +72,7 @@ describe('the pages Builds and Simulation Lab', () => {
     await page.getByRole('button', { name: 'Open the result' }).click();
     await page.getByRole('heading', { name: 'Wins by seat' }).waitFor();
     const results = path.join(folder, '.bgs/0.1.0/simulations');
-    expect(listFiles(results)).toHaveLength(2);
+    expect(listFiles(results)).toEqual([expect.stringMatching(/\.json$/)]);
     await page.getByRole('button', { name: 'Delete', exact: true }).click();
     await page.getByRole('button', { name: 'Delete it' }).click();
     await page.getByText('No result yet').waitFor();
