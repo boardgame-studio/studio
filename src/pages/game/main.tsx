@@ -94,6 +94,9 @@ function Game({ id }: { id: string }) {
     setWanted({ version });
     setShown('playtest');
   }, []);
+  const forget = useCallback(() => {
+    setWanted(null);
+  }, []);
   const withMenu = useMemo((): StudioHost => {
     const pages: Partial<Record<PageId, ReactNode>> = {
       code: <Kept element={codeElement} />,
@@ -128,13 +131,14 @@ function Game({ id }: { id: string }) {
           wanted={wanted}
           recording={recording}
           buildBefore={buildBefore}
+          onChosen={forget}
           onShow={show}
         />
       ),
       recording,
       ...(page !== undefined && { page }),
     };
-  }, [shown, wanted, recording, codeElement, show, playtest, watch]);
+  }, [shown, wanted, recording, codeElement, show, playtest, watch, forget]);
   return (
     <>
       <GameView id={id} host={withMenu} />

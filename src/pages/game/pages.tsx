@@ -45,6 +45,7 @@ export function GameMenu({
   wanted,
   recording,
   buildBefore,
+  onChosen,
   onShow,
 }: {
   shown: PageId;
@@ -53,9 +54,11 @@ export function GameMenu({
   recording: HostRecording | undefined;
   /** Kept by the parent, because another build makes the menu anew. */
   buildBefore: BuildBefore;
+  /** The wanted build is chosen. Another build makes the menu anew, which must not choose it again. */
+  onChosen: () => void;
   onShow: (page: PageId) => void;
 }) {
-  useBuildsOf(wanted);
+  useBuildsOf(wanted, onChosen);
   useBuildOfRecording(recording, buildBefore);
   const notes = useNotes();
   return (
@@ -105,7 +108,7 @@ function useNotes(): Partial<Record<PageId, string>> {
 }
 
 /** Finds new builds, and chooses the one that the designer wants to playtest. */
-function useBuildsOf(wanted: WantedBuild | null): void {
+function useBuildsOf(wanted: WantedBuild | null, onChosen: () => void): void {
   const { choose, refresh } = useBuildChoice();
   const task = useTask('build');
   const ended = task?.status === 'complete' ? task.id : null;
@@ -117,8 +120,9 @@ function useBuildsOf(wanted: WantedBuild | null): void {
     // First the list, so that the page knows how new the build is.
     void refresh().then(() => {
       choose(wanted.version);
+      onChosen();
     });
-  }, [wanted, choose, refresh]);
+  }, [wanted, onChosen, choose, refresh]);
 }
 
 /** The build that was chosen before a recording. */

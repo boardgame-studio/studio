@@ -25,6 +25,7 @@ const work: WorkBridge = {
   openEditor: (editor, path) => ipcRenderer.invoke('work:openEditor', editor, path),
   setUnsaved: (count) => ipcRenderer.invoke('work:setUnsaved', count),
   showBuild: (version) => ipcRenderer.invoke('work:showBuild', version),
+  removeVersion: (version) => ipcRenderer.invoke('work:removeVersion', version),
   readTask: () => ipcRenderer.invoke('work:readTask'),
   startTask: (request) => ipcRenderer.invoke('work:startTask', request),
   cancelTask: () => ipcRenderer.invoke('work:cancelTask'),

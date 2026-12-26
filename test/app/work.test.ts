@@ -80,6 +80,37 @@ describe('the pages Builds and Simulation Lab', () => {
   });
 });
 
+describe('the page Builds', () => {
+  it('moves a build to the trash, with all of its version', async () => {
+    const folder = createGame();
+    runBgs(folder, 'simulate', '--bots', 'Random,Random', '--matches', '2');
+    const studio = await startStudio([folder]);
+    // Not the trash of whoever runs the tests.
+    await studio.app.evaluate(({ shell }) => {
+      shell.trashItem = (file) => {
+        process.getBuiltinModule('fs').rmSync(file, { recursive: true });
+        return Promise.resolve();
+      };
+    });
+    const page = await openGame(studio, '');
+    await getGameFrame(page);
+    await show(page, 'Builds');
+    await page.getByRole('button', { name: 'Playtest 0.1.0' }).click();
+    await page.locator('iframe[src*="-build-"]').waitFor();
+
+    await show(page, 'Builds');
+    await page.getByRole('button', { name: 'Delete 0.1.0' }).click();
+    await page.getByRole('button', { name: 'Delete it' }).click();
+    await page.getByText('No build yet').waitFor();
+    expect(existsSync(path.join(folder, '.bgs/0.1.0'))).toBe(false);
+    expect(existsSync(path.join(folder, 'game.json'))).toBe(true);
+    // The page Playtest does not look for a build that is gone.
+    await show(page, 'Playtest');
+    await page.locator('iframe:not([src*="-build-"])').waitFor();
+    await getGameFrame(page);
+  });
+});
+
 describe('a result of a simulation', () => {
   /** Makes results without the page, which is quicker. */
   const simulate = (folder: string, matches: number) => {

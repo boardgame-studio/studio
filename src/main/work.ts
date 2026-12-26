@@ -98,6 +98,14 @@ export function answerWork(contents: WebContents, folder: string): Work {
     return null;
   });
 
+  handle('removeVersion', async (wanted) => {
+    if (tasks.last?.status === 'running') {
+      throw new Problem('Something runs here. Wait for it, or cancel it.');
+    }
+    await shell.trashItem(getVersionFolder(folder, version.parse(wanted)));
+    return null;
+  });
+
   handle('readTask', () => tasks.last);
   handle('startTask', (request) => {
     tasks.start(requestSchema.parse(request));
