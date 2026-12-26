@@ -1,15 +1,13 @@
 name: CI
 
-on:
-  pull_request:
-  push:
-    branches: [main]
+# GitHub often has no free Mac, so `pnpm check` on the own computer decides about a merge.
+on: workflow_dispatch
 
 permissions:
   contents: read
 
 concurrency:
-  group: ci-${{ github.event.pull_request.number || github.sha }}
+  group: ci-${{ github.sha }}
   cancel-in-progress: true
 
 jobs:
