@@ -53,6 +53,8 @@ export interface GameBridge {
   changeSettings(change: Partial<LocalSettings>): Promise<SettingsAnswer>;
   setKey(name: KeyName, key: string): Promise<SettingsAnswer>;
   removeKey(name: KeyName): Promise<SettingsAnswer>;
+  /** Encrypts a key of the plain file, and takes it out of there. */
+  moveKey(name: KeyName): Promise<SettingsAnswer>;
   /** Opens a website in the browser of the designer. */
   openWebsite(url: string): Promise<void>;
   /** Returns to the list. The game goes on. */

@@ -5,6 +5,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { writeSimulationProgress } from '@boardgame-studio/studio-protocol';
 import type { Task } from '../src/shared/work.js';
 import { planTask, Tasks } from '../src/main/tasks.js';
+import type { Upload } from '../src/main/upload.js';
 import { createFolder } from './folder.js';
 
 /** A game with a `bgs` that runs this code. */
@@ -20,9 +21,9 @@ function createGame(code: string): string {
   return folder;
 }
 
-function startTasks(code: string) {
+function startTasks(code: string, upload: Upload = () => Promise.reject(new Error('no upload'))) {
   const states: Task[] = [];
-  const tasks = new Tasks(createGame(code), (task) => states.push(task));
+  const tasks = new Tasks(createGame(code), (task) => states.push(task), upload);
   const waitForEnd = () =>
     vi.waitFor(() => {
       expect(tasks.last?.status).not.toBe('running');
@@ -55,10 +56,6 @@ describe('what bgs does for a page', () => {
       '--no-rotate',
     ]);
     expect(planTask(folder, { kind: 'build', change: 'minor' }).args[1]).toBe('build');
-    expect(planTask(folder, { kind: 'upload-build', version: '1.2.3' }).args.slice(1)).toEqual([
-      'upload',
-      '--build=1.2.3',
-    ]);
   });
 
   it('says how far it is, and where its result is', async () => {
@@ -94,6 +91,37 @@ describe('what bgs does for a page', () => {
     endless.tasks.start({ kind: 'build', change: 'keep' });
     endless.tasks.cancel();
     expect(await endless.waitForEnd()).toMatchObject({ status: 'cancelled' });
+  });
+
+  it('uploads without running anything of the game', async () => {
+    const request = { kind: 'upload-build', version: '1.2.3' } as const;
+    const page = 'https://platform.example/ana/dice';
+    const code = `throw new Error('The program of the game ran.');`;
+    const done = startTasks(code, () => Promise.resolve({ page, text: 'Uploaded.' }));
+    done.tasks.start(request);
+    expect(await done.waitForEnd()).toMatchObject({
+      status: 'complete',
+      page,
+      log: `Uploaded.\n${page}\n`,
+    });
+    const refused = startTasks(code);
+    refused.tasks.start(request);
+    expect(await refused.waitForEnd()).toMatchObject({ status: 'failed', log: 'no upload\n' });
+    const slow = startTasks(
+      code,
+      (_request, signal) =>
+        new Promise((_resolve, reject) => {
+          signal.addEventListener('abort', () => {
+            reject(new Error('stopped'));
+          });
+        }),
+    );
+    slow.tasks.start(request);
+    slow.tasks.cancel();
+    expect(await slow.waitForEnd()).toMatchObject({ status: 'cancelled' });
+    // Something else can run after it.
+    slow.tasks.start(request);
+    slow.tasks.cancel();
   });
 });
 

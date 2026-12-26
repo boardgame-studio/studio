@@ -6,9 +6,10 @@ import {
   type IpcMainInvokeEvent,
   type WebContents,
 } from 'electron';
-import { type Library, Problem } from '@boardgame-studio/studio-project';
+import { type Library, Problem, type SettingsStore } from '@boardgame-studio/studio-project';
 import type { Answer, ListAnswer, OpenAnswer } from '../shared/bridge.js';
 import { BACKGROUND, GameViews } from './game-views.js';
+import type { Keys } from './keys.js';
 import { answerWithPage } from './pages.js';
 import { readList } from './read-list.js';
 import { findSandboxProblem } from './sandbox.js';
@@ -39,7 +40,7 @@ export class MainWindow {
   readonly #trusted: TrustedFolders;
   readonly #games: GameViews;
 
-  constructor(library: Library, trusted: TrustedFolders) {
+  constructor(library: Library, trusted: TrustedFolders, settings: SettingsStore, keys: Keys) {
     this.#library = library;
     this.#trusted = trusted;
     this.window = new BrowserWindow({
@@ -57,7 +58,7 @@ export class MainWindow {
       },
     });
     const { webContents: contents } = this.window;
-    this.#games = new GameViews(this.window, trusted, () => {
+    this.#games = new GameViews(this.window, settings, keys, () => {
       this.#showList();
     });
     contents.setWindowOpenHandler(() => ({ action: 'deny' }));

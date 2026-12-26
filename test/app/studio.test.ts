@@ -4,6 +4,7 @@ import { createServer } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import path from 'node:path';
 import { describe, expect, it, onTestFinished, vi } from 'vitest';
+import { startFakePlatform } from '../fake-platform.js';
 import {
   buildGame,
   createGame,
@@ -62,11 +63,15 @@ describe('the app', () => {
   });
 
   it.skipIf(problem !== null)(
-    'runs a game in the sandbox without a question, and asks before an upload',
+    'runs a game in the sandbox, and uploads its build, without a question',
     async () => {
       const folder = createGame();
       buildGame(folder);
-      const { app, list, home } = await startStudio([folder]);
+      const { sent, url } = await startFakePlatform();
+      const { app, list, home } = await startStudio([folder], {
+        BGS_PLATFORM_URL: url,
+        BGS_UPLOAD_KEY: 'bgs_upload_test',
+      });
       const page = await waitForGame(app, () =>
         list.getByRole('button', { name: /^Open / }).click(),
       );
@@ -78,15 +83,20 @@ describe('the app', () => {
       writeFileSync(file, readFileSync(file, 'utf8').replaceAll("'Roll'", "'Throw'"));
       await page.frameLocator('iframe').getByRole('button', { name: 'Throw' }).waitFor();
 
-      // It refuses, as the button does that has the focus.
-      await app.evaluate(({ dialog }) => {
-        dialog.showMessageBox = () => Promise.resolve({ response: 0, checkboxChecked: false });
-      });
       const menu = page.getByRole('navigation', { name: 'Pages of the game' });
       await menu.getByRole('button', { name: 'Builds' }).click();
       await page.getByRole('button', { name: /^Upload / }).click();
       await page.getByRole('button', { name: 'Upload it' }).click();
-      await page.getByText(/^Nothing was uploaded/).waitFor();
+      await vi.waitFor(() => {
+        expect(sent).toMatchObject([
+          { url: '/api/uploads/builds', key: 'Bearer bgs_upload_test', body: { analytics: null } },
+        ]);
+      }, 10_000);
+      expect(Object.keys(sent[0]?.body.files as object)).toContain('manifest.json');
+      await page
+        .getByText(/^Uploaded /)
+        .first()
+        .waitFor();
       expect(existsSync(path.join(home, 'trusted-folders.json'))).toBe(false);
     },
   );
@@ -236,9 +246,10 @@ describe('the app', () => {
     await again.getByRole('button', { name: 'Leave match' }).waitFor();
   });
 
-  it('stores the key for uploads where bgs finds it, and never shows it', async () => {
+  it('encrypts the key for uploads, and never shows it', async () => {
     const studio = await startStudio([createGame()]);
-    const file = path.join(studio.home, '.env');
+    const file = path.join(studio.home, 'keys.json');
+    const plain = path.join(studio.home, '.env');
     const page = await openGame(studio, '');
     const game = await getGameFrame(page);
     await page.getByRole('button', { name: 'Start the playtest' }).click();
@@ -257,13 +268,22 @@ describe('the app', () => {
     await page.getByLabel('Upload key').fill('BGS_UPLOAD_KEY=bgs_upload_test');
     await store.click();
     await page.getByText(/^A key is stored/).waitFor();
-    expect(readFileSync(file, 'utf8')).toContain('BGS_UPLOAD_KEY=bgs_upload_test');
+    await form.getByText(/keeps it encrypted/).waitFor();
+    expect(readFileSync(file, 'utf8')).toContain('"platform"');
+    expect(readFileSync(file, 'utf8')).not.toContain('bgs_upload_test');
+    expect(existsSync(plain)).toBe(false);
     expect(await page.getByLabel('Upload key').inputValue()).toBe('');
     expect(await page.content()).not.toContain('bgs_upload_test');
     await page.getByRole('button', { name: 'Remove key' }).click();
     // The form of the other key says the same.
     await form.getByText('No key is stored.').waitFor();
-    expect(readFileSync(file, 'utf8')).not.toContain('bgs_upload_test');
+    // One that `bgs` has stored in a terminal can move into the app.
+    writeFileSync(plain, 'BGS_UPLOAD_KEY=bgs_upload_plain\n');
+    await menu.getByRole('button', { name: 'Playtest' }).click();
+    await menu.getByRole('button', { name: 'Settings' }).click();
+    await form.getByRole('button', { name: 'Encrypt it' }).click();
+    await form.getByText(/keeps it encrypted/).waitFor();
+    expect(readFileSync(plain, 'utf8')).not.toContain('bgs_upload_plain');
     // The match went on behind the settings.
     await menu.getByRole('button', { name: 'Playtest' }).click();
     await page.getByRole('button', { name: 'Undo' }).click();

@@ -3,7 +3,7 @@ import path from 'node:path';
 
 /**
  * The game folders whose code the designer trusts. That code runs with all permissions of the
- * designer when there is no sandbox, and when it uploads something.
+ * designer when there is no sandbox.
  */
 export class TrustedFolders {
   readonly #file: string;

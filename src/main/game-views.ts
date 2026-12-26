@@ -1,10 +1,11 @@
 import { createHash } from 'node:crypto';
 import path from 'node:path';
 import { dialog, session, WebContentsView, type BrowserWindow, type WebContents } from 'electron';
+import type { SettingsStore } from '@boardgame-studio/studio-project';
+import type { Keys } from './keys.js';
 import { lockContents, lockSession, PAGES_PATH, readAddress } from './lock.js';
 import { choosePort, serveGame, type RunningGame } from './serve-game.js';
 import { answerSettings } from './settings.js';
-import type { TrustedFolders } from './trust.js';
 import { answerWork, type Work } from './work.js';
 
 /** The color of the pages, for the moments before a page has drawn itself. */
@@ -25,16 +26,18 @@ export class GameViews {
   /** By folder. */
   readonly #games = new Map<string, Promise<OpenGame>>();
   readonly #window: BrowserWindow;
-  readonly #trusted: TrustedFolders;
+  readonly #settings: SettingsStore;
+  readonly #keys: Keys;
   readonly #onList: () => void;
   /** Those that have started, by folder. */
   readonly #open = new Map<string, OpenGame>();
   #shown: OpenGame | null = null;
 
   /** `onList` is called when the list is on top again. */
-  constructor(window: BrowserWindow, trusted: TrustedFolders, onList: () => void) {
+  constructor(window: BrowserWindow, settings: SettingsStore, keys: Keys, onList: () => void) {
     this.#window = window;
-    this.#trusted = trusted;
+    this.#settings = settings;
+    this.#keys = keys;
     this.#onList = onList;
     window.on('resize', () => {
       this.#fit();
@@ -102,22 +105,6 @@ export class GameViews {
         cancelId: 0,
       }) === 1
     );
-  }
-
-  /** An upload runs the code of the game outside the sandbox, with a key. So it needs trust. */
-  async #mayUpload(folder: string): Promise<boolean> {
-    if (this.#trusted.has(folder)) return true;
-    const { response } = await dialog.showMessageBox(this.#window, {
-      type: 'warning',
-      message: 'Do you trust this folder?',
-      detail: `${folder}\n\nAn upload runs the programs that the game has installed, with your upload key and your permissions. They can read and change your files. Go on only when you trust the people who wrote the game.`,
-      buttons: ['Not now', 'Trust and upload'],
-      defaultId: 0,
-      cancelId: 0,
-    });
-    if (response !== 1) return false;
-    this.#trusted.add(folder);
-    return true;
   }
 
   /** Ends a game and its page. */
@@ -189,8 +176,8 @@ export class GameViews {
     contents.ipc.handle('show-list', () => {
       if (this.shown === contents) this.#showList();
     });
-    answerSettings(contents);
-    const work = answerWork(contents, folder, () => this.#mayUpload(folder));
+    answerSettings(contents, this.#settings, this.#keys);
+    const work = answerWork(contents, folder, this.#settings, this.#keys);
     // A reload from the menu. The page asks to stay while it has changes that are not saved.
     contents.on('will-prevent-unload', (event) => {
       const choice = dialog.showMessageBoxSync(this.#window, {

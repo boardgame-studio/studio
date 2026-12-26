@@ -1,5 +1,5 @@
 import Anthropic from '@anthropic-ai/sdk';
-import { ANTHROPIC_KEY, Problem, type SettingsStore } from '@boardgame-studio/studio-project';
+import { Problem, type SettingsStore } from '@boardgame-studio/studio-project';
 import type { AgentItem, AgentState } from '../../shared/work.js';
 import { GameCopy, type Accepted } from './game-copy.js';
 import { TOOL_LIST, useTool, type Run } from './tools.js';
@@ -44,6 +44,7 @@ const createAnthropic: CreateClient = (apiKey) =>
 export class DesignAgent {
   readonly #folder: string;
   readonly #settings: SettingsStore;
+  readonly #readKey: () => Promise<string | null>;
   readonly #run: Run;
   readonly #onChange: (state: AgentState) => void;
   readonly #createClient: CreateClient;
@@ -62,12 +63,15 @@ export class DesignAgent {
   constructor(
     folder: string,
     settings: SettingsStore,
+    /** The key for Anthropic, or `null` without one. */
+    readKey: () => Promise<string | null>,
     run: Run,
     onChange: (state: AgentState) => void,
     createClient: CreateClient = createAnthropic,
   ) {
     this.#folder = folder;
     this.#settings = settings;
+    this.#readKey = readKey;
     this.#run = run;
     this.#onChange = onChange;
     this.#createClient = createClient;
@@ -170,7 +174,7 @@ export class DesignAgent {
   }
 
   async #work(words: string, signal: AbortSignal): Promise<void> {
-    const client = this.#connect();
+    const client = await this.#connect();
     const copy = await this.#getCopy();
     const changed = await copy.refresh();
     this.#change({ checks: changed.length > 0 ? 'none' : this.#state.checks });
@@ -288,9 +292,10 @@ export class DesignAgent {
     if (!isAllowed) throw new Problem('The designer does not want this to run.');
   }
 
-  #connect(): Pick<Anthropic, 'beta'> {
+  async #connect(): Promise<Pick<Anthropic, 'beta'>> {
+    const key = await this.#readKey();
     try {
-      return this.#createClient(this.#settings.getKey(ANTHROPIC_KEY)?.value ?? null);
+      return this.#createClient(key);
     } catch {
       throw noKey();
     }

@@ -72,7 +72,11 @@ export async function startStudio(
 ): Promise<Studio> {
   const { home, env: own } = createHome(folders);
   const env = { ...own, ...variables };
-  const app = await _electron.launch({ args: [repository], env });
+  const app = await _electron.launch({
+    // Without the switch, a test would add a password to the keychain of the developer.
+    args: ['--use-mock-keychain', repository],
+    env,
+  });
   let isClosed = false;
   app.on('close', () => {
     isClosed = true;

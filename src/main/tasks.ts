@@ -1,20 +1,22 @@
-import path from 'node:path';
 import { stripVTControlCharacters } from 'node:util';
-import { getVersionFolder, Problem } from '@boardgame-studio/studio-project';
+import { Problem } from '@boardgame-studio/studio-project';
 import { readSimulationProgress } from '@boardgame-studio/studio-protocol';
 import type { Task, TaskRequest } from '../shared/work.js';
-import { findBgs, findReport, findTests, runNode } from './commands.js';
+import { findBgs, findReport, findTests } from './commands.js';
 import { type Program, runGameProgram } from './sandbox.js';
+import type { Upload, UploadRequest } from './upload.js';
 
 /** How much of what a program said is kept, in characters. */
 const KEPT_LOG = 200_000;
 /** How long a program may take to stop by itself, in milliseconds. */
 const LONGEST_STOP = 10_000;
 
+type ProgramRequest = Exclude<TaskRequest, UploadRequest>;
+
 /** What to run for a request. */
 export function planTask(
   folder: string,
-  request: TaskRequest,
+  request: ProgramRequest,
 ): { readonly cwd: string; readonly args: readonly string[] } {
   if (request.kind === 'test') return findTests(folder);
   const bgs = (...args: string[]) => ({ cwd: folder, args: [findBgs(folder), ...args] });
@@ -31,26 +33,22 @@ export function planTask(
         ...(request.seed === null ? [] : [`--seed=${request.seed}`]),
         ...(request.rotate ? [] : ['--no-rotate']),
       );
-    case 'upload-build':
-      return bgs('upload', `--build=${request.version}`);
-    case 'upload-result':
-      return bgs(
-        'upload',
-        path.join(getVersionFolder(folder, request.version), 'simulations', `${request.name}.json`),
-      );
   }
 }
 
-/** Runs one program of a game after the other, and says how far it is. */
+/** Runs one program or upload of a game after the other, and says how far it is. */
 export class Tasks {
   readonly #folder: string;
   readonly #onChange: (task: Task) => void;
+  readonly #upload: Upload;
   #task: Task | null = null;
-  #program: Promise<Program> | null = null;
+  /** Stops what runs. `null` when nothing does. */
+  #stop: (() => void) | null = null;
   #isCancelled = false;
 
-  constructor(folder: string, onChange: (task: Task) => void) {
+  constructor(folder: string, onChange: (task: Task) => void, upload: Upload) {
     this.#folder = folder;
+    this.#upload = upload;
     this.#onChange = onChange;
   }
 
@@ -60,8 +58,11 @@ export class Tasks {
   }
 
   start(request: TaskRequest): void {
-    if (this.#program) throw new Problem('Something else runs already. Wait for it, or cancel it.');
-    const { cwd, args } = planTask(this.#folder, request);
+    if (this.#stop) throw new Problem('Something else runs already. Wait for it, or cancel it.');
+    const run =
+      request.kind === 'upload-build' || request.kind === 'upload-result'
+        ? () => this.#send(request)
+        : this.#prepare(request);
     this.#isCancelled = false;
     this.#task = {
       id: (this.#task?.id ?? 0) + 1,
@@ -74,19 +75,48 @@ export class Tasks {
       page: null,
     };
     this.#onChange(this.#task);
-    // An upload needs the internet and a key, so it cannot run in the sandbox.
-    this.#program = request.kind.startsWith('upload')
-      ? Promise.resolve(runFreely(args, cwd))
-      : runGameProgram({ folder: this.#folder, args, cwd });
-    void this.#program.then(
-      (program) => {
-        this.#follow(program);
+    this.#stop = run();
+  }
+
+  /** Throws a `Problem` when there is nothing to run. Otherwise returns what starts it. */
+  #prepare(request: ProgramRequest): () => () => void {
+    const plan = planTask(this.#folder, request);
+    return () => {
+      const started = runGameProgram({ folder: this.#folder, ...plan });
+      void started.then(
+        (program) => {
+          this.#follow(program);
+        },
+        (error: unknown) => {
+          this.#fail(error);
+        },
+      );
+      return () => {
+        void started.then(stopProgram, () => undefined);
+      };
+    };
+  }
+
+  #send(request: UploadRequest): () => void {
+    const stop = new AbortController();
+    this.#upload(request, stop.signal).then(
+      ({ page, text }) => {
+        this.#change({ page });
+        this.#read([text, page]);
+        this.#end('complete');
       },
       (error: unknown) => {
-        this.#read([error instanceof Error ? error.message : String(error)]);
-        this.#end('failed');
+        this.#fail(error);
       },
     );
+    return () => {
+      stop.abort();
+    };
+  }
+
+  #fail(error: unknown): void {
+    this.#read([error instanceof Error ? error.message : String(error)]);
+    this.#end('failed');
   }
 
   #follow({ child, problem }: Program): void {
@@ -111,24 +141,15 @@ export class Tasks {
   }
 
   #end(status: 'complete' | 'failed'): void {
-    this.#program = null;
+    this.#stop = null;
     this.#change({ progress: null, status: this.#isCancelled ? 'cancelled' : status });
   }
 
-  /** Stops the program. A simulation keeps the matches that are over. */
+  /** Stops what runs. A simulation keeps the matches that are over. */
   cancel(): void {
-    if (!this.#program) return;
+    if (!this.#stop) return;
     this.#isCancelled = true;
-    void this.#program.then(
-      ({ child, stop, kill }) => {
-        stop();
-        const timer = setTimeout(kill, LONGEST_STOP);
-        child.once('close', () => {
-          clearTimeout(timer);
-        });
-      },
-      () => undefined,
-    );
+    this.#stop();
   }
 
   #read(lines: readonly string[]): void {
@@ -143,10 +164,6 @@ export class Tasks {
       said.push(line);
       const report = findReport(line);
       if (report !== null) change = { ...change, result: readResult(report) };
-      const page = /(https?:\/\/\S+)$/.exec(line)?.[1];
-      if (page !== undefined && this.#task?.request.kind.startsWith('upload') === true) {
-        change = { ...change, page };
-      }
       const build = /[\\/]\.bgs[\\/](\d+\.\d+\.\d+)[\\/]build/.exec(line)?.[1];
       if (build !== undefined) change = { ...change, build };
     }
@@ -161,14 +178,12 @@ export class Tasks {
   }
 }
 
-function runFreely(args: readonly string[], cwd: string): Program {
-  const child = runNode(args, cwd);
-  return {
-    child,
-    problem: null,
-    stop: () => void child.kill('SIGINT'),
-    kill: () => void child.kill('SIGKILL'),
-  };
+function stopProgram({ child, stop, kill }: Program): void {
+  stop();
+  const timer = setTimeout(kill, LONGEST_STOP);
+  child.once('close', () => {
+    clearTimeout(timer);
+  });
 }
 
 /** The name of a result, from the path of its file. */

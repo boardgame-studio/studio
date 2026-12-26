@@ -1,11 +1,13 @@
 import { app, protocol } from 'electron';
-import { Library } from '@boardgame-studio/studio-project';
+import { Library, SettingsStore } from '@boardgame-studio/studio-project';
+import { systemEncryption } from './encryption.js';
+import { Keys } from './keys.js';
 import { APP_SCHEME, MainWindow, prepareListSession } from './main-window.js';
 import { setMenu } from './menu.js';
 import { TrustedFolders } from './trust.js';
 
 app.setName('Boardgame Studio');
-// Tests use a folder of their own. The names of players and the trusted folders are there.
+// Tests use a folder of their own. The names of players, the trusted folders and the keys are there.
 const home = process.env.STUDIO_APP_HOME;
 if (home !== undefined) app.setPath('userData', home);
 
@@ -18,9 +20,13 @@ if (app.requestSingleInstanceLock()) {
   let main: MainWindow | null = null;
   const library = new Library();
   const trusted = new TrustedFolders(app.getPath('userData'));
+  const settings = new SettingsStore();
+  const keys = new Keys(app.getPath('userData'), settings, systemEncryption);
 
   const show = () => {
-    if (main === null || main.window.isDestroyed()) main = new MainWindow(library, trusted);
+    if (main === null || main.window.isDestroyed()) {
+      main = new MainWindow(library, trusted, settings, keys);
+    }
     const { window } = main;
     if (window.isMinimized()) window.restore();
     window.show();
