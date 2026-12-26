@@ -188,6 +188,11 @@ describe('a result of a simulation', () => {
     const [left, right] = [await first.boundingBox(), await second.boundingBox()];
     expect(right?.y).toBe(left?.y);
     expect(right?.x).toBeGreaterThan((left?.x ?? 0) + (left?.width ?? 0));
+    // The comparison stays while another page is shown.
+    await show(page, 'Builds');
+    await second.waitFor({ state: 'detached' });
+    await show(page, 'Simulation Lab');
+    await second.getByText(/30 matches/).waitFor();
   });
 });
 

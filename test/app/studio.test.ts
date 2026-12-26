@@ -227,7 +227,8 @@ describe('the app', () => {
     expect(await page.getByLabel('Upload key').inputValue()).toBe('');
     expect(await page.content()).not.toContain('bgs_upload_test');
     await page.getByRole('button', { name: 'Remove key' }).click();
-    await page.getByText('No key is stored.').waitFor();
+    // The form of the other key says the same.
+    await form.getByText('No key is stored.').waitFor();
     expect(readFileSync(file, 'utf8')).not.toContain('bgs_upload_test');
     // The match went on behind the settings.
     await menu.getByRole('button', { name: 'Playtest' }).click();

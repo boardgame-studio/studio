@@ -18,10 +18,12 @@ import { Confirm } from '../../ui/dialog.js';
 import { SelectField } from '../../ui/field.js';
 import { Loading } from '../../ui/state.js';
 import { duration, messageOf, number, plural, time } from '../../ui/words.js';
+import { useStore } from '../store.js';
 import { startTask, useIsRunning } from '../tasks.js';
 import { Compared } from './compared.js';
 import { Stopped } from './lab-page.js';
 import { Failures, KeyMatches, useWatch, type OnWatch } from './key-matches.js';
+import { comparisons } from './open-result.js';
 import { PairedCharts, type ChartName } from './paired-charts.js';
 import { ReportCharts } from './report-charts.js';
 import { botsText, keyOf } from './words.js';
@@ -85,7 +87,8 @@ export function ResultPage({
   const api = useGameApi();
   const isRunning = useIsRunning();
   const result = useResult(info);
-  const [other, setOther] = useState(NOTHING);
+  const chosen = useStore(comparisons);
+  const other = chosen[keyOf(info)] ?? NOTHING;
   const second = others.find((item) => keyOf(item) === other) ?? null;
   const compared = useResult(second);
   const watch = useWatch(info, onWatch);
@@ -166,7 +169,9 @@ export function ResultPage({
               label="Compare this result with"
               className="max-w-120"
               value={second ? other : NOTHING}
-              onValueChange={setOther}
+              onValueChange={(next) => {
+                comparisons.set({ ...chosen, [keyOf(info)]: next });
+              }}
               options={[
                 { value: NOTHING, label: 'Nothing' },
                 ...others.map((item) => ({
