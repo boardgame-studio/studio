@@ -3,9 +3,10 @@ import path from 'node:path';
 import type Anthropic from '@anthropic-ai/sdk';
 import { z } from '@boardgame-studio/sdk';
 import { listVersions, getVersionFolder, Problem } from '@boardgame-studio/studio-project';
-import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync, realpathSync, statSync } from 'node:fs';
 import { findBgs, findReport, findTests } from '../commands.js';
 import { isText } from '../game-files.js';
+import { findSandboxProblem, type GameProgram } from '../sandbox.js';
 import type { GameCopy } from './game-copy.js';
 
 /** How much one answer of a tool may have, in characters. */
@@ -14,8 +15,7 @@ const MOST_FOUND = 200;
 
 /** Runs a program with the packages of the game, and gives what it said. */
 export type Run = (
-  args: readonly string[],
-  cwd: string,
+  program: Omit<GameProgram, 'packagesOf'>,
   signal: AbortSignal,
 ) => Promise<{ readonly code: number | null; readonly log: string }>;
 
@@ -44,8 +44,13 @@ const file = z
   .string()
   .describe('The path from the folder of the game, such as core/src/rules/index.ts');
 
-const RISK =
-  'It runs the code that the agent wrote, with your permissions on this computer. You can read the changes below first.';
+/** What the designer should know before the code of the agent runs. */
+async function describeRisk(): Promise<string> {
+  const problem = await findSandboxProblem();
+  return problem === null
+    ? 'It runs the code that the agent wrote, in a sandbox: without internet, and without your other files.'
+    : `It runs the code that the agent wrote, with your permissions on this computer. You can read the changes below first. ${problem}`;
+}
 
 const TOOLS = {
   list_files: define({
@@ -140,9 +145,12 @@ const TOOLS = {
     input: z.object({}),
     title: () => 'Ran the build and the tests',
     use: async (_input, context) => {
-      await context.ask('Build and test the changes?', RISK);
+      await context.ask('Build and test the changes?', await describeRisk());
       const { folder } = context.copy.files;
-      const build = await context.run([findBgs(folder), 'build', '--keep'], folder, context.signal);
+      const build = await context.run(
+        { folder, args: [findBgs(folder), 'build', '--keep'], cwd: folder },
+        context.signal,
+      );
       if (build.code !== 0) {
         context.onChecked(false);
         return `The build failed.\n${build.log}`;
@@ -155,7 +163,7 @@ const TOOLS = {
         context.onChecked(true);
         return `The build works. ${error.message}`;
       }
-      const { code, log } = await context.run(tests.args, tests.cwd, context.signal);
+      const { code, log } = await context.run({ folder, ...tests }, context.signal);
       context.onChecked(code === 0);
       return `The build works. The tests ${code === 0 ? 'passed' : 'failed'}.\n${log}`;
     },
@@ -172,20 +180,29 @@ const TOOLS = {
     }),
     title: ({ matches }) => `Played ${matches} matches with bots`,
     use: async ({ matches, bots }, context) => {
-      await context.ask(`Play ${matches} matches with bots?`, RISK);
+      await context.ask(`Play ${matches} matches with bots?`, await describeRisk());
       const { folder } = context.copy.files;
       const { log } = await context.run(
-        [
-          findBgs(folder),
-          'simulate',
-          `--matches=${matches}`,
-          ...(bots === undefined ? [] : [`--bots=${bots.join(',')}`]),
-        ],
-        folder,
+        {
+          folder,
+          args: [
+            findBgs(folder),
+            'simulate',
+            `--matches=${matches}`,
+            ...(bots === undefined ? [] : [`--bots=${bots.join(',')}`]),
+          ],
+          cwd: folder,
+        },
         context.signal,
       );
       const report = findReport(log);
-      return report === null ? log : summarize(readFileSync(report, 'utf8'));
+      if (report === null) return log;
+      // The program said where it is, and the agent wrote the program.
+      const results = path.join(folder, '.bgs') + path.sep;
+      if (!existsSync(report) || !realpathSync(report).startsWith(results)) {
+        throw new Problem('The simulation gave no result.');
+      }
+      return summarize(readFileSync(report, 'utf8'));
     },
   }),
   list_simulations: define({

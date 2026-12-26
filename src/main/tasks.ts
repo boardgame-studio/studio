@@ -1,10 +1,10 @@
-import type { ChildProcess } from 'node:child_process';
 import path from 'node:path';
 import { stripVTControlCharacters } from 'node:util';
 import { getVersionFolder, Problem } from '@boardgame-studio/studio-project';
 import { readSimulationProgress } from '@boardgame-studio/studio-protocol';
 import type { Task, TaskRequest } from '../shared/work.js';
 import { findBgs, findReport, findTests, runNode } from './commands.js';
+import { type Program, runGameProgram } from './sandbox.js';
 
 /** How much of what a program said is kept, in characters. */
 const KEPT_LOG = 200_000;
@@ -46,7 +46,7 @@ export class Tasks {
   readonly #folder: string;
   readonly #onChange: (task: Task) => void;
   #task: Task | null = null;
-  #child: ChildProcess | null = null;
+  #program: Promise<Program> | null = null;
   #isCancelled = false;
 
   constructor(folder: string, onChange: (task: Task) => void) {
@@ -60,7 +60,7 @@ export class Tasks {
   }
 
   start(request: TaskRequest): void {
-    if (this.#child) throw new Problem('Something else runs already. Wait for it, or cancel it.');
+    if (this.#program) throw new Problem('Something else runs already. Wait for it, or cancel it.');
     const { cwd, args } = planTask(this.#folder, request);
     this.#isCancelled = false;
     this.#task = {
@@ -73,8 +73,26 @@ export class Tasks {
       result: null,
       page: null,
     };
-    const child = runNode(args, cwd);
-    this.#child = child;
+    this.#onChange(this.#task);
+    // An upload needs the internet and a key, so it cannot run in the sandbox.
+    this.#program = request.kind.startsWith('upload')
+      ? Promise.resolve(runFreely(args, cwd))
+      : runGameProgram({ folder: this.#folder, args, cwd });
+    void this.#program.then(
+      (program) => {
+        this.#follow(program);
+      },
+      (error: unknown) => {
+        this.#read([error instanceof Error ? error.message : String(error)]);
+        this.#end('failed');
+      },
+    );
+  }
+
+  #follow({ child, problem }: Program): void {
+    if (problem !== null) {
+      this.#read([`${problem} This runs with your permissions on this computer.`]);
+    }
     let rest = '';
     const read = (text: string) => {
       const lines = (rest + stripVTControlCharacters(text)).split('\n');
@@ -88,25 +106,29 @@ export class Tasks {
     });
     child.on('close', (code) => {
       if (rest !== '') this.#read([rest]);
-      this.#child = null;
-      this.#change({
-        progress: null,
-        status: this.#isCancelled ? 'cancelled' : code === 0 ? 'complete' : 'failed',
-      });
+      this.#end(code === 0 ? 'complete' : 'failed');
     });
-    this.#onChange(this.#task);
+  }
+
+  #end(status: 'complete' | 'failed'): void {
+    this.#program = null;
+    this.#change({ progress: null, status: this.#isCancelled ? 'cancelled' : status });
   }
 
   /** Stops the program. A simulation keeps the matches that are over. */
   cancel(): void {
-    const child = this.#child;
-    if (!child) return;
+    if (!this.#program) return;
     this.#isCancelled = true;
-    child.kill('SIGINT');
-    const timer = setTimeout(() => child.kill('SIGKILL'), LONGEST_STOP);
-    child.once('close', () => {
-      clearTimeout(timer);
-    });
+    void this.#program.then(
+      ({ child, stop, kill }) => {
+        stop();
+        const timer = setTimeout(kill, LONGEST_STOP);
+        child.once('close', () => {
+          clearTimeout(timer);
+        });
+      },
+      () => undefined,
+    );
   }
 
   #read(lines: readonly string[]): void {
@@ -137,6 +159,16 @@ export class Tasks {
     this.#task = { ...this.#task, ...change };
     this.#onChange(this.#task);
   }
+}
+
+function runFreely(args: readonly string[], cwd: string): Program {
+  const child = runNode(args, cwd);
+  return {
+    child,
+    problem: null,
+    stop: () => void child.kill('SIGINT'),
+    kill: () => void child.kill('SIGKILL'),
+  };
 }
 
 /** The name of a result, from the path of its file. */

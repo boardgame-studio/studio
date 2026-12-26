@@ -133,7 +133,10 @@ describe('the design agent', () => {
     await waitFor('idle');
     // The second time without a question, and never in the folder of the game.
     expect(run).toHaveBeenCalledTimes(2);
-    for (const [, cwd] of run.mock.calls) expect(cwd.startsWith(folder)).toBe(false);
+    for (const [program] of run.mock.calls) {
+      expect(program.cwd.startsWith(folder)).toBe(false);
+      expect(program.folder.startsWith(folder)).toBe(false);
+    }
   });
 
   it('stops, and starts a new conversation without a word of the old one', async () => {

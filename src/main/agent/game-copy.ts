@@ -5,13 +5,8 @@ import path from 'node:path';
 import type { FileChange, GameFile } from '../../shared/work.js';
 import { GameFiles, hashOf, isText } from '../game-files.js';
 import { Conflict } from '../reply.js';
+import { findRoot, SECRET, SHARED } from '../repository.js';
 import { describeChange } from './diff.js';
-
-/** Files with secrets. The agent never sees them. */
-const SECRET = /(?:^|\/)(?:\.env[^/]*|\.npmrc|\.netrc|id_[^/]+|[^/]+\.(?:pem|key|p12|pfx))$/i;
-/** What the build and the tests of a game read above its folder, in a repository with several games. */
-const SHARED =
-  /^(?:package\.json|pnpm-workspace\.yaml|tsconfig[\w.-]*\.json|vite(?:st)?\.config\.[mc]?[jt]s)$/;
 
 /** What the designer accepted, so that it can be taken back. */
 export interface Accepted {
@@ -210,14 +205,6 @@ async function apply(game: GameFiles, files: Accepted['files']): Promise<void> {
   for (const { path: file, after } of files) {
     if (after === null) await rm(game.resolve(file), { force: true });
     else await writeText(game, file, after);
-  }
-}
-
-/** The root of the repository with the packages of the game, or the folder of the game itself. */
-function findRoot(folder: string): string {
-  for (let at = folder; ; at = path.dirname(at)) {
-    if (existsSync(path.join(at, 'pnpm-workspace.yaml'))) return at;
-    if (path.dirname(at) === at || existsSync(path.join(at, '.git'))) return folder;
   }
 }
 

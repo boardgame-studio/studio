@@ -4,7 +4,7 @@ import { z } from '@boardgame-studio/sdk';
 import { getVersionFolder, Problem, SettingsStore } from '@boardgame-studio/studio-project';
 import { MOST_MATCHES, MOST_THREADS, type TaskRequest, type WorkBridge } from '../shared/work.js';
 import { DesignAgent } from './agent/design-agent.js';
-import { runInCopy } from './agent/run-in-copy.js';
+import { createRunInCopy } from './agent/run-in-copy.js';
 import { GameFiles } from './game-files.js';
 import { collectTypes } from './game-types.js';
 import { answer } from './reply.js';
@@ -54,7 +54,7 @@ export function answerWork(contents: WebContents, folder: string): Work {
   const tasks = new Tasks(folder, (task) => {
     send('onTask', task);
   });
-  const agent = new DesignAgent(folder, new SettingsStore(), runInCopy, (state) => {
+  const agent = new DesignAgent(folder, new SettingsStore(), createRunInCopy(folder), (state) => {
     send('onAgent', state);
   });
   let unsaved = 0;

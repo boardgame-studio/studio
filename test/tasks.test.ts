@@ -87,7 +87,8 @@ describe('what bgs does for a page', () => {
     failing.tasks.start({ kind: 'build', change: 'keep' });
     expect(await failing.waitForEnd()).toMatchObject({
       status: 'failed',
-      log: 'core/rules.ts:3:1 is wrong\n',
+      // Without a sandbox, the log says that first.
+      log: expect.stringMatching(/(?:^|\n)core\/rules.ts:3:1 is wrong\n$/) as unknown,
     });
     const endless = startTasks('setInterval(() => {}, 1000);');
     endless.tasks.start({ kind: 'build', change: 'keep' });
