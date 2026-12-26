@@ -1,5 +1,5 @@
 import { useBuildChoice } from '@boardgame-studio/studio-pages';
-import { FolderOpen, Hammer, PackageOpen, Play, Upload } from 'lucide-react';
+import { FolderOpen, Hammer, PackageOpen, Play, Trash2, Upload } from 'lucide-react';
 import { useState } from 'react';
 import { toast } from 'sonner';
 import { Button } from '../../ui/button.js';
@@ -15,7 +15,7 @@ import { startTask, useIsRunning, useTask } from '../tasks.js';
 
 /** The builds of the game on this computer. */
 export function BuildsPage({ onPlaytest }: { onPlaytest: (version: string) => void }) {
-  const { builds } = useBuildChoice();
+  const { builds, chosen, choose, refresh } = useBuildChoice();
   const [isAsking, setIsAsking] = useState(false);
   const isRunning = useIsRunning();
   const task = useTask('build', 'upload-build');
@@ -23,6 +23,16 @@ export function BuildsPage({ onPlaytest }: { onPlaytest: (version: string) => vo
     void startTask({ kind: 'upload-build', version }).then((wrong) => {
       if (wrong !== null) toast.error(wrong);
     });
+  };
+  const remove = async (version: string) => {
+    try {
+      await read(work.removeVersion(version));
+      if (chosen === version) choose(null);
+      toast.success(`Moved ${version} to the trash.`);
+    } catch (error) {
+      toast.error(messageOf(error));
+    }
+    await refresh();
   };
   const newest = builds[0];
   return (
@@ -139,6 +149,38 @@ export function BuildsPage({ onPlaytest }: { onPlaytest: (version: string) => vo
                   >
                     <FolderOpen aria-hidden />
                   </Button>
+                  <Confirm
+                    trigger={
+                      <Button
+                        size="small"
+                        look="ghost"
+                        className="px-2"
+                        title="Delete"
+                        disabled={isRunning}
+                        aria-label={`Delete ${version}`}
+                      >
+                        <Trash2 aria-hidden />
+                      </Button>
+                    }
+                    title={`Delete ${version}?`}
+                    text={
+                      <>
+                        <p>
+                          All that is kept for this version goes with the build: its playtests,
+                          saved matches and results of simulations.
+                        </p>
+                        <p>
+                          It goes to the trash of your computer. Your code stays, and so does what
+                          you uploaded.
+                        </p>
+                      </>
+                    }
+                    action="Delete it"
+                    cancel="Keep it"
+                    onConfirm={() => {
+                      void remove(version);
+                    }}
+                  />
                 </div>
               </li>
             ))}

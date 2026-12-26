@@ -123,6 +123,8 @@ export interface WorkBridge {
   /** Says how many files have changes that are not saved, so that the app asks before it closes. */
   setUnsaved(count: number): Promise<Reply<null>>;
   showBuild(version: string): Promise<Reply<null>>;
+  /** Moves the folder of a version to the trash: its build, playtests, saved matches and results. */
+  removeVersion(version: string): Promise<Reply<null>>;
 
   readTask(): Promise<Reply<Task | null>>;
   startTask(request: TaskRequest): Promise<Reply<null>>;
