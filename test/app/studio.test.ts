@@ -346,7 +346,9 @@ describe('the app', () => {
     writeFileSync(plain, 'BGS_UPLOAD_KEY=bgs_upload_plain\n');
     await menu.getByRole('button', { name: 'Playtest' }).click();
     await menu.getByRole('button', { name: 'Settings' }).click();
-    await form.getByRole('button', { name: 'Encrypt it' }).click();
+    await form.getByRole('button', { name: 'Encrypt the stored key' }).click();
+    // Said beside the button, not only at the top of the page.
+    await form.getByRole('status').getByText('The stored key is encrypted now.').waitFor();
     await form.getByText(/keeps it encrypted/).waitFor();
     expect(readFileSync(plain, 'utf8')).not.toContain('bgs_upload_plain');
     // The match went on behind the settings.
