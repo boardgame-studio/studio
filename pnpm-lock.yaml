@@ -23,6 +23,9 @@ importers:
       '@boardgame-studio/studio-protocol':
         specifier: 0.1.0-next.34
         version: 0.1.0-next.34
+      pnpm:
+        specifier: 11.29.1
+        version: 11.29.1
     devDependencies:
       '@boardgame-studio/renderer-kit-dom':
         specifier: 0.1.0-next.34
@@ -1856,6 +1859,11 @@ packages:
   playwright@1.66.0:
     resolution: {integrity: sha512-GG19jftmeefQi14e+ovv4xQP+ZSZubqV7ZMcszvP27vE9Ke2SX/RlwmToHvq+IWCTZnidHuEWgdG3j8tqgwTfg==}
     engines: {node: '>=20'}
+    hasBin: true
+
+  pnpm@11.29.1:
+    resolution: {integrity: sha512-wTrf2/a6mt25cUyk3JU4gZ1JwW7T8UL/HVCcJZ34JTePaISqbGc7DGfe1dCOfKXgUjk6TWOPcu85gUcpiYNscw==}
+    engines: {node: '>=22.13'}
     hasBin: true
 
   postcss@8.5.35:
@@ -3943,6 +3951,8 @@ snapshots:
   playwright@1.66.0:
     dependencies:
       playwright-core: 1.66.0
+
+  pnpm@11.29.1: {}
 
   postcss@8.5.35:
     dependencies:

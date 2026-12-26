@@ -13,7 +13,7 @@ pnpm install
 pnpm start
 ```
 
-The list shows the same games as `bgs studio`. **Add a folder…** adds a game, or a folder with several games. The packages of a game must be installed, and its core must fit the Studio. If it does not, the Studio says what to update.
+The list shows the same games as `bgs studio`. **Add a folder…** adds a game, or a folder with several games. When a game has no packages yet, or asks for others, the Studio offers to install them. Its core must fit the Studio. If it does not, the Studio says what to update.
 
 ## How it works
 
@@ -27,6 +27,7 @@ The list shows the same games as `bgs studio`. **Add a folder…** adds a game, 
 - **Opening a game asks nothing where there is a sandbox.** Without one, the app asks once whether you trust its folder, because its code then runs with your permissions.
 - **The AI Design Agent works on a copy of the game,** in a temporary folder. You see every line that it changed, and the game gets it when you accept. You can undo that until you close the game or start a new conversation. What the agent reads goes to Anthropic with your own key, except files with secrets, such as `.env`. The build, the tests and simulations run code that the agent wrote, so the app asks before.
 - **Playtests, builds, tests and simulations run in a sandbox** on macOS and Linux, also those of the agent. It is [`@anthropic-ai/sandbox-runtime`](https://github.com/anthropic-experimental/sandbox-runtime), and only `src/main/sandbox.ts` knows it. A program reads the repository of its game, the installed packages and the system, but no `.env`, no `.git` and none of your other files. It has no internet, and writes only `.bgs`, `game.json` and the notes of the tests. So a test cannot write a new snapshot; run it once in a terminal. Linux needs `bubblewrap`, `socat` and `ripgrep`. There, open the game again when another program replaced a file directly in its folder, such as `game.json`, instead of writing into it. Where there is no sandbox, as on Windows, the log says so, and the programs run with your permissions. `STUDIO_SANDBOX=off` switches it off.
+- **The app installs the packages of a game itself,** with the pnpm that it brings, so nobody needs a terminal. The installer runs in the sandbox too: it reaches only registry.npmjs.org, writes only the `node_modules` of the game and its own store, and runs no install script and no `.pnpmfile.cjs`. The versions are those of `pnpm-lock.yaml`. When that file does not fit, the versions are chosen on a copy of the `package.json` files, and the app takes only the new lockfile back. A package must be a day old, because most hacked ones are found by then; those of `@boardgame-studio` may be newer. Private packages, packages from other websites, and games that use npm, Yarn or Bun need a terminal. `STUDIO_REGISTRY` names another registry.
 - **The page of a game is locked in.** It has no internet, and reaches neither other programs on the computer nor the app.
 - **The app and the `bgs` of a game must have the same contract,** `CONTRACT_VERSION` of `@boardgame-studio/studio-protocol`.
 

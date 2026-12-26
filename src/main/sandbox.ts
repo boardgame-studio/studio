@@ -1,4 +1,5 @@
 import { type ChildProcess, spawn } from 'node:child_process';
+import { randomBytes } from 'node:crypto';
 import { existsSync, readdirSync, readFileSync, realpathSync, statSync } from 'node:fs';
 import { mkdir, mkdtemp, rm } from 'node:fs/promises';
 import { homedir, tmpdir } from 'node:os';
@@ -19,6 +20,20 @@ export interface GameProgram {
   readonly packagesOf?: string;
   /** Adds a pipe in both directions, `child.stdio[3]`. A program has no other way to be reached. */
   readonly hasChannel?: boolean;
+}
+
+/**
+ * What the sandbox needs to know about the program that installs packages. It is a program of the app,
+ * but it reads what a game wrote and what strangers published.
+ */
+export interface Installer {
+  readonly args: readonly string[];
+  readonly cwd: string;
+  readonly read: readonly string[];
+  /** These must exist on Linux. */
+  readonly write: readonly string[];
+  /** The only host that it reaches. */
+  readonly website: string;
 }
 
 export interface Program {
@@ -141,26 +156,57 @@ export async function runGameProgram(program: GameProgram): Promise<Program> {
       write: await prepareWritable(program),
       hasChannel: program.hasChannel === true,
     });
-    // It can end before it reads its input.
-    child.stdin?.on('error', () => undefined);
     child.once('close', clean).once('error', clean);
-    return {
-      child,
-      problem,
-      stop: () => child.stdin?.end(),
-      kill: () => {
-        if (child.pid === undefined || child.exitCode !== null) return;
-        try {
-          process.kill(-child.pid, 'SIGKILL');
-        } catch {
-          // It has just ended.
-        }
-      },
-    };
+    return follow(child);
   } catch (error) {
     clean();
     throw error;
   }
+}
+
+/**
+ * Runs the program that installs packages. Inside the sandbox it reaches one website, and writes only
+ * the packages. Without one, it runs with the permissions of the designer, but not with their settings.
+ */
+export async function runInstaller(installer: Installer): Promise<Program> {
+  const { args, cwd } = installer;
+  const problem = await findSandboxProblem();
+  const home = await createHome();
+  const clean = () => void rm(home, { recursive: true, force: true, maxRetries: 3 });
+  try {
+    if (problem === null) {
+      const child = await startInside({ ...installer, home });
+      child.once('close', clean).once('error', clean);
+      return follow(child);
+    }
+    const own = { HOME: home, USERPROFILE: home, XDG_CONFIG_HOME: home, LOCALAPPDATA: home };
+    const child = runNode(args, cwd, { own });
+    child.once('close', clean).once('error', clean);
+    const kill = () => void child.kill('SIGKILL');
+    return { child, problem, stop: () => void child.kill('SIGINT'), kill };
+  } catch (error) {
+    clean();
+    throw error;
+  }
+}
+
+/** How to stop a program in the sandbox. */
+function follow(child: ChildProcess): Program {
+  // It can end before it reads its input.
+  child.stdin?.on('error', () => undefined);
+  return {
+    child,
+    problem: null,
+    stop: () => child.stdin?.end(),
+    kill: () => {
+      if (child.pid === undefined || child.exitCode !== null) return;
+      try {
+        process.kill(-child.pid, 'SIGKILL');
+      } catch {
+        // It has just ended.
+      }
+    },
+  };
 }
 
 async function startInside(program: {
@@ -170,8 +216,9 @@ async function startInside(program: {
   readonly read: readonly string[];
   readonly write: readonly string[];
   readonly hasChannel?: boolean;
+  readonly website?: string;
 }): Promise<ChildProcess> {
-  const { home } = program;
+  const { home, website } = program;
   const env: NodeJS.ProcessEnv = {
     ...Object.fromEntries(Object.entries(process.env).filter(([name]) => KEPT_ENV.test(name))),
     HOME: home,
@@ -187,22 +234,43 @@ async function startInside(program: {
     ...program.args,
   ];
   // The sandbox sets a folder for temporary files that all its programs share.
-  const line = ['env', `TMPDIR=${home}`, ...command].map(quote).join(' ');
+  const own = [
+    `TMPDIR=${home}`,
+    // The one website is behind the proxy of the sandbox, whatever its name is.
+    ...(website === undefined ? [] : ['NO_PROXY=', 'no_proxy=']),
+  ];
+  const line = ['env', ...own, ...command].map(quote).join(' ');
   const { read, write } = program;
+  const split = website === undefined ? splitForLinux : splitInstallerForLinux;
   const { hidden, shown } =
-    process.platform === 'linux' ? splitForLinux(read, write) : { hidden: [], shown: read };
-  const { argv, env: given } = await SandboxManager.wrapWithSandboxArgv(line, '/bin/bash', {
-    filesystem: {
-      denyRead: [
-        ...PRIVATE.filter((place) => existsSync(place)),
-        ...read.flatMap(listSecrets),
-        ...hidden,
-      ],
-      allowRead: [home, findRuntime(), findSandboxPackage(), ...shown],
-      allowWrite: [home, ...write],
-      denyWrite: [],
+    process.platform === 'linux' ? split(read, write) : { hidden: [], shown: read };
+  // On Linux the way to the website is a file, in the folder for temporary files that is hidden.
+  const socket = SandboxManager.getLinuxHttpSocketPath();
+  const door = website !== undefined && socket !== undefined ? [socket] : [];
+  // The other programs run at the same time. Only who knows this name reaches the website.
+  const commandId = randomBytes(24).toString('base64url');
+  const { argv, env: given } = await SandboxManager.wrapWithSandboxArgv(
+    line,
+    '/bin/bash',
+    {
+      filesystem: {
+        denyRead: [
+          ...PRIVATE.filter((place) => existsSync(place)),
+          ...read.filter((place) => !write.includes(place)).flatMap(listSecrets),
+          ...hidden,
+        ],
+        allowRead: [home, findRuntime(), findSandboxPackage(), ...door, ...shown],
+        allowWrite: [home, ...write],
+        denyWrite: [],
+      },
     },
-  });
+    undefined,
+    undefined,
+    { commandId },
+  );
+  if (website !== undefined) {
+    SandboxManager.registerCommandNetworkLists(commandId, { allowedDomains: [website] });
+  }
   const [file = '', ...args] = argv;
   running += 1;
   const child = spawn(file, args, {
@@ -217,6 +285,7 @@ async function startInside(program: {
     if (isOver) return;
     isOver = true;
     running -= 1;
+    if (website !== undefined) SandboxManager.unregisterCommandNetworkLists(commandId);
     // It removes what the sandbox left in folders, which other programs may still need.
     if (running === 0) SandboxManager.cleanupAfterCommand();
   };
@@ -312,6 +381,27 @@ function splitForLinux(
     hidden: [...folders, ...write.filter(isPackages)],
     shown: [...read.filter((place) => !folders.includes(place)), ...parts],
   };
+}
+
+/**
+ * The same for the installer, which writes in many folders of a repository. Only the folders on the
+ * way to a writable place come back in parts, and nothing beside a place that it may not read.
+ */
+function splitInstallerForLinux(
+  read: readonly string[],
+  write: readonly string[],
+): { readonly hidden: string[]; readonly shown: string[] } {
+  const hidden: string[] = [];
+  const show = (place: string): string[] => {
+    if (write.includes(place)) return [];
+    if (!write.some((inner) => inner.startsWith(place + path.sep))) return [place];
+    hidden.push(place);
+    return readdirSync(place)
+      .filter((name) => !isSecret(name))
+      .flatMap((name) => show(path.join(place, name)));
+  };
+  const shown = read.flatMap(show);
+  return { hidden, shown };
 }
 
 /** A file with keys, or the history of a repository. */

@@ -20,6 +20,12 @@ export function createGame(): string {
   mkdirSync(parent, { recursive: true });
   const folder = path.join(createFolder(parent), 'dice');
   execFileSync(process.execPath, [bgs, 'create', folder, '--no-git'], { stdio: 'pipe' });
+  // This repository has not all of them, and the app would ask to install the others.
+  for (const part of ['core', 'client/dom']) {
+    const file = path.join(folder, part, 'package.json');
+    const own = JSON.parse(readFileSync(file, 'utf8')) as Readonly<Record<string, unknown>>;
+    writeFileSync(file, JSON.stringify({ ...own, devDependencies: {} }));
+  }
   // What `pnpm install` does with the packages of the game itself.
   for (const part of ['core', 'client/dom']) {
     const { name } = JSON.parse(readFileSync(path.join(folder, part, 'package.json'), 'utf8')) as {

@@ -1,10 +1,12 @@
 import { execFileSync } from 'node:child_process';
-import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { cpSync, existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import path from 'node:path';
 import { describe, expect, it, onTestFinished, vi } from 'vitest';
 import { startFakePlatform } from '../fake-platform.js';
+import { startFakeRegistry } from '../fake-registry.js';
+import { createFolder } from '../folder.js';
 import {
   buildGame,
   createGame,
@@ -60,6 +62,45 @@ describe('the app', () => {
     await vi.waitFor(() => {
       expect(findProcesses(folder)).toEqual([]);
     }, 5000);
+  });
+
+  it.skipIf(problem !== null)('installs the packages of a game before it opens', async () => {
+    const cli = '@boardgame-studio/studio-cli';
+    const registry = await startFakeRegistry([
+      {
+        name: cli,
+        version: '1.0.0',
+        bin: { bgs: 'bgs.js' },
+        files: { 'bgs.js': 'console.error("This is the fake bgs.")' },
+      },
+    ]);
+    const folder = createFolder();
+    cpSync(createGame(), folder, {
+      recursive: true,
+      filter: (file) => path.basename(file) !== 'node_modules',
+    });
+    const parts = { '.': { [cli]: '1.0.0' }, core: {}, 'client/dom': {} };
+    for (const [part, devDependencies] of Object.entries(parts)) {
+      writeFileSync(
+        path.join(folder, part, 'package.json'),
+        JSON.stringify({
+          name: `fake-${path.basename(path.resolve(folder, part)).toLowerCase()}`,
+          devDependencies,
+        }),
+      );
+    }
+    const { list, home } = await startStudio([folder], { STUDIO_REGISTRY: registry });
+    await list.getByRole('button', { name: /^Open / }).click();
+    await list.getByText(/^Install the packages of/).waitFor();
+    await list.getByRole('button', { name: 'Not now' }).click();
+    expect(existsSync(path.join(folder, 'node_modules'))).toBe(false);
+
+    await list.getByRole('button', { name: /^Open / }).click();
+    await list.getByRole('button', { name: 'Install and open' }).click();
+    // The new `bgs` runs.
+    await list.getByText('This is the fake bgs.').waitFor();
+    expect(existsSync(path.join(folder, 'node_modules', cli, 'bgs.js'))).toBe(true);
+    expect(existsSync(path.join(home, 'packages'))).toBe(true);
   });
 
   it.skipIf(problem !== null)(

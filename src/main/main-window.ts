@@ -1,5 +1,6 @@
 import path from 'node:path';
 import {
+  app,
   BrowserWindow,
   dialog,
   session,
@@ -10,8 +11,10 @@ import { type Library, Problem, type SettingsStore } from '@boardgame-studio/stu
 import type { Answer, ListAnswer, OpenAnswer } from '../shared/bridge.js';
 import { BACKGROUND, GameViews } from './game-views.js';
 import type { Keys } from './keys.js';
+import { checkPackages, installPackages } from './packages.js';
 import { answerWithPage } from './pages.js';
 import { readList } from './read-list.js';
+import { findRoot } from './repository.js';
 import { findSandboxProblem } from './sandbox.js';
 import type { TrustedFolders } from './trust.js';
 
@@ -39,6 +42,8 @@ export class MainWindow {
   readonly #library: Library;
   readonly #trusted: TrustedFolders;
   readonly #games: GameViews;
+  /** Cancels the installation that runs, or `null`. */
+  #installing: AbortController | null = null;
 
   constructor(library: Library, trusted: TrustedFolders, settings: SettingsStore, keys: Keys) {
     this.#library = library;
@@ -58,9 +63,15 @@ export class MainWindow {
       },
     });
     const { webContents: contents } = this.window;
-    this.#games = new GameViews(this.window, settings, keys, () => {
-      this.#showList();
+    this.#games = new GameViews(this.window, settings, keys, {
+      onList: () => {
+        this.#showList();
+      },
+      onInstall: (folder) => {
+        contents.send('install-asked', folder);
+      },
     });
+    this.window.on('closed', () => this.#installing?.abort());
     contents.setWindowOpenHandler(() => ({ action: 'deny' }));
     contents.on('will-navigate', (event) => {
       event.preventDefault();
@@ -101,25 +112,74 @@ export class MainWindow {
       if (typeof folder === 'string') this.#library.remove(folder);
       return { ok: true };
     });
-    this.#handle('open-game', async (_event, folder, trust): Promise<OpenAnswer> => {
-      const isListed = readList(this.#library).some((entry) =>
-        entry.games.some((game) => game.folder === folder),
-      );
-      if (typeof folder !== 'string' || !isListed) {
-        throw new Problem('This game is no longer in the list.');
-      }
+    this.#handle('open-game', async (_event, listed, trust, asItIs): Promise<OpenAnswer> => {
+      const folder = this.#readFolder(listed);
       if (trust === true) this.#trusted.add(folder);
-      // In the sandbox, a game can do no harm.
-      if (!this.#trusted.has(folder) && (await findSandboxProblem()) !== null) {
-        return { ok: false, asksTrust: true };
+      if (!(await this.#mayRun(folder))) return { ok: false, asksTrust: true };
+      if (asItIs !== true && !this.#games.running.includes(folder)) {
+        const state = checkPackages(folder);
+        if (state !== 'ready') return { ok: false, asksPackages: state };
       }
       await this.#games.open(folder);
+      return { ok: true };
+    });
+    this.#handle('install-packages', async (_event, listed): Promise<Answer> => {
+      const folder = this.#readFolder(listed);
+      if (!(await this.#mayRun(folder))) throw new Problem('This folder is not trusted yet.');
+      if (this.#installing) throw new Problem('Another installation runs already.');
+      const installing = new AbortController();
+      this.#installing = installing;
+      try {
+        await this.#stopWithPackagesOf(folder);
+        await installPackages(folder, {
+          home: app.getPath('userData'),
+          signal: installing.signal,
+          // For tests, and for a copy of the registry in a company.
+          ...(process.env.STUDIO_REGISTRY && { registry: process.env.STUDIO_REGISTRY }),
+          onProgress: (text) => {
+            if (!this.window.isDestroyed()) this.window.webContents.send('install-progress', text);
+          },
+        });
+      } finally {
+        this.#installing = null;
+      }
+      return { ok: true };
+    });
+    this.#handle('cancel-install', (): Answer => {
+      this.#installing?.abort();
       return { ok: true };
     });
     this.#handle('stop-game', async (_event, folder): Promise<Answer> => {
       if (typeof folder === 'string') await this.#games.askAndStop(folder);
       return { ok: true };
     });
+  }
+
+  /** Reads the folder of a game in the list. Throws a `Problem` for any other. */
+  #readFolder(folder: unknown): string {
+    const isListed = readList(this.#library).some((entry) =>
+      entry.games.some((game) => game.folder === folder),
+    );
+    if (typeof folder !== 'string' || !isListed) {
+      throw new Problem('This game is no longer in the list.');
+    }
+    return folder;
+  }
+
+  /** In the sandbox, a game can do no harm. Without one, the designer must trust its folder. */
+  async #mayRun(folder: string): Promise<boolean> {
+    return this.#trusted.has(folder) || (await findSandboxProblem()) === null;
+  }
+
+  /** Ends the games that use the same packages: they change below them. */
+  async #stopWithPackagesOf(folder: string): Promise<void> {
+    const root = findRoot(folder);
+    for (const other of this.#games.running.filter((game) => findRoot(game) === root)) {
+      await this.#games.askAndStop(other);
+      if (this.#games.running.includes(other)) {
+        throw new Problem('A game that uses the same packages is still open. Close it first.');
+      }
+    }
   }
 
   /** Answers with the text of a problem. An error would arrive without its own words. */
