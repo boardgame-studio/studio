@@ -113,6 +113,40 @@ describe('a result of a simulation', () => {
     await getGameFrame(page);
   });
 
+  it('and the replays let a playtest wait, which then goes on', async () => {
+    const folder = createGame();
+    simulate(folder, 4);
+    const page = await openGame(await startStudio([folder]), '');
+    const game = await getGameFrame(page);
+    await page.getByText('Against yourself').click();
+    await page.getByRole('button', { name: 'Start the playtest' }).click();
+    await game.getByRole('button', { name: /roll/i }).click();
+    await page.getByText(/^Move 2:/).waitFor();
+
+    // From the replays, back through the menu.
+    await show(page, 'Replays');
+    await page
+      .getByRole('button', { name: /^Watch/ })
+      .first()
+      .click();
+    await page.getByRole('button', { name: 'Close replay' }).waitFor();
+    await show(page, 'Playtest');
+    await page.getByText(/^Move 2:/).waitFor();
+
+    // A match of a simulation has a page of its own, of its build.
+    await show(page, 'Simulation Lab');
+    await page.getByRole('button', { name: /4 matches/ }).click();
+    await page
+      .getByRole('button', { name: /^Watch match/ })
+      .first()
+      .click();
+    await page.getByRole('button', { name: 'Close replay' }).click();
+    await page.getByRole('heading', { name: 'Key matches' }).waitFor();
+    await show(page, 'Playtest');
+    await page.getByRole('button', { name: 'Leave match' }).waitFor();
+    await page.getByText(/^Move 2:/).waitFor();
+  });
+
   it('says why a match cannot be shown again', async () => {
     const folder = createGame();
     simulate(folder, 4);
@@ -132,8 +166,16 @@ describe('a result of a simulation', () => {
     const folder = createGame();
     simulate(folder, 12);
     simulate(folder, 30);
-    const page = await openGame(await startStudio([folder]), '');
+    const studio = await startStudio([folder]);
+    const page = await openGame(studio, '');
     await getGameFrame(page);
+    // A tool that places windows can make it narrow, and then the charts are one below the other.
+    await studio.app.evaluate(({ BrowserWindow }) => {
+      const [window] = BrowserWindow.getAllWindows();
+      window?.setMinimumSize(1360, 480);
+      window?.setSize(1360, 860);
+    });
+    await expect.poll(() => page.evaluate('innerWidth')).toBeGreaterThan(1200);
     await show(page, 'Simulation Lab');
     await page.getByRole('button', { name: /12 matches/ }).click();
     await page.getByRole('combobox', { name: 'Compare this result with' }).click();
