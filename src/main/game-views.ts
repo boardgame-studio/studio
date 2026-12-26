@@ -4,6 +4,8 @@ import { dialog, session, WebContentsView, type BrowserWindow, type WebContents 
 import type { SettingsStore } from '@boardgame-studio/studio-project';
 import type { Keys } from './keys.js';
 import { lockContents, lockSession, PAGES_PATH, readAddress } from './lock.js';
+import { listPackages } from './packages.js';
+import { answer } from './reply.js';
 import { choosePort, serveGame, type RunningGame } from './serve-game.js';
 import { answerSettings } from './settings.js';
 import { answerWork, type Work } from './work.js';
@@ -29,16 +31,29 @@ export class GameViews {
   readonly #settings: SettingsStore;
   readonly #keys: Keys;
   readonly #onList: () => void;
+  readonly #onInstall: (folder: string) => void;
   /** Those that have started, by folder. */
   readonly #open = new Map<string, OpenGame>();
   #shown: OpenGame | null = null;
 
-  /** `onList` is called when the list is on top again. */
-  constructor(window: BrowserWindow, settings: SettingsStore, keys: Keys, onList: () => void) {
+  /**
+   * `onList` is called when the list is on top again, and `onInstall` when a game has ended to get its
+   * packages.
+   */
+  constructor(
+    window: BrowserWindow,
+    settings: SettingsStore,
+    keys: Keys,
+    {
+      onList,
+      onInstall,
+    }: { readonly onList: () => void; readonly onInstall: (folder: string) => void },
+  ) {
     this.#window = window;
     this.#settings = settings;
     this.#keys = keys;
     this.#onList = onList;
+    this.#onInstall = onInstall;
     window.on('resize', () => {
       this.#fit();
     });
@@ -175,6 +190,12 @@ export class GameViews {
     lockContents(contents, origin, id);
     contents.ipc.handle('show-list', () => {
       if (this.shown === contents) this.#showList();
+    });
+    answer(contents, 'read-packages', () => listPackages(folder));
+    answer(contents, 'install-packages', async () => {
+      await this.askAndStop(folder);
+      if (!this.#games.has(folder)) this.#onInstall(folder);
+      return null;
     });
     answerSettings(contents, this.#settings, this.#keys);
     const work = answerWork(contents, folder, this.#settings, this.#keys);

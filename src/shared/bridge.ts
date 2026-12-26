@@ -4,7 +4,7 @@ import type {
   LocalSettings,
   SettingsInfo,
 } from '@boardgame-studio/studio-protocol';
-import type { WorkBridge } from './work.js';
+import type { Reply, WorkBridge } from './work.js';
 
 // What a page can ask of the main process. The preload scripts offer it as `window.studio`.
 
@@ -14,7 +14,18 @@ export type Answer = { readonly ok: true } | { readonly ok: false; readonly prob
 export type OpenAnswer =
   | Answer
   /** Nothing has started, because there is no sandbox. Ask, and then open the game again with `trust`. */
-  | { readonly ok: false; readonly asksTrust: true };
+  | { readonly ok: false; readonly asksTrust: true }
+  /** Nothing has started. Install the packages first, or open the game again with `asItIs`. */
+  | { readonly ok: false; readonly asksPackages: Exclude<PackagesState, 'ready'> };
+
+/** The game asks for packages that are not installed, or for others than the installed ones. */
+export type PackagesState = 'ready' | 'missing' | 'changed';
+
+export interface InstalledPackage {
+  readonly name: string;
+  /** `null` when it is not installed. */
+  readonly version: string | null;
+}
 
 export type ListAnswer =
   | {
@@ -37,8 +48,18 @@ export interface ListBridge {
   addFolder(): Promise<Answer>;
   /** Forgets a folder. Its files stay as they are. */
   removeFolder(folder: string): Promise<Answer>;
-  /** Shows a game, and starts it first when it does not run. `trust` says that the designer trusts the code of the game. */
-  openGame(folder: string, trust: boolean): Promise<OpenAnswer>;
+  /**
+   * Shows a game, and starts it first when it does not run. `trust` says that the designer trusts the
+   * code of the game, and `asItIs` that they do not want to install packages now.
+   */
+  openGame(folder: string, trust: boolean, asItIs: boolean): Promise<OpenAnswer>;
+  /** Installs the packages of a game from the internet. It ends the games that use them. */
+  installPackages(folder: string): Promise<Answer>;
+  cancelInstall(): Promise<Answer>;
+  /** Calls `listener` with a short text when the installation is further. */
+  onInstallProgress(listener: (text: string) => void): () => void;
+  /** Calls `listener` when the page of a game asks to install its packages. */
+  onInstallAsked(listener: (folder: string) => void): () => void;
   /** Ends a game that runs. A match in it is lost, unless it is saved. */
   stopGame(folder: string): Promise<Answer>;
   /** Calls `listener` each time the designer returns from a game. Returns how to end that. */
@@ -57,6 +78,10 @@ export interface GameBridge {
   moveKey(name: KeyName): Promise<SettingsAnswer>;
   /** Opens a website in the browser of the designer. */
   openWebsite(url: string): Promise<void>;
+  /** The packages that the game asks for, with the installed versions. */
+  readPackages(): Promise<Reply<readonly InstalledPackage[]>>;
+  /** Ends the game, returns to the list, installs the packages there, and opens the game again. */
+  installPackages(): Promise<Reply<null>>;
   /** Returns to the list. The game goes on. */
   showList(): Promise<void>;
   /** Ends the page of a game that does not answer. An endless loop would continue without it. */

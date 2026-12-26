@@ -8,8 +8,12 @@ import { useGames, type GamesState } from './use-games.js';
 /** The list of all games of the designer. */
 export function GamesPage({ studio }: { studio: ListBridge }) {
   const state = useGames(studio);
-  const { folders, error, asking } = state;
-  const asked = folders?.flatMap(({ games }) => games).find(({ folder }) => folder === asking);
+  const { folders, error, asking, unready, installing } = state;
+  const find = (wanted: string | undefined | null) =>
+    folders?.flatMap(({ games }) => games).find(({ folder }) => folder === wanted);
+  const asked = find(asking);
+  const waiting = find(unready?.folder);
+  const changing = find(installing?.folder);
   return (
     <>
       <TopBar />
@@ -31,6 +35,8 @@ export function GamesPage({ studio }: { studio: ListBridge }) {
           <Folder key={folder.folder} folder={folder} state={state} />
         ))}
         {asked && <TrustDialog game={asked} state={state} />}
+        {waiting && <PackagesDialog game={waiting} state={state} />}
+        {changing && <InstallDialog game={changing} state={state} />}
       </main>
     </>
   );
@@ -152,10 +158,83 @@ function TrustDialog({ game, state }: { game: GameEntry; state: GamesState }) {
               type="button"
               className="primary"
               onClick={() => {
-                state.open(game.folder, true);
+                state.open(game.folder, { trust: true });
               }}
             >
               Trust and open
+            </button>
+          </div>
+        </AlertDialog.Content>
+      </AlertDialog.Portal>
+    </AlertDialog.Root>
+  );
+}
+
+/** Asked before the app gets the packages of a game from the internet. */
+function PackagesDialog({ game, state }: { game: GameEntry; state: GamesState }) {
+  const title = getTitle(game);
+  const isChanged = state.unready?.state === 'changed';
+  return (
+    <AlertDialog.Root
+      open
+      onOpenChange={(isOpen) => {
+        if (!isOpen) state.dismiss();
+      }}
+    >
+      <AlertDialog.Portal>
+        <AlertDialog.Overlay className="overlay" />
+        <AlertDialog.Content className="card dialog">
+          <AlertDialog.Title>
+            {isChanged ? `Update the packages of ${title}?` : `Install the packages of ${title}?`}
+          </AlertDialog.Title>
+          <p className="hint">{game.folder}</p>
+          <AlertDialog.Description>
+            {isChanged
+              ? 'The game asks for other packages than those that are installed.'
+              : 'The game needs packages, such as the engine, and they are not installed yet.'}{' '}
+            The Studio gets them from registry.npmjs.org. No code of a package runs during that.
+          </AlertDialog.Description>
+          <div className="actions">
+            <AlertDialog.Cancel asChild>
+              <button type="button">Not now</button>
+            </AlertDialog.Cancel>
+            {isChanged && (
+              <button
+                type="button"
+                onClick={() => {
+                  state.open(game.folder, { asItIs: true });
+                }}
+              >
+                Open without
+              </button>
+            )}
+            <button
+              type="button"
+              className="primary"
+              onClick={() => {
+                state.install(game.folder);
+              }}
+            >
+              {isChanged ? 'Update and open' : 'Install and open'}
+            </button>
+          </div>
+        </AlertDialog.Content>
+      </AlertDialog.Portal>
+    </AlertDialog.Root>
+  );
+}
+
+function InstallDialog({ game, state }: { game: GameEntry; state: GamesState }) {
+  return (
+    <AlertDialog.Root open>
+      <AlertDialog.Portal>
+        <AlertDialog.Overlay className="overlay" />
+        <AlertDialog.Content className="card dialog" onEscapeKeyDown={state.cancelInstall}>
+          <AlertDialog.Title>Installing the packages of {getTitle(game)}</AlertDialog.Title>
+          <AlertDialog.Description role="status">{state.installing?.text}…</AlertDialog.Description>
+          <div className="actions">
+            <button type="button" onClick={state.cancelInstall}>
+              Cancel
             </button>
           </div>
         </AlertDialog.Content>

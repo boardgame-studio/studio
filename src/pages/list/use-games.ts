@@ -12,9 +12,16 @@ export interface GamesState {
   readonly opening: string | null;
   /** The folder of the game that asks for trust, or `null`. */
   readonly asking: string | null;
+  /** The game whose packages are missing or have changed, or `null`. */
+  readonly unready: { readonly folder: string; readonly state: 'missing' | 'changed' } | null;
+  /** The game that gets its packages now, and how far it is, or `null`. */
+  readonly installing: { readonly folder: string; readonly text: string } | null;
   readonly add: () => void;
   readonly remove: (folder: string) => void;
-  readonly open: (folder: string, trust?: boolean) => void;
+  readonly open: (folder: string, how?: { trust?: boolean; asItIs?: boolean }) => void;
+  /** Installs the packages of a game, and opens it. */
+  readonly install: (folder: string) => void;
+  readonly cancelInstall: () => void;
   readonly stop: (folder: string) => void;
   readonly dismiss: () => void;
 }
@@ -26,6 +33,9 @@ export function useGames(studio: ListBridge): GamesState {
   const [error, setError] = useState<string | null>(null);
   const [opening, setOpening] = useState<string | null>(null);
   const [asking, setAsking] = useState<string | null>(null);
+
+  const [unready, setUnready] = useState<GamesState['unready']>(null);
+  const [installing, setInstalling] = useState<GamesState['installing']>(null);
 
   const load = useCallback(async () => {
     const answer = await studio.readList();
@@ -51,28 +61,61 @@ export function useGames(studio: ListBridge): GamesState {
     setError(answer.ok ? null : answer.problem);
     await load();
   };
-  const open = async (folder: string, trust: boolean) => {
-    setAsking(null);
-    setError(null);
-    setOpening(folder);
-    const answer = await studio.openGame(folder, trust);
-    setOpening(null);
-    if (answer.ok) return;
-    if ('asksTrust' in answer) setAsking(folder);
-    else setError(answer.problem);
-  };
+  const open = useCallback(
+    async (folder: string, trust = false, asItIs = false) => {
+      setAsking(null);
+      setUnready(null);
+      setError(null);
+      setOpening(folder);
+      const answer = await studio.openGame(folder, trust, asItIs);
+      setOpening(null);
+      if (answer.ok) return;
+      if ('asksTrust' in answer) setAsking(folder);
+      else if ('asksPackages' in answer) setUnready({ folder, state: answer.asksPackages });
+      else setError(answer.problem);
+    },
+    [studio],
+  );
+  const install = useCallback(
+    async (folder: string) => {
+      setUnready(null);
+      setError(null);
+      setInstalling({ folder, text: 'Starting' });
+      const answer = await studio.installPackages(folder);
+      setInstalling(null);
+      if (answer.ok) await open(folder, false, true);
+      else {
+        setError(answer.problem);
+        await load();
+      }
+    },
+    [studio, open, load],
+  );
+  useEffect(
+    () =>
+      studio.onInstallProgress((text) => {
+        setInstalling((now) => now && { ...now, text });
+      }),
+    [studio],
+  );
+  useEffect(() => studio.onInstallAsked((folder) => void install(folder)), [studio, install]);
   return {
     folders,
     running,
     error,
     opening,
     asking,
+    unready,
+    installing,
     add: () => void change(studio.addFolder()),
     remove: (folder) => void change(studio.removeFolder(folder)),
-    open: (folder, trust = false) => void open(folder, trust),
+    open: (folder, { trust, asItIs } = {}) => void open(folder, trust, asItIs),
+    install: (folder) => void install(folder),
+    cancelInstall: () => void studio.cancelInstall(),
     stop: (folder) => void change(studio.stopGame(folder)),
     dismiss: () => {
       setAsking(null);
+      setUnready(null);
     },
   };
 }

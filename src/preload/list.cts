@@ -3,20 +3,30 @@ import type { ListBridge } from '../shared/bridge.js' with { 'resolution-mode': 
 
 const { contextBridge, ipcRenderer } = electron;
 
+/** Calls `listener` with each message, and returns how to end that. */
+function listen(channel: string, listener: (value: string) => void): () => void {
+  const receive = (_event: unknown, value: string) => {
+    listener(value);
+  };
+  ipcRenderer.on(channel, receive);
+  return () => {
+    ipcRenderer.off(channel, receive);
+  };
+}
+
 const bridge: ListBridge = {
   readList: () => ipcRenderer.invoke('read-list'),
   addFolder: () => ipcRenderer.invoke('add-folder'),
   removeFolder: (folder) => ipcRenderer.invoke('remove-folder', folder),
-  openGame: (folder, trust) => ipcRenderer.invoke('open-game', folder, trust),
+  openGame: (folder, trust, asItIs) => ipcRenderer.invoke('open-game', folder, trust, asItIs),
+  installPackages: (folder) => ipcRenderer.invoke('install-packages', folder),
+  cancelInstall: () => ipcRenderer.invoke('cancel-install'),
+  onInstallProgress: (listener) => listen('install-progress', listener),
+  onInstallAsked: (listener) => listen('install-asked', listener),
   stopGame: (folder) => ipcRenderer.invoke('stop-game', folder),
-  onShown: (listener) => {
-    const listen = () => {
+  onShown: (listener) =>
+    listen('list-shown', () => {
       listener();
-    };
-    ipcRenderer.on('list-shown', listen);
-    return () => {
-      ipcRenderer.off('list-shown', listen);
-    };
-  },
+    }),
 };
 contextBridge.exposeInMainWorld('studio', bridge);

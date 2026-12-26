@@ -10,17 +10,17 @@
   border-radius: 50%;
 }
 
-/* What the settings will have too. */
-.settings-page section.card {
-  color: var(--quiet);
+/* The packages, below the settings that the site of the core draws. */
+.settings-page section.packages {
+  display: grid;
+  gap: 12px;
 }
 
-.settings-page section h3 {
-  margin: 0 0 8px;
+.settings-page section.packages h3 {
+  margin: 0;
   font-size: 17px;
 }
 
-.settings-page section ul {
-  margin: 0;
-  padding-left: 20px;
+.settings-page section.packages td {
+  overflow-wrap: anywhere;
 }
