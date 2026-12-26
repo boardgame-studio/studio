@@ -5,11 +5,16 @@ import { Button } from '../../ui/button.js';
 import { Card, CardTitle } from '../../ui/card.js';
 import { SelectField, SwitchField, TextField } from '../../ui/field.js';
 import { Loading } from '../../ui/state.js';
+import { MOST_MATCHES, MOST_THREADS } from '../../../shared/work.js';
+import { number } from '../../ui/words.js';
 import { startTask, useIsRunning } from '../tasks.js';
 
 /** The bot that every game has. */
 const RANDOM = { id: 'Random', name: 'Random' };
-const MOST = 1_000_000;
+/** The threads that this computer can run at the same time. */
+const CORES = Math.min(navigator.hardwareConcurrency, MOST_THREADS);
+/** Leaves two cores free, so that the computer stays quick for other work. */
+const USUAL_THREADS = Math.max(1, CORES - 2);
 
 /** Chooses who plays how often, and starts the matches. */
 export function NewRun() {
@@ -20,6 +25,7 @@ export function NewRun() {
   const [matches, setMatches] = useState('1000');
   const [seed, setSeed] = useState('');
   const [rotate, setRotate] = useState(true);
+  const [threads, setThreads] = useState(USUAL_THREADS);
   const [problem, setProblem] = useState<string | null>(null);
   if (!game) {
     return (
@@ -36,7 +42,7 @@ export function NewRun() {
     (_, seat) => chosen[seat] ?? bots[0]?.id ?? RANDOM.id,
   );
   const amount = Number(matches);
-  const isAmount = Number.isInteger(amount) && amount >= 1 && amount <= MOST;
+  const isAmount = Number.isInteger(amount) && amount >= 1 && amount <= MOST_MATCHES;
   return (
     <Card className="border-lab/45">
       <form
@@ -51,6 +57,7 @@ export function NewRun() {
             bots: seats,
             seed: seed.trim() === '' ? null : seed.trim(),
             rotate,
+            threads,
           }).then(setProblem);
         }}
       >
@@ -90,7 +97,7 @@ export function NewRun() {
             label="Matches"
             inputMode="numeric"
             value={matches}
-            problem={isAmount ? undefined : 'A whole number from 1 to 1,000,000'}
+            problem={isAmount ? undefined : `A whole number from 1 to ${number(MOST_MATCHES)}`}
             onChange={({ target }) => {
               setMatches(target.value);
             }}
@@ -103,6 +110,18 @@ export function NewRun() {
             onChange={({ target }) => {
               setSeed(target.value);
             }}
+          />
+          <SelectField
+            label="Threads"
+            value={String(threads)}
+            onValueChange={(value) => {
+              setThreads(Number(value));
+            }}
+            hint="How many matches run at the same time. The result is the same."
+            options={Array.from({ length: CORES }, (_, index) => ({
+              value: String(index + 1),
+              label: String(index + 1),
+            }))}
           />
         </div>
         <SwitchField

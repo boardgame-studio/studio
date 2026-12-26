@@ -1,9 +1,9 @@
-import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import type { Page } from 'playwright';
 import { describe, expect, it } from 'vitest';
 import { startFakeAnthropic } from '../fake-anthropic.js';
-import { createGame, getGameFrame, openGame, startStudio } from './studio.js';
+import { createGame, getGameFrame, openGame, runBgs, startStudio } from './studio.js';
 
 const show = (page: Page, name: string) =>
   page.getByRole('navigation', { name: 'Pages of the game' }).getByRole('button', { name }).click();
@@ -77,6 +77,75 @@ describe('the pages Builds and Simulation Lab', () => {
     await page.getByRole('button', { name: 'Delete it' }).click();
     await page.getByText('No result yet').waitFor();
     expect(listFiles(results)).toEqual([]);
+  });
+});
+
+describe('a result of a simulation', () => {
+  /** Makes results without the page, which is quicker. */
+  const simulate = (folder: string, matches: number) => {
+    runBgs(folder, 'simulate', '--bots', 'Random,Random', '--matches', String(matches));
+  };
+
+  it('shows its key matches again, and comes back to the result', async () => {
+    const folder = createGame();
+    simulate(folder, 12);
+    const page = await openGame(await startStudio([folder]), '');
+    await getGameFrame(page);
+    expect(await page.locator('iframe[src*="-build-"]').count()).toBe(0);
+    await show(page, 'Simulation Lab');
+    await page.getByRole('button', { name: /12 matches/ }).click();
+    await page.getByText('Longest').waitFor();
+    await page.getByLabel('Another match, by its number').fill('13');
+    await page.getByRole('button', { name: 'Watch it' }).click();
+    await page.getByText('Choose a number from 1 to 12.').waitFor();
+    await page
+      .getByRole('button', { name: /^Watch match/ })
+      .first()
+      .click();
+    await page.locator('iframe[src*="-build-"]').waitFor();
+    await page.getByText('Replay with 0.1.0').waitFor();
+    await page.getByRole('button', { name: 'Close replay' }).click();
+    await page.getByRole('heading', { name: 'Key matches' }).waitFor();
+
+    // The build goes back to the one from before, here the files as they are now.
+    await show(page, 'Playtest');
+    await page.locator('iframe:not([src*="-build-"])').waitFor();
+    await getGameFrame(page);
+  });
+
+  it('says why a match cannot be shown again', async () => {
+    const folder = createGame();
+    simulate(folder, 4);
+    rmSync(path.join(folder, '.bgs/0.1.0/build'), { recursive: true });
+    const page = await openGame(await startStudio([folder]), '');
+    await getGameFrame(page);
+    await show(page, 'Simulation Lab');
+    await page.getByRole('button', { name: /4 matches/ }).click();
+    await page
+      .getByRole('button', { name: /^Watch match/ })
+      .first()
+      .click();
+    await page.getByRole('alert').getByText('The build 0.1.0 is gone').waitFor();
+  });
+
+  it('has its charts beside those of another result', async () => {
+    const folder = createGame();
+    simulate(folder, 12);
+    simulate(folder, 30);
+    const page = await openGame(await startStudio([folder]), '');
+    await getGameFrame(page);
+    await show(page, 'Simulation Lab');
+    await page.getByRole('button', { name: /12 matches/ }).click();
+    await page.getByRole('combobox', { name: 'Compare this result with' }).click();
+    await page.getByRole('option', { name: /30 matches/ }).click();
+    const pair = page.locator('.chart-pair').first();
+    const [first, second] = [pair.locator('figure').nth(0), pair.locator('figure').nth(1)];
+    await first.getByText('This result').waitFor();
+    await first.getByText(/12 matches/).waitFor();
+    await second.getByText(/30 matches/).waitFor();
+    const [left, right] = [await first.boundingBox(), await second.boundingBox()];
+    expect(right?.y).toBe(left?.y);
+    expect(right?.x).toBeGreaterThan((left?.x ?? 0) + (left?.width ?? 0));
   });
 });
 

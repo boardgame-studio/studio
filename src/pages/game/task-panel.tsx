@@ -5,6 +5,7 @@ import { Button } from '../ui/button.js';
 import { cn } from '../ui/cn.js';
 import { studio } from './bridge.js';
 import { cancelTask, task as store } from './tasks.js';
+import { ThreadBars } from './thread-bars.js';
 
 const NAMES = {
   build: { name: 'Build', running: 'Building…', cancelled: 'Cancelled. Your code is as it was' },
@@ -67,6 +68,7 @@ export function TaskPanel({
           )}
         </div>
       </div>
+      {task.progress && <ThreadBars progress={task.progress} />}
       {task.log !== '' && (
         <pre
           tabIndex={0}
@@ -90,7 +92,7 @@ const countIn = (log: string) =>
 function describe({ request: { kind }, status, log, progress, build, result }: Task): string {
   switch (status) {
     case 'running':
-      return progress ?? NAMES[kind].running;
+      return progress ? 'Playing…' : NAMES[kind].running;
     case 'cancelled':
       return kind === 'simulate' && result
         ? 'Stopped. The matches that were over are in the result'

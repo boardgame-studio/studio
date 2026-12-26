@@ -2,6 +2,7 @@ import type { ChildProcess } from 'node:child_process';
 import path from 'node:path';
 import { stripVTControlCharacters } from 'node:util';
 import { getVersionFolder, Problem } from '@boardgame-studio/studio-project';
+import { readSimulationProgress } from '@boardgame-studio/studio-protocol';
 import type { Task, TaskRequest } from '../shared/work.js';
 import { findBgs, findTests, runNode } from './commands.js';
 
@@ -26,6 +27,7 @@ export function planTask(
         '--progress',
         `--matches=${request.matches}`,
         `--bots=${request.bots.join(',')}`,
+        `--workers=${request.threads}`,
         ...(request.seed === null ? [] : [`--seed=${request.seed}`]),
         ...(request.rotate ? [] : ['--no-rotate']),
       );
@@ -111,8 +113,8 @@ export class Tasks {
     let change: Partial<Task> = {};
     const said: string[] = [];
     for (const line of lines) {
-      const progress = /^Progress: (.*)$/.exec(line)?.[1];
-      if (progress !== undefined) {
+      const progress = readSimulationProgress(line);
+      if (progress !== null) {
         change = { ...change, progress };
         continue;
       }

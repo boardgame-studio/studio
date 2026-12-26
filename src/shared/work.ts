@@ -1,5 +1,12 @@
 // What the pages Code, Builds, Simulation Lab and AI Design Agent ask of the main process.
 
+import type { SimulationProgress } from '@boardgame-studio/studio-protocol';
+
+/** The most matches of one simulation. The core allows no more. */
+export const MOST_MATCHES = 100_000;
+/** The most threads that a page can ask for. */
+export const MOST_THREADS = 64;
+
 export type Reply<T> =
   | { readonly ok: true; readonly value: T }
   | {
@@ -32,6 +39,8 @@ export type TaskRequest =
       readonly bots: readonly string[];
       readonly seed: string | null;
       readonly rotate: boolean;
+      /** How many matches run at the same time. */
+      readonly threads: number;
     }
   /** Sends a build to the platform. */
   | { readonly kind: 'upload-build'; readonly version: string }
@@ -44,8 +53,8 @@ export interface Task {
   readonly status: 'running' | 'complete' | 'cancelled' | 'failed';
   /** What it printed. */
   readonly log: string;
-  /** How far a simulation is, such as `40 of 1000 matches, 4%`. */
-  readonly progress: string | null;
+  /** How far a simulation is, in all and in each thread. */
+  readonly progress: SimulationProgress | null;
   /** The build that it made, by its version. */
   readonly build: string | null;
   /** The result of a simulation that it wrote. */

@@ -30,7 +30,11 @@ export function createGame(): string {
 
 /** Makes a build of a game, as `bgs build` in its folder. */
 export function buildGame(folder: string): void {
-  execFileSync(process.execPath, [bgs, 'build', '--keep'], { cwd: folder, stdio: 'pipe' });
+  runBgs(folder, 'build', '--keep');
+}
+
+export function runBgs(folder: string, ...parts: readonly string[]): void {
+  execFileSync(process.execPath, [bgs, ...parts], { cwd: folder, stdio: 'pipe' });
 }
 
 export interface Studio {

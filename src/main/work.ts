@@ -2,7 +2,7 @@ import path from 'node:path';
 import { app, shell, type WebContents } from 'electron';
 import { z } from '@boardgame-studio/sdk';
 import { getVersionFolder, Problem, SettingsStore } from '@boardgame-studio/studio-project';
-import type { TaskRequest, WorkBridge } from '../shared/work.js';
+import { MOST_MATCHES, MOST_THREADS, type TaskRequest, type WorkBridge } from '../shared/work.js';
 import { DesignAgent } from './agent/design-agent.js';
 import { runInCopy } from './agent/run-in-copy.js';
 import { GameFiles } from './game-files.js';
@@ -17,11 +17,12 @@ const requestSchema: z.ZodType<TaskRequest> = z.discriminatedUnion('kind', [
   z.object({ kind: z.literal('test') }),
   z.object({
     kind: z.literal('simulate'),
-    matches: z.int().min(1).max(1_000_000),
+    matches: z.int().min(1).max(MOST_MATCHES),
     // The IDs of bots. Nothing here can be another option of `bgs`.
     bots: z.array(z.string().regex(/^[^,\s]+$/)).min(1),
     seed: z.string().min(1).nullable(),
     rotate: z.boolean(),
+    threads: z.int().min(1).max(MOST_THREADS),
   }),
   z.object({ kind: z.literal('upload-build'), version }),
   z.object({
