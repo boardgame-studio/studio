@@ -8,6 +8,7 @@ import { listPackages } from './packages.js';
 import { answer } from './reply.js';
 import { choosePort, serveGame, type RunningGame } from './serve-game.js';
 import { answerSettings } from './settings.js';
+import type { SoundFile } from './sound-file.js';
 import { answerWork, type Work } from './work.js';
 
 /** The color of the pages, for the moments before a page has drawn itself. */
@@ -30,6 +31,7 @@ export class GameViews {
   readonly #window: BrowserWindow;
   readonly #settings: SettingsStore;
   readonly #keys: Keys;
+  readonly #sound: SoundFile;
   readonly #onList: () => void;
   readonly #onInstall: (folder: string) => void;
   /** Those that have started, by folder. */
@@ -44,6 +46,7 @@ export class GameViews {
     window: BrowserWindow,
     settings: SettingsStore,
     keys: Keys,
+    sound: SoundFile,
     {
       onList,
       onInstall,
@@ -52,6 +55,7 @@ export class GameViews {
     this.#window = window;
     this.#settings = settings;
     this.#keys = keys;
+    this.#sound = sound;
     this.#onList = onList;
     this.#onInstall = onInstall;
     window.on('resize', () => {
@@ -195,6 +199,11 @@ export class GameViews {
     answer(contents, 'install-packages', async () => {
       await this.askAndStop(folder);
       if (!this.#games.has(folder)) this.#onInstall(folder);
+      return null;
+    });
+    answer(contents, 'read-sound', () => this.#sound.read());
+    answer(contents, 'write-sound', async (choice) => {
+      await this.#sound.write(choice);
       return null;
     });
     answerSettings(contents, this.#settings, this.#keys);

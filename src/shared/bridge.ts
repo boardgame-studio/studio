@@ -4,6 +4,7 @@ import type {
   LocalSettings,
   SettingsInfo,
 } from '@boardgame-studio/studio-protocol';
+import type { SoundChoice } from '@boardgame-studio/studio-pages';
 import type { Reply, WorkBridge } from './work.js';
 
 // What a page can ask of the main process. The preload scripts offer it as `window.studio`.
@@ -88,6 +89,9 @@ export interface GameBridge {
   removeKey(name: KeyName): Promise<SettingsAnswer>;
   /** Encrypts a key of the plain file, and takes it out of there. */
   moveKey(name: KeyName): Promise<SettingsAnswer>;
+  /** The volumes for all games, or `null` before the designer has changed them. */
+  readSound(): Promise<Reply<SoundChoice | null>>;
+  writeSound(choice: SoundChoice): Promise<Reply<null>>;
   /** Opens a website in the browser of the designer. */
   openWebsite(url: string): Promise<void>;
   /** The packages that the game asks for, with the installed versions. */

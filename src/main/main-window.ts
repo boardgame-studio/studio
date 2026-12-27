@@ -23,6 +23,7 @@ import { answerWithPage } from './pages.js';
 import { readList } from './read-list.js';
 import { findRoot } from './repository.js';
 import { findSandboxProblem } from './sandbox.js';
+import { SoundFile } from './sound-file.js';
 import type { TrustedFolders } from './trust.js';
 
 /** The address of the pages of the app that belong to no game. */
@@ -71,14 +72,20 @@ export class MainWindow {
       },
     });
     const { webContents: contents } = this.window;
-    this.#games = new GameViews(this.window, settings, keys, {
-      onList: () => {
-        this.#showList();
+    this.#games = new GameViews(
+      this.window,
+      settings,
+      keys,
+      new SoundFile(app.getPath('userData')),
+      {
+        onList: () => {
+          this.#showList();
+        },
+        onInstall: (folder) => {
+          contents.send('install-asked', folder);
+        },
       },
-      onInstall: (folder) => {
-        contents.send('install-asked', folder);
-      },
-    });
+    );
     this.window.on('closed', () => this.#installing?.abort());
     contents.setWindowOpenHandler(() => ({ action: 'deny' }));
     contents.on('will-navigate', (event) => {

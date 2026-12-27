@@ -51,6 +51,8 @@ const bridge: GameBridge = {
   setKey: (name, key) => ipcRenderer.invoke('set-key', name, key),
   removeKey: (name) => ipcRenderer.invoke('remove-key', name),
   moveKey: (name) => ipcRenderer.invoke('move-key', name),
+  readSound: () => ipcRenderer.invoke('read-sound'),
+  writeSound: (choice) => ipcRenderer.invoke('write-sound', choice),
   openWebsite: (url) => ipcRenderer.invoke('open-website', url),
   endGamePage: () => ipcRenderer.invoke('end-game-page'),
 };
