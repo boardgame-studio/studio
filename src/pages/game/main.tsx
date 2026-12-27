@@ -16,7 +16,7 @@ import { createRoot } from 'react-dom/client';
 import { Loading } from '../ui/state.js';
 import { Toaster } from '../ui/toaster.js';
 import { AgentPage } from './agent/agent-page.js';
-import { studio } from './bridge.js';
+import { read, studio } from './bridge.js';
 import { BuildsPage } from './builds/builds-page.js';
 import { LabPage } from './lab/lab-page.js';
 import { openResult, showsSimulations, watchedResult } from './lab/open-result.js';
@@ -34,6 +34,12 @@ const id = new URLSearchParams(location.search).get('id');
 if (id === null) throw new Error('The address names no game.');
 
 const host: StudioHost = {
+  sound: {
+    read: () => read(studio.readSound()),
+    write: async (choice) => {
+      await read(studio.writeSound(choice));
+    },
+  },
   gamesLink: (
     <button type="button" onClick={() => void studio.showList()}>
       All games
