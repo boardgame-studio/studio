@@ -28,6 +28,10 @@ it('keeps the bar above a match at one row, at every width of the window', async
     expect(await bar.evaluate((one) => one.scrollWidth <= one.clientWidth)).toBe(true);
   }
   await bar.getByRole('button', { name: 'Player 1 Your turn and 5 other players' }).click();
-  const others = page.getByRole('list', { name: 'Other players' }).getByRole('listitem');
-  expect(await others.count()).toBe(5);
+  const all = page.getByRole('list', { name: 'All players' });
+  expect(await all.getByRole('listitem').count()).toBe(6);
+  // A click on a player shows the game as they see it.
+  const third = all.getByRole('button').nth(2);
+  await third.click();
+  await expect.poll(() => third.getAttribute('aria-pressed')).toBe('true');
 });

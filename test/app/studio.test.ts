@@ -255,7 +255,7 @@ describe('the app', () => {
     await page.getByRole('searchbox', { name: 'Search the moves' }).fill('roll');
     await page.getByText(/^1 of 1 moves/).waitFor();
     const bar = page.getByRole('region', { name: 'Replay', exact: true });
-    await bar.getByRole('button', { name: 'Open the timeline' }).click();
+    await page.getByRole('button', { name: 'Open the timeline' }).click();
     await bar.getByRole('img', { name: /^Turns, from/ }).waitFor();
     await page.getByRole('button', { name: 'Your projects' }).click();
   });
