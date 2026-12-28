@@ -1,5 +1,5 @@
 import type { SimulationProgress } from '@boardgame-studio/studio-protocol';
-import { cn } from '../ui/cn.js';
+import { cn } from '@boardgame-studio/studio-pages/ui/cn';
 import { number, plural } from '../ui/words.js';
 
 /** How far a simulation is: all matches, and below them those of each thread. */
@@ -13,7 +13,7 @@ export function ThreadBars({ progress }: { progress: SimulationProgress }) {
             {number(done)} of {plural(matches, 'match', 'matches')}
           </span>
           <span className="text-quiet">
-            {failed > 0 && <span className="text-bad">{plural(failed, 'failure')}, </span>}
+            {failed > 0 && <span className="text-bad-ink">{plural(failed, 'failure')}, </span>}
             {percent(done / matches)}
             {left !== null && left >= 1000 && `, about ${timeOf(left)} left`}
           </span>
@@ -56,7 +56,7 @@ function Bar({ label, share, className }: { label: string; share: number; classN
       className={cn('overflow-hidden rounded-full bg-line', className)}
     >
       <div
-        className="h-full rounded-full bg-lab transition-[width] duration-150 motion-reduce:transition-none"
+        className="h-full rounded-full bg-test transition-[width] duration-150 motion-reduce:transition-none"
         style={{ width: `${share * 100}%` }}
       />
     </div>

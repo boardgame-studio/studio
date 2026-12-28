@@ -25,6 +25,7 @@ const bridge: ListBridge = {
   installPackages: (folder) => ipcRenderer.invoke('install-packages', folder),
   cancelInstall: () => ipcRenderer.invoke('cancel-install'),
   onInstallProgress: (listener) => listen('install-progress', listener),
+  onOpenAsked: (listener) => listen('open-asked', listener),
   onInstallAsked: (listener) => listen('install-asked', listener),
   stopGame: (folder) => ipcRenderer.invoke('stop-game', folder),
   onShown: (listener) =>

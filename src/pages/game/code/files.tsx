@@ -23,8 +23,8 @@ import {
 } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import { isText, type GameFile } from './game-file.js';
-import { cn } from '../../ui/cn.js';
-import { ContextItem, ContextMenu } from '../../ui/menu.js';
+import { cn } from '@boardgame-studio/studio-pages/ui/cn';
+import { ContextItem, ContextMenu } from '@boardgame-studio/studio-pages/ui/menu';
 import type { Place, PlaceKind } from './places.js';
 
 interface Branch {
@@ -157,7 +157,7 @@ export function Files({
           </ContextItem>
           <ContextItem
             disabled={at === ''}
-            className="text-bad"
+            className="text-bad-ink"
             onSelect={() => {
               actions.onDelete(at);
             }}
@@ -234,7 +234,7 @@ function Level({ branch, depth, ...props }: LevelProps) {
                 }}
               >
                 <Arrow aria-hidden />
-                <Icon aria-hidden className={place && 'text-dev'} />
+                <Icon aria-hidden className={place && 'text-make-ink'} />
                 <span className={cn('min-w-0 truncate', place && 'text-ink')}>{child.name}</span>
               </button>
               {!shut && <Level branch={child} depth={depth + 1} {...props} />}
@@ -249,7 +249,7 @@ function Level({ branch, depth, ...props }: LevelProps) {
           return (
             <li key={file.path}>
               <button
-                className={cn(ROW, 'aria-pressed:bg-dev/14 aria-pressed:text-ink')}
+                className={cn(ROW, 'aria-pressed:bg-raised aria-pressed:text-ink')}
                 style={indent}
                 data-path={file.path}
                 aria-pressed={file.path === open}
@@ -259,7 +259,7 @@ function Level({ branch, depth, ...props }: LevelProps) {
                 }}
               >
                 <span className={ARROW} />
-                <Icon aria-hidden className={place && 'text-dev'} />
+                <Icon aria-hidden className={place && 'text-make-ink'} />
                 <span className={cn('min-w-0 grow truncate', place && 'text-ink')}>
                   {file.path.slice(branch.path.length)}
                 </span>
@@ -296,7 +296,7 @@ export function Bookmarks({
                   onGo(place);
                 }}
               >
-                <Icon aria-hidden className="text-dev" />
+                <Icon aria-hidden className="text-make-ink" />
                 <span className="truncate">{place.name}</span>
               </button>
             </li>
@@ -309,7 +309,7 @@ export function Bookmarks({
 
 export function Unsaved() {
   return (
-    <span className="size-2 shrink-0 rounded-full bg-dev">
+    <span className="size-2 shrink-0 rounded-full bg-ink">
       <span className="sr-only">Not saved yet</span>
     </span>
   );

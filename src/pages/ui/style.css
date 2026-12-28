@@ -1,34 +1,15 @@
 /*
- * The look of the platform's site for the pages where the designer works, so that its parts can be
- * the same here. The style of the core stays in a layer below: its rules for buttons and fields are
- * for its own pages, and `.site` takes them back.
+ * The pages of the app use the shared theme and parts of studio-pages, as the platform's site does.
+ * The style of the core stays in a layer below: its rules for buttons and fields are for its own
+ * pages, and `.site` takes them back.
  */
 @layer theme, shared, site, components, utilities;
 @import '@boardgame-studio/studio-pages/style.css' layer(shared);
 @import 'tailwindcss/theme.css' layer(theme);
 @import 'tailwindcss/utilities.css' layer(utilities) source('../');
+@import '@boardgame-studio/studio-pages/tailwind.css';
 
 @theme static {
-  --color-*: initial;
-  --color-page: #0f1115;
-  --color-surface: #171a20;
-  --color-raised: #1f232b;
-  --color-line: #2c323d;
-  --color-ink: #eceef2;
-  --color-quiet: #a4adbb;
-  --color-play: #ff9f52;
-  --color-on-play: #1f1004;
-  --color-dev: #7db2ff;
-  --color-on-dev: #07172e;
-  --color-lab: #bda4ff;
-  --color-on-lab: #1c1236;
-  --color-ok: #5fd397;
-  --color-bad: #ff8f85;
-
-  --font-sans: 'Inter Variable', system-ui, sans-serif;
-  --font-display: 'Schibsted Grotesk Variable', system-ui, sans-serif;
-  --font-mono: 'JetBrains Mono Variable', ui-monospace, monospace;
-
   /* In pixels, because the pages of the core have a smaller root size than the site. */
   --spacing: 4px;
   --text-xs: 12px;
@@ -102,7 +83,7 @@
   }
 
   .site :where(:focus-visible) {
-    outline: 3px solid var(--color-dev);
+    outline: 3px solid var(--color-ink);
     outline-offset: 2px;
   }
 }

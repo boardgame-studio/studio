@@ -106,9 +106,15 @@ export async function waitForGame(
 }
 
 /** Opens a game. Where there is no sandbox, it is not trusted yet. */
-export const openGame = ({ app, list }: Studio, name: string): Promise<Page> =>
+export const openGame = (
+  { app, list }: Pick<Studio, 'app' | 'list'>,
+  name: string,
+): Promise<Page> =>
   waitForGame(app, async () => {
-    await list.getByRole('button', { name: `Open ${name}` }).click();
+    await list
+      .getByRole('button', { name: `Open ${name}` })
+      .first()
+      .click();
     if (problem !== null) await list.getByRole('button', { name: 'Trust and open' }).click();
   });
 

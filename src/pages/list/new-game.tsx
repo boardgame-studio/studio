@@ -1,4 +1,7 @@
-import { Dialog } from 'radix-ui';
+import { Button } from '@boardgame-studio/studio-pages/ui/button';
+import { Dialog } from '@boardgame-studio/studio-pages/ui/dialog';
+import { TextField } from '@boardgame-studio/studio-pages/ui/field';
+import { Plus } from 'lucide-react';
 import { useState } from 'react';
 import type { ListBridge, PlaceAnswer } from '../../shared/bridge.js';
 import { LONGEST_NAME, toFolderName } from '../../shared/new-game.js';
@@ -35,63 +38,67 @@ export function NewGame({ studio, create }: { studio: ListBridge; create: GamesS
   };
   const separator = place?.includes('\\') ? '\\' : '/';
   return (
-    <Dialog.Root open={isOpen} onOpenChange={change}>
-      <Dialog.Trigger asChild>
-        <button type="button" className="primary">
+    <Dialog
+      open={isOpen}
+      onOpenChange={change}
+      title="New game"
+      trigger={
+        <Button look="main" tone="make">
+          <Plus aria-hidden />
           New game…
-        </button>
-      </Dialog.Trigger>
-      <Dialog.Portal>
-        <Dialog.Overlay className="overlay" />
-        <Dialog.Content className="card dialog">
-          <Dialog.Title>New game</Dialog.Title>
-          <Dialog.Description>
-            It starts as Pig, a small dice game with rules, a page and tests, for you to change. The
-            Studio then gets its packages from registry.npmjs.org and opens it.
-          </Dialog.Description>
-          <form
-            onSubmit={(event) => {
-              event.preventDefault();
-              void submit();
+        </Button>
+      }
+    >
+      <p className="text-quiet">
+        It starts as Pig, a small dice game with rules, a page and tests, for you to change. The
+        Studio then gets its packages from registry.npmjs.org and opens it.
+      </p>
+      <form
+        className="grid gap-4"
+        onSubmit={(event) => {
+          event.preventDefault();
+          void submit();
+        }}
+      >
+        <TextField
+          label="Name"
+          value={name}
+          maxLength={LONGEST_NAME}
+          required
+          onChange={(event) => {
+            setName(event.target.value);
+          }}
+        />
+        <div className="flex items-center justify-between gap-3">
+          <p className="font-mono text-[13px] wrap-anywhere text-quiet">
+            {place === null ? '' : place + separator + toFolderName(name)}
+          </p>
+          <Button
+            size="small"
+            aria-label="Choose another place"
+            onClick={() => void showPlace(studio.choosePlace())}
+          >
+            Change…
+          </Button>
+        </div>
+        {problem !== null && (
+          <p role="alert" className="text-bad-ink">
+            {problem}
+          </p>
+        )}
+        <div className="flex justify-end gap-2.5">
+          <Button
+            onClick={() => {
+              change(false);
             }}
           >
-            <label>
-              Name
-              <input
-                value={name}
-                maxLength={LONGEST_NAME}
-                required
-                onChange={(event) => {
-                  setName(event.target.value);
-                }}
-              />
-            </label>
-            <div className="place">
-              <p className="hint">{place === null ? '' : place + separator + toFolderName(name)}</p>
-              <button
-                type="button"
-                aria-label="Choose another place"
-                onClick={() => void showPlace(studio.choosePlace())}
-              >
-                Change…
-              </button>
-            </div>
-            {problem !== null && (
-              <p role="alert" className="problem">
-                {problem}
-              </p>
-            )}
-            <div className="actions">
-              <Dialog.Close asChild>
-                <button type="button">Cancel</button>
-              </Dialog.Close>
-              <button type="submit" className="primary" disabled={isBusy || name.trim() === ''}>
-                {isBusy ? 'Making it…' : 'Create and open'}
-              </button>
-            </div>
-          </form>
-        </Dialog.Content>
-      </Dialog.Portal>
-    </Dialog.Root>
+            Cancel
+          </Button>
+          <Button type="submit" look="main" tone="make" disabled={isBusy || name.trim() === ''}>
+            {isBusy ? 'Making it…' : 'Create and open'}
+          </Button>
+        </div>
+      </form>
+    </Dialog>
   );
 }

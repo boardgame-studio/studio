@@ -9,9 +9,9 @@ import { useGameApi } from '@boardgame-studio/studio-pages';
 import type { SimulationInfo } from '@boardgame-studio/studio-protocol';
 import { Eye } from 'lucide-react';
 import { useState } from 'react';
-import { Button } from '../../ui/button.js';
-import { Card, CardTitle } from '../../ui/card.js';
-import { TextField } from '../../ui/field.js';
+import { Button } from '@boardgame-studio/studio-pages/ui/button';
+import { Card, CardTitle } from '@boardgame-studio/studio-pages/ui/card';
+import { TextField } from '@boardgame-studio/studio-pages/ui/field';
 import { messageOf, number, plural } from '../../ui/words.js';
 
 type Match = SimulationReport['matches'][number];
@@ -61,7 +61,7 @@ export function KeyMatches({ report, watch }: { report: SimulationReport; watch:
     <Card className="grid gap-4">
       <CardTitle>Key matches</CardTitle>
       {watch.problem !== null && (
-        <p role="alert" className="text-bad">
+        <p role="alert" className="text-bad-ink">
           {watch.problem}
         </p>
       )}

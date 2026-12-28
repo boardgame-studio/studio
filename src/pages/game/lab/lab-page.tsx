@@ -1,9 +1,10 @@
 import type { SimulationInfo } from '@boardgame-studio/studio-protocol';
+import { SkeletonRows } from '../../ui/skeleton-rows.js';
 import { FlaskConical } from 'lucide-react';
-import { Badge } from '../../ui/badge.js';
-import { Button } from '../../ui/button.js';
-import { Card, CardTitle } from '../../ui/card.js';
-import { Loading, State } from '../../ui/state.js';
+import { Badge } from '@boardgame-studio/studio-pages/ui/badge';
+import { Button } from '@boardgame-studio/studio-pages/ui/button';
+import { Card, CardTitle } from '@boardgame-studio/studio-pages/ui/card';
+import { Loading, State } from '@boardgame-studio/studio-pages/ui/state';
 import { number, plural, time } from '../../ui/words.js';
 import { PageHead } from '../page-head.js';
 import { useStore } from '../store.js';
@@ -25,11 +26,11 @@ export function LabPage({ onWatch }: { onWatch: OnWatch }) {
 
   const shown = results?.find((item) => open !== null && keyOf(item) === keyOf(open));
   const panel = task && (
-    <TaskPanel task={task} className="overflow-hidden rounded-xl border">
+    <TaskPanel task={task} isBox>
       {task.result !== null && (open === null || keyOf(open) !== keyOf(task.result)) && (
         <Button
           size="small"
-          look="play"
+          tone="learn"
           onClick={() => {
             setOpen(task.result);
           }}
@@ -69,11 +70,13 @@ export function LabPage({ onWatch }: { onWatch: OnWatch }) {
       <Card className="grid gap-3">
         <CardTitle>Results</CardTitle>
         {problem !== null ? (
-          <p role="alert" className="text-bad">
+          <p role="alert" className="text-bad-ink">
             {problem}
           </p>
         ) : results === null ? (
-          <Loading label="Loading the results…" />
+          <Loading label="Loading the results…">
+            <SkeletonRows className="h-13.5" />
+          </Loading>
         ) : results.length === 0 ? (
           <State icon={FlaskConical} title="No result yet">
             Start a simulation above. Each result stays in the folder of your game.

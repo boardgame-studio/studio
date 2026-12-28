@@ -53,7 +53,7 @@ it('lets a game play sound, and remembers the volumes for all games', async () =
   await vi.waitFor(async () => {
     expect(await first.sound()).toBe('running 0');
   });
-  await first.page.getByRole('button', { name: 'All games' }).click();
+  await first.page.getByRole('button', { name: 'Your projects' }).click();
 
   const second = await open();
   await second.page.getByRole('button', { name: 'Turn the sound on' }).waitFor();

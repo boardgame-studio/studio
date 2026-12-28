@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react';
 import type { DiffLine, FileChange } from '../../../shared/work.js';
-import { Card } from '../../ui/card.js';
-import { cn } from '../../ui/cn.js';
+import { Card } from '@boardgame-studio/studio-pages/ui/card';
+import { cn } from '@boardgame-studio/studio-pages/ui/cn';
 import { plural } from '../../ui/words.js';
 
 /** The exact lines that differ between the game and the copy of the agent. */
@@ -13,7 +13,7 @@ export function Changes({
   children: ReactNode;
 }) {
   return (
-    <Card role="region" aria-label="Changes" className="grid gap-3 border-lab/45 p-4">
+    <Card role="region" aria-label="Changes" className="grid gap-3 p-4">
       <div className="flex flex-wrap items-center gap-3">
         <h3 className="text-lg">Changes in {plural(changes.length, 'file')}</h3>
         {children}
@@ -30,8 +30,8 @@ export function Changes({
               <span className="text-quiet">{change.kind === 'added' ? 'New' : 'Deleted'}</span>
             )}
             <span className="ml-auto">
-              <span className="text-ok">+{change.added}</span>{' '}
-              <span className="text-bad">−{change.removed}</span>
+              <span className="text-ink">+{change.added}</span>{' '}
+              <span className="text-bad-ink">−{change.removed}</span>
             </span>
           </summary>
           <div
@@ -59,7 +59,7 @@ function Line({ line: { kind, text, number } }: { line: DiffLine }) {
     <div
       className={cn(
         'flex whitespace-pre',
-        kind === 'added' && 'bg-ok/12',
+        kind === 'added' && 'bg-ink/10',
         kind === 'removed' && 'bg-bad/12',
         kind === 'gap' && 'text-quiet',
       )}

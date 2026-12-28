@@ -6,7 +6,7 @@ import { startFakeAnthropic } from '../fake-anthropic.js';
 import { createGame, getGameFrame, openGame, runBgs, startStudio } from './studio.js';
 
 const show = (page: Page, name: string) =>
-  page.getByRole('navigation', { name: 'Pages of the game' }).getByRole('button', { name }).click();
+  page.getByRole('navigation', { name: 'Pages of Dice' }).getByRole('button', { name }).click();
 
 const listFiles = (folder: string) => (existsSync(folder) ? readdirSync(folder) : []);
 
@@ -135,9 +135,9 @@ describe('a result of a simulation', () => {
       .click();
     await page.locator('iframe[src*="-build-"]').waitFor();
     await page.getByText('Replay with 0.1.0').waitFor();
-    const menu = page.getByRole('navigation', { name: 'Pages of the game' });
+    const menu = page.getByRole('navigation', { name: 'Pages of Dice' });
     const current = menu.locator('[aria-current="page"]');
-    expect(await current.getAttribute('aria-label')).toBe('Replays');
+    expect(await current.textContent()).toBe('Replays');
     await page.getByRole('button', { name: 'Close replay' }).click();
 
     // The page has the matches of this simulation, and of the others.
@@ -155,7 +155,7 @@ describe('a result of a simulation', () => {
     await replays.getByRole('button', { name: 'Simulations' }).click();
     await replays.getByRole('button', { name: 'Open its result' }).click();
     await page.getByRole('heading', { name: 'Settings' }).waitFor();
-    expect(await current.getAttribute('aria-label')).toBe('Simulation Lab');
+    expect(await current.textContent()).toBe('Simulation Lab');
 
     // The build goes back to the one from before, here the files as they are now.
     await show(page, 'Playtest');

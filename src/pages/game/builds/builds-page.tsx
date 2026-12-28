@@ -2,10 +2,10 @@ import { useBuildChoice } from '@boardgame-studio/studio-pages';
 import { FolderOpen, Hammer, PackageOpen, Play, Trash2, Upload } from 'lucide-react';
 import { useState } from 'react';
 import { toast } from 'sonner';
-import { Button } from '../../ui/button.js';
-import { Card } from '../../ui/card.js';
-import { Confirm } from '../../ui/dialog.js';
-import { State } from '../../ui/state.js';
+import { Button } from '@boardgame-studio/studio-pages/ui/button';
+import { Card } from '@boardgame-studio/studio-pages/ui/card';
+import { Confirm } from '@boardgame-studio/studio-pages/ui/dialog';
+import { State } from '@boardgame-studio/studio-pages/ui/state';
 import { messageOf, time } from '../../ui/words.js';
 import { read, work } from '../bridge.js';
 import { BuildDialog } from '../build-dialog.js';
@@ -41,7 +41,7 @@ export function BuildsPage({ onPlaytest }: { onPlaytest: (version: string) => vo
         A build is a finished version of your game. It has no source, and it does not change
         anymore, so you can test it and give it to others.
       </PageHead>
-      <Card className="flex flex-wrap items-center justify-between gap-4 border-play/45">
+      <Card className="flex flex-wrap items-center justify-between gap-4">
         <div className="grid gap-0.5">
           <h3 className="text-[22px]">A new build</h3>
           <p className="text-quiet">
@@ -51,7 +51,8 @@ export function BuildsPage({ onPlaytest }: { onPlaytest: (version: string) => vo
           </p>
         </div>
         <Button
-          look="play"
+          look="main"
+          tone="make"
           disabled={isRunning}
           onClick={() => {
             setIsAsking(true);
@@ -62,11 +63,11 @@ export function BuildsPage({ onPlaytest }: { onPlaytest: (version: string) => vo
         </Button>
       </Card>
       {task && (
-        <TaskPanel task={task} className="overflow-hidden rounded-xl border">
+        <TaskPanel task={task} isBox>
           {task.status === 'complete' && task.build !== null && (
             <Button
               size="small"
-              look="play"
+              tone="play"
               onClick={() => {
                 if (task.build !== null) onPlaytest(task.build);
               }}
@@ -101,6 +102,7 @@ export function BuildsPage({ onPlaytest }: { onPlaytest: (version: string) => vo
                 <div className="flex flex-wrap items-center gap-2">
                   <Button
                     size="small"
+                    tone="play"
                     aria-label={`Playtest ${version}`}
                     onClick={() => {
                       onPlaytest(version);
@@ -111,7 +113,12 @@ export function BuildsPage({ onPlaytest }: { onPlaytest: (version: string) => vo
                   </Button>
                   <Confirm
                     trigger={
-                      <Button size="small" disabled={isRunning} aria-label={`Upload ${version}`}>
+                      <Button
+                        size="small"
+                        tone="share"
+                        disabled={isRunning}
+                        aria-label={`Upload ${version}`}
+                      >
                         <Upload aria-hidden />
                         Upload
                       </Button>
@@ -130,7 +137,8 @@ export function BuildsPage({ onPlaytest }: { onPlaytest: (version: string) => vo
                       </>
                     }
                     action="Upload it"
-                    look="play"
+                    look="main"
+                    tone="share"
                     onConfirm={() => {
                       upload(version);
                     }}

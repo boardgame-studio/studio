@@ -2,7 +2,7 @@ import type { SimulationReport } from '@boardgame-studio/runtime-batch';
 import type { SimulationInfo } from '@boardgame-studio/studio-protocol';
 import { ArrowDown, ArrowUp } from 'lucide-react';
 import { useMemo } from 'react';
-import { Badge } from '../../ui/badge.js';
+import { Badge } from '@boardgame-studio/studio-pages/ui/badge';
 import { number } from '../../ui/words.js';
 import { comparableOf, compare, type ComparedRow as Row } from './compare.js';
 import { botsText } from './words.js';
@@ -93,7 +93,7 @@ function Verdict({ row: { verdict } }: { row: Row }) {
   if (verdict === 'unclear') return <span className="text-quiet">Not clear</span>;
   const { text, icon: Icon } = VERDICTS[verdict];
   return (
-    <Badge role="lab">
+    <Badge tone="learn">
       <Icon aria-hidden />
       {text}
     </Badge>

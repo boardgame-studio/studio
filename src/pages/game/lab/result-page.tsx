@@ -9,11 +9,11 @@ import type { SimulationInfo } from '@boardgame-studio/studio-protocol';
 import { ArrowLeft, Trash2, Upload } from 'lucide-react';
 import { useMemo, type ReactNode } from 'react';
 import { toast } from 'sonner';
-import { Button } from '../../ui/button.js';
-import { Card, CardTitle } from '../../ui/card.js';
-import { Confirm } from '../../ui/dialog.js';
-import { SelectField } from '../../ui/field.js';
-import { Loading } from '../../ui/state.js';
+import { Button } from '@boardgame-studio/studio-pages/ui/button';
+import { Card, CardTitle } from '@boardgame-studio/studio-pages/ui/card';
+import { Confirm } from '@boardgame-studio/studio-pages/ui/dialog';
+import { SelectField } from '@boardgame-studio/studio-pages/ui/field';
+import { Loading, Skeleton } from '@boardgame-studio/studio-pages/ui/state';
 import { duration, messageOf, number, plural, time } from '../../ui/words.js';
 import { useStore } from '../store.js';
 import { startTask, useIsRunning } from '../tasks.js';
@@ -77,6 +77,7 @@ export function ResultPage({
           </div>
           <div className="flex flex-wrap gap-2.5">
             <Button
+              tone="share"
               disabled={isRunning}
               title="Send it to the Simulation Lab of the platform, where only you see it"
               onClick={() => {
@@ -109,9 +110,15 @@ export function ResultPage({
         </div>
       </div>
       {children}
-      {result === null && <Loading label="Loading the result…" />}
+      {result === null && (
+        <Loading label="Loading the result…" className="grid gap-5">
+          <Skeleton className="h-40 rounded-xl" />
+          <Skeleton className="h-85 rounded-xl" />
+          <Skeleton className="h-95 rounded-xl" />
+        </Loading>
+      )}
       {typeof result === 'string' && (
-        <p role="alert" className="text-bad">
+        <p role="alert" className="text-bad-ink">
           {result}
         </p>
       )}
@@ -145,9 +152,13 @@ export function ResultPage({
                   : undefined
               }
             />
-            {second !== null && compared === null && <Loading label="Loading the other result…" />}
+            {second !== null && compared === null && (
+              <Loading label="Loading the other result…">
+                <Skeleton className="h-60" />
+              </Loading>
+            )}
             {typeof compared === 'string' && (
-              <p role="alert" className="text-bad">
+              <p role="alert" className="text-bad-ink">
                 {compared}
               </p>
             )}

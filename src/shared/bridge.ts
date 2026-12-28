@@ -71,12 +71,21 @@ export interface ListBridge {
   cancelInstall(): Promise<Answer>;
   /** Calls `listener` with a short text when the installation is further. */
   onInstallProgress(listener: (text: string) => void): () => void;
+  /** Calls `listener` when the designer chose this game in the menu of another one. */
+  onOpenAsked(listener: (folder: string) => void): () => void;
   /** Calls `listener` when the page of a game asks to install its packages. */
   onInstallAsked(listener: (folder: string) => void): () => void;
   /** Ends a game that runs. A match in it is lost, unless it is saved. */
   stopGame(folder: string): Promise<Answer>;
   /** Calls `listener` each time the designer returns from a game. Returns how to end that. */
   onShown(listener: () => void): () => void;
+}
+
+/** What the menu of a game says about the list. */
+export interface ListedGames {
+  /** The name of the game itself. */
+  readonly name: string;
+  readonly others: readonly { readonly folder: string; readonly name: string }[];
 }
 
 /** For the page around a game. The game itself does not get it. */
@@ -98,6 +107,10 @@ export interface GameBridge {
   readPackages(): Promise<Reply<readonly InstalledPackage[]>>;
   /** Ends the game, returns to the list, installs the packages there, and opens the game again. */
   installPackages(): Promise<Reply<null>>;
+  /** The games of the list, for the menu of a game. */
+  readGames(): Promise<Reply<ListedGames>>;
+  /** Shows another game of the list. This one goes on. */
+  openOther(folder: string): Promise<Reply<null>>;
   /** Returns to the list. The game goes on. */
   showList(): Promise<void>;
   /** Ends the page of a game that does not answer. An endless loop would continue without it. */

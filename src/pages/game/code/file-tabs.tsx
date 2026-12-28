@@ -1,5 +1,5 @@
 import { X } from 'lucide-react';
-import { cn } from '../../ui/cn.js';
+import { cn } from '@boardgame-studio/studio-pages/ui/cn';
 import { Unsaved } from './files.js';
 
 /** The files that are open, above the editor. */
