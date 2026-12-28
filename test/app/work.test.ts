@@ -171,6 +171,8 @@ describe('a result of a simulation', () => {
     await page.getByText('Against yourself').click();
     await page.getByRole('button', { name: 'Start the playtest' }).click();
     await game.getByRole('button', { name: /roll/i }).click();
+    // They stay open while the match waits.
+    await page.getByRole('button', { name: 'Open the tools' }).click();
     await page.getByText(/^Move 2:/).waitFor();
 
     // From the replays, back through the menu.
