@@ -45,6 +45,8 @@ const bridge: GameBridge = {
   work,
   readPackages: () => ipcRenderer.invoke('read-packages'),
   installPackages: () => ipcRenderer.invoke('install-packages'),
+  readGames: () => ipcRenderer.invoke('read-games'),
+  openOther: (folder) => ipcRenderer.invoke('open-other', folder),
   showList: () => ipcRenderer.invoke('show-list'),
   readSettings: () => ipcRenderer.invoke('read-settings'),
   changeSettings: (change) => ipcRenderer.invoke('change-settings', change),

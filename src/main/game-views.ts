@@ -2,6 +2,9 @@ import { createHash } from 'node:crypto';
 import path from 'node:path';
 import { dialog, session, WebContentsView, type BrowserWindow, type WebContents } from 'electron';
 import type { SettingsStore } from '@boardgame-studio/studio-project';
+import type { GameEntry } from '@boardgame-studio/studio-protocol';
+import type { ListedGames } from '../shared/bridge.js';
+import { nameOfGame } from '../shared/name-of-game.js';
 import type { Keys } from './keys.js';
 import { lockContents, lockSession, PAGES_PATH, readAddress } from './lock.js';
 import { listPackages } from './packages.js';
@@ -12,7 +15,7 @@ import type { SoundFile } from './sound-file.js';
 import { answerWork, type Work } from './work.js';
 
 /** The color of the pages, for the moments before a page has drawn itself. */
-export const BACKGROUND = '#0f1115';
+export const BACKGROUND = '#131416';
 
 interface OpenGame {
   readonly game: RunningGame;
@@ -34,13 +37,15 @@ export class GameViews {
   readonly #sound: SoundFile;
   readonly #onList: () => void;
   readonly #onInstall: (folder: string) => void;
+  readonly #onOther: (folder: string) => Promise<void>;
+  readonly #readGames: () => readonly GameEntry[];
   /** Those that have started, by folder. */
   readonly #open = new Map<string, OpenGame>();
   #shown: OpenGame | null = null;
 
   /**
    * `onList` is called when the list is on top again, and `onInstall` when a game has ended to get its
-   * packages.
+   * packages. `onOther` is called when the designer chooses another game in the menu of one.
    */
   constructor(
     window: BrowserWindow,
@@ -50,7 +55,14 @@ export class GameViews {
     {
       onList,
       onInstall,
-    }: { readonly onList: () => void; readonly onInstall: (folder: string) => void },
+      onOther,
+      readGames,
+    }: {
+      readonly onList: () => void;
+      readonly onInstall: (folder: string) => void;
+      readonly onOther: (folder: string) => Promise<void>;
+      readonly readGames: () => readonly GameEntry[];
+    },
   ) {
     this.#window = window;
     this.#settings = settings;
@@ -58,6 +70,8 @@ export class GameViews {
     this.#sound = sound;
     this.#onList = onList;
     this.#onInstall = onInstall;
+    this.#onOther = onOther;
+    this.#readGames = readGames;
     window.on('resize', () => {
       this.#fit();
     });
@@ -144,6 +158,11 @@ export class GameViews {
     this.#shown = null;
   }
 
+  /** Shows the list, when a game is above it. */
+  leave(): void {
+    if (this.#shown) this.#showList();
+  }
+
   #showList(): void {
     this.#hide();
     this.#onList();
@@ -170,7 +189,8 @@ export class GameViews {
     }
   }
 
-  async #load({ origin, id, folder }: RunningGame): Promise<Omit<OpenGame, 'game'>> {
+  async #load(game: RunningGame): Promise<Omit<OpenGame, 'game'>> {
+    const { origin, id, folder } = game;
     const key = createHash('sha256').update(folder).digest('hex').slice(0, 16);
     // The port can differ from the last time, so the rules of the session belong to the origin.
     const partition = `persist:game-${key}`;
@@ -194,6 +214,16 @@ export class GameViews {
     lockContents(contents, origin, id);
     contents.ipc.handle('show-list', () => {
       if (this.shown === contents) this.#showList();
+    });
+    answer(contents, 'read-games', (): ListedGames => ({
+      name: game.name,
+      others: this.#readGames()
+        .filter((other) => other.folder !== folder && other.problem === null)
+        .map((other) => ({ folder: other.folder, name: nameOfGame(other) })),
+    }));
+    answer(contents, 'open-other', async (other) => {
+      if (typeof other === 'string') await this.#onOther(other);
+      return null;
     });
     answer(contents, 'read-packages', () => listPackages(folder));
     answer(contents, 'install-packages', async () => {

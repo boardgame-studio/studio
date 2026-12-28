@@ -13,12 +13,12 @@ import {
 import { useEffect, useRef, useState } from 'react';
 import { toast } from 'sonner';
 import type { AgentItem, AgentState, Reply } from '../../../shared/work.js';
-import { Badge } from '../../ui/badge.js';
-import { Button } from '../../ui/button.js';
-import { Card } from '../../ui/card.js';
-import { cn } from '../../ui/cn.js';
-import { Confirm } from '../../ui/dialog.js';
-import { Loading } from '../../ui/state.js';
+import { Badge } from '@boardgame-studio/studio-pages/ui/badge';
+import { Button } from '@boardgame-studio/studio-pages/ui/button';
+import { Card } from '@boardgame-studio/studio-pages/ui/card';
+import { cn } from '@boardgame-studio/studio-pages/ui/cn';
+import { Confirm } from '@boardgame-studio/studio-pages/ui/dialog';
+import { Loading, Skeleton } from '@boardgame-studio/studio-pages/ui/state';
 import { messageOf, plural } from '../../ui/words.js';
 import { read, work } from '../bridge.js';
 import { code } from '../code/code-store.js';
@@ -52,7 +52,14 @@ export function AgentPage({ onSettings }: { onSettings: () => void }) {
   useEffect(() => {
     if (count > 0) end.current?.scrollIntoView({ block: 'end' });
   }, [count, asks]);
-  if (!state) return <Loading label="Loading the conversation…" className="p-9" />;
+  if (!state)
+    return (
+      <Loading label="Loading the conversation…" className="grid max-w-230 gap-5 px-9 py-8">
+        <Skeleton className="h-16 w-3/4" />
+        <Skeleton className="h-72 rounded-xl" />
+        <Skeleton className="h-34" />
+      </Loading>
+    );
 
   const { status, items, writing, changes, checks, question, model } = state;
   const isIdle = status === 'idle';
@@ -94,7 +101,7 @@ export function AgentPage({ onSettings }: { onSettings: () => void }) {
         )}
       </div>
       {items.length === 0 && (
-        <Card className="grid gap-4 border-lab/45">
+        <Card className="grid gap-4">
           <ul className="grid gap-3 text-[15px]">
             <Point icon={FileText} title="Works on a copy">
               Your game does not change until you accept, and you can undo that.
@@ -134,7 +141,7 @@ export function AgentPage({ onSettings }: { onSettings: () => void }) {
         ))}
         {writing !== '' && <Words text={writing} />}
         {status === 'working' && (
-          <li role="status" className="flex items-center gap-2 text-[15px] text-lab">
+          <li role="status" className="flex items-center gap-2 text-[15px] text-quiet">
             <LoaderCircle aria-hidden className="size-4.5 animate-spin" />
             Working…
           </li>
@@ -156,7 +163,7 @@ export function AgentPage({ onSettings }: { onSettings: () => void }) {
               />
               <Button
                 size="small"
-                look="play"
+                tone="make"
                 disabled={unsaved > 0}
                 title={unsaved > 0 ? 'Save your changes in Code first' : undefined}
                 onClick={() => {
@@ -197,7 +204,7 @@ export function AgentPage({ onSettings }: { onSettings: () => void }) {
         </label>
         <div className="flex flex-wrap items-center gap-3">
           {isIdle ? (
-            <Button type="submit" look="play" disabled={text.trim() === ''}>
+            <Button type="submit" look="main" tone="ai" disabled={text.trim() === ''}>
               <Send aria-hidden />
               Send
             </Button>
@@ -235,7 +242,7 @@ function Point({
 }) {
   return (
     <li className="flex gap-3">
-      <Icon aria-hidden className="mt-0.5 size-5 text-lab" />
+      <Icon aria-hidden className="mt-0.5 size-5 text-ai-ink" />
       <div>
         <strong>{title}</strong>
         <p className="text-quiet">{children}</p>
@@ -269,9 +276,9 @@ function Item({ item, canUndo }: { item: AgentItem; canUndo: boolean }) {
       return (
         <li className="flex items-center gap-2 text-sm text-quiet wrap-anywhere">
           {item.failed ? (
-            <CircleX aria-label="Did not work" className="size-4 text-bad" />
+            <CircleX aria-label="Did not work" className="size-4 text-bad-ink" />
           ) : (
-            <Check aria-hidden className="size-4 text-ok" />
+            <Check aria-hidden className="size-4 text-quiet" />
           )}
           {item.text}
         </li>
@@ -280,7 +287,7 @@ function Item({ item, canUndo }: { item: AgentItem; canUndo: boolean }) {
       return (
         <li
           role={item.failed ? 'alert' : undefined}
-          className={cn('text-[15px]', item.failed ? 'text-bad' : 'text-quiet')}
+          className={cn('text-[15px]', item.failed ? 'text-bad-ink' : 'text-quiet')}
         >
           {item.text}
         </li>
@@ -293,7 +300,7 @@ function Item({ item, canUndo }: { item: AgentItem; canUndo: boolean }) {
           ) : (
             <>
               <span className="flex items-center gap-2">
-                <Check aria-hidden className="size-4.5 text-ok" />
+                <Check aria-hidden className="size-4.5 text-quiet" />
                 In your game now: {item.files.join(', ')}
               </span>
               <Button
@@ -315,8 +322,20 @@ function Item({ item, canUndo }: { item: AgentItem; canUndo: boolean }) {
 }
 
 function Checks({ checks }: Pick<AgentState, 'checks'>) {
-  if (checks === 'passed') return <Badge role="ok">Build and tests passed</Badge>;
-  if (checks === 'failed') return <Badge role="bad">Build or tests failed</Badge>;
+  if (checks === 'passed')
+    return (
+      <Badge>
+        <Check aria-hidden />
+        Build and tests passed
+      </Badge>
+    );
+  if (checks === 'failed')
+    return (
+      <Badge isBad>
+        <CircleX aria-hidden />
+        Build or tests failed
+      </Badge>
+    );
   return <Badge>Not checked</Badge>;
 }
 
@@ -324,13 +343,13 @@ function Checks({ checks }: Pick<AgentState, 'checks'>) {
 function Question({ question: { title, text } }: { question: { title: string; text: string } }) {
   const [always, setAlways] = useState(false);
   return (
-    <Card role="alertdialog" aria-label={title} className="grid gap-3 border-play/60">
+    <Card role="alertdialog" aria-label={title} className="grid gap-3 border-edge">
       <h3 className="text-lg">{title}</h3>
       <p className="text-quiet">{text}</p>
       <label className="flex items-center gap-2.5 text-[15px]">
         <input
           type="checkbox"
-          className="size-4 accent-play"
+          className="size-4 accent-ink"
           checked={always}
           onChange={({ target }) => {
             setAlways(target.checked);
@@ -347,7 +366,7 @@ function Question({ question: { title, text } }: { question: { title: string; te
           No
         </Button>
         <Button
-          look="play"
+          tone="ai"
           onClick={() => {
             run(work.answerAgent(true, always));
           }}

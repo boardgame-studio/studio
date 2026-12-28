@@ -1,10 +1,10 @@
 import { useGameInfo } from '@boardgame-studio/studio-pages';
 import { FlaskConical } from 'lucide-react';
 import { useState } from 'react';
-import { Button } from '../../ui/button.js';
-import { Card, CardTitle } from '../../ui/card.js';
-import { SelectField, SwitchField, TextField } from '../../ui/field.js';
-import { Loading } from '../../ui/state.js';
+import { Button } from '@boardgame-studio/studio-pages/ui/button';
+import { Card, CardTitle } from '@boardgame-studio/studio-pages/ui/card';
+import { SelectField, SwitchField, TextField } from '@boardgame-studio/studio-pages/ui/field';
+import { Loading, Skeleton } from '@boardgame-studio/studio-pages/ui/state';
 import { MOST_MATCHES, MOST_THREADS } from '../../../shared/work.js';
 import { number } from '../../ui/words.js';
 import { startTask, useIsRunning } from '../tasks.js';
@@ -30,7 +30,15 @@ export function NewRun() {
   if (!game) {
     return (
       <Card>
-        <Loading label="Loading the game…" />
+        <Loading label="Loading the game…" className="grid gap-4">
+          <Skeleton className="h-14 w-3/4" />
+          <div className="grid grid-cols-[repeat(auto-fill,minmax(200px,1fr))] gap-4">
+            {Array.from({ length: 6 }, (_, field) => (
+              <Skeleton key={field} className="h-17.5" />
+            ))}
+          </div>
+          <Skeleton className="h-11 w-52" />
+        </Loading>
       </Card>
     );
   }
@@ -44,7 +52,7 @@ export function NewRun() {
   const amount = Number(matches);
   const isAmount = Number.isInteger(amount) && amount >= 1 && amount <= MOST_MATCHES;
   return (
-    <Card className="border-lab/45">
+    <Card>
       <form
         className="grid gap-4"
         onSubmit={(event) => {
@@ -131,13 +139,14 @@ export function NewRun() {
           hint="Otherwise a good seat looks like a good bot."
         />
         {problem !== null && (
-          <p role="alert" className="text-bad">
+          <p role="alert" className="text-bad-ink">
             {problem}
           </p>
         )}
         <Button
           type="submit"
-          look="play"
+          look="main"
+          tone="test"
           className="justify-self-start"
           disabled={!isAmount || isRunning}
         >

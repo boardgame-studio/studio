@@ -15,11 +15,11 @@ import { request } from '@boardgame-studio/studio-pages';
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { toast } from 'sonner';
 import type { Editor } from '../../../shared/work.js';
-import { Button } from '../../ui/button.js';
-import { cn } from '../../ui/cn.js';
-import { Confirm } from '../../ui/dialog.js';
-import { Menu, MenuItem } from '../../ui/menu.js';
-import { Loading } from '../../ui/state.js';
+import { Button } from '@boardgame-studio/studio-pages/ui/button';
+import { cn } from '@boardgame-studio/studio-pages/ui/cn';
+import { Confirm } from '@boardgame-studio/studio-pages/ui/dialog';
+import { Menu, MenuItem } from '@boardgame-studio/studio-pages/ui/menu';
+import { Loading, Skeleton } from '@boardgame-studio/studio-pages/ui/state';
 import { messageOf, plural } from '../../ui/words.js';
 import { read, work } from '../bridge.js';
 import { BuildDialog } from '../build-dialog.js';
@@ -251,6 +251,7 @@ export default function Workspace({
         />
         <div className="ml-auto flex flex-wrap items-center gap-2">
           <Button
+            tone="test"
             disabled={files === null || files.length === 0 || isBusy || isRunning}
             title="Save, and run the tests that need no browser"
             onClick={() =>
@@ -267,6 +268,7 @@ export default function Workspace({
             {running === 'test' ? 'Running…' : 'Run tests'}
           </Button>
           <Button
+            tone="make"
             disabled={files === null || files.length === 0 || isBusy || isRunning}
             onClick={() => {
               setIsAsking(true);
@@ -291,7 +293,8 @@ export default function Workspace({
             <MenuItem onSelect={() => void openEditor('cursor')}>Cursor</MenuItem>
           </Menu>
           <Button
-            look="dev"
+            look="main"
+            tone="make"
             disabled={unsaved === 0 || isBusy}
             title="Save every file (Cmd+S or Ctrl+S)"
             onClick={() => void save()}
@@ -351,7 +354,13 @@ export default function Workspace({
             </Tool>
           </div>
           <div ref={sidebar} className="min-h-0 grow overflow-auto p-2 pt-0">
-            {files === null && status.kind === 'loading' && <Loading label="Loading the files…" />}
+            {files === null && status.kind === 'loading' && (
+              <Loading label="Loading the files…" className="grid gap-1">
+                {Array.from({ length: 12 }, (_, row) => (
+                  <Skeleton key={row} className="h-7" />
+                ))}
+              </Loading>
+            )}
             {files !== null && files.length > 0 && (
               <Files
                 files={files}
@@ -413,7 +422,7 @@ export default function Workspace({
                 {task.status === 'complete' && task.build !== null && (
                   <Button
                     size="small"
-                    look="dev"
+                    tone="play"
                     onClick={() => {
                       if (task.build !== null) onPlaytest(task.build);
                     }}

@@ -49,7 +49,7 @@ describe('the app', () => {
     });
     await getGameFrame(page);
     expect(findProcesses(folder)).toHaveLength(1);
-    await page.getByRole('button', { name: 'All games' }).click();
+    await page.getByRole('button', { name: 'Your projects' }).click();
     await list.getByRole('button', { name: /^Stop / }).click();
     await vi.waitFor(() => {
       expect(findProcesses(folder)).toEqual([]);
@@ -148,7 +148,7 @@ describe('the app', () => {
       writeFileSync(file, readFileSync(file, 'utf8').replaceAll("'Roll'", "'Throw'"));
       await page.frameLocator('iframe').getByRole('button', { name: 'Throw' }).waitFor();
 
-      const menu = page.getByRole('navigation', { name: 'Pages of the game' });
+      const menu = page.getByRole('navigation', { name: 'Pages of Dice' });
       await menu.getByRole('button', { name: 'Builds' }).click();
       await page.getByRole('button', { name: /^Upload / }).click();
       await page.getByRole('button', { name: 'Upload it' }).click();
@@ -184,7 +184,7 @@ describe('the app', () => {
     await page.getByRole('button', { name: 'Start the playtest' }).click();
     await game.getByRole('button', { name: /roll/i }).click();
 
-    await page.getByRole('button', { name: 'All games' }).click();
+    await page.getByRole('button', { name: 'Your projects' }).click();
     await list.getByRole('button', { name: /^Continue / }).waitFor();
     const [left] = await readWindows();
     expect(left?.title).toBe('Boardgame Studio');
@@ -218,7 +218,7 @@ describe('the app', () => {
     const game = await getGameFrame(page);
     await page.getByRole('button', { name: 'Start the playtest' }).click();
     await game.getByRole('button', { name: /roll/i }).click();
-    const menu = page.getByRole('navigation', { name: 'Pages of the game' });
+    const menu = page.getByRole('navigation', { name: 'Pages of Dice' });
     const undo = page.getByRole('button', { name: 'Undo' });
     await undo.waitFor();
     for (const name of ['Code', 'Builds', 'Simulation Lab', 'AI Design Agent']) {
@@ -249,7 +249,7 @@ describe('the app', () => {
     await page.getByRole('tab', { name: 'State' }).click();
     await page.getByRole('tab', { name: 'Player view' }).click();
     await page.getByRole('tab', { name: 'Timeline' }).click();
-    await page.getByRole('button', { name: 'All games' }).click();
+    await page.getByRole('button', { name: 'Your projects' }).click();
   });
 
   it('plays a build of the game, and the files as they are now', async () => {
@@ -283,7 +283,7 @@ describe('the app', () => {
     await studio.app.close();
 
     const again = await openGame(await startStudio([folder]), '');
-    const menu = again.getByRole('navigation', { name: 'Pages of the game' });
+    const menu = again.getByRole('navigation', { name: 'Pages of Dice' });
     const unfinished = again.getByRole('region', { name: 'Unfinished matches' });
     const replays = again.getByRole('region', { name: 'Replays' });
     const bar = again.getByRole('region', { name: 'Replay', exact: true });
@@ -319,7 +319,7 @@ describe('the app', () => {
     const game = await getGameFrame(page);
     await page.getByRole('button', { name: 'Start the playtest' }).click();
     await game.getByRole('button', { name: /roll/i }).click();
-    const menu = page.getByRole('navigation', { name: 'Pages of the game' });
+    const menu = page.getByRole('navigation', { name: 'Pages of Dice' });
     await menu.getByRole('button', { name: 'Settings' }).click();
     const form = page.locator('form').filter({ has: page.getByLabel('Upload key') });
     const store = form.getByRole('button', { name: 'Store key' });
@@ -357,10 +357,29 @@ describe('the app', () => {
     await page.getByRole('button', { name: 'Undo' }).click();
   });
 
+  it('leads from the menu of a game to another one, and the first goes on', async () => {
+    const [first, second] = [createGame(), createGame()];
+    const manifest = path.join(second, 'game.json');
+    writeFileSync(manifest, readFileSync(manifest, 'utf8').replace('"Dice"', '"Dice of a friend"'));
+    const { app, list } = await startStudio([first, second]);
+    const page = await openGame({ app, list }, 'Dice');
+    await getGameFrame(page);
+    await page.getByRole('button', { name: 'Dice. Choose another game' }).click();
+    const other = await waitForGame(app, async () => {
+      await page.getByRole('menuitem', { name: 'Dice of a friend' }).click();
+      if (problem !== null) await list.getByRole('button', { name: 'Trust and open' }).click();
+    });
+    await getGameFrame(other);
+    await other.getByRole('button', { name: 'Dice of a friend. Choose another game' }).click();
+    await other.getByRole('menuitem', { name: 'All your projects' }).click();
+    await list.getByRole('button', { name: 'Continue Dice', exact: true }).waitFor();
+    await list.getByRole('button', { name: 'Continue Dice of a friend' }).waitFor();
+  });
+
   it('shows only the icons of the menu when the designer wants, and remembers it', async () => {
     const page = await openGame(await startStudio([createGame()]), '');
     await getGameFrame(page);
-    const menu = page.getByRole('navigation', { name: 'Pages of the game' });
+    const menu = page.getByRole('navigation', { name: 'Pages of Dice' });
     await menu.getByText('Replays').waitFor();
     const edge = page.getByRole('separator', { name: 'Edge of the menu' });
     await edge.dblclick();

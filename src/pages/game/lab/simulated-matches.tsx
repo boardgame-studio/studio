@@ -1,9 +1,9 @@
 import type { SimulationInfo } from '@boardgame-studio/studio-protocol';
 import { ChartColumn, FlaskConical } from 'lucide-react';
-import { Button } from '../../ui/button.js';
-import { Card } from '../../ui/card.js';
-import { SelectField } from '../../ui/field.js';
-import { Loading, State } from '../../ui/state.js';
+import { Button } from '@boardgame-studio/studio-pages/ui/button';
+import { Card } from '@boardgame-studio/studio-pages/ui/card';
+import { SelectField } from '@boardgame-studio/studio-pages/ui/field';
+import { Loading, Skeleton, State } from '@boardgame-studio/studio-pages/ui/state';
 import { plural, time } from '../../ui/words.js';
 import { useStore } from '../store.js';
 import { Failures, KeyMatches, useWatch, type OnWatch } from './key-matches.js';
@@ -33,12 +33,18 @@ export function SimulatedMatches({
   const info = listed.find((item) => keyOf(item) === key) ?? listed[0];
   if (problem !== null) {
     return (
-      <p role="alert" className="text-bad">
+      <p role="alert" className="text-bad-ink">
         {problem}
       </p>
     );
   }
-  if (results === null) return <Loading label="Loading the simulations…" />;
+  if (results === null)
+    return (
+      <Loading label="Loading the simulations…" className="grid gap-5">
+        <Skeleton className="h-46 rounded-xl" />
+        <Skeleton className="h-85 rounded-xl" />
+      </Loading>
+    );
   if (info === undefined) {
     return (
       <State
@@ -46,6 +52,7 @@ export function SimulatedMatches({
         title="No simulation yet"
         action={
           <Button
+            tone="test"
             onClick={() => {
               onOpenResult(null);
             }}
@@ -86,6 +93,7 @@ export function SimulatedMatches({
           />
         </div>
         <Button
+          tone="learn"
           className="justify-self-start"
           onClick={() => {
             onOpenResult(info);
@@ -103,10 +111,15 @@ export function SimulatedMatches({
 function Matches({ info, onWatch }: { info: SimulationInfo; onWatch: OnWatch }) {
   const result = useResult(info);
   const watch = useWatch(info, onWatch);
-  if (result === null) return <Loading label="Loading the matches…" />;
+  if (result === null)
+    return (
+      <Loading label="Loading the matches…">
+        <Skeleton className="h-85 rounded-xl" />
+      </Loading>
+    );
   if (typeof result === 'string') {
     return (
-      <p role="alert" className="text-bad">
+      <p role="alert" className="text-bad-ink">
         {result}
       </p>
     );

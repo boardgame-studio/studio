@@ -84,6 +84,16 @@ export class MainWindow {
         onInstall: (folder) => {
           contents.send('install-asked', folder);
         },
+        onOther: async (listed) => {
+          const folder = this.#readFolder(listed);
+          if (this.#games.running.includes(folder)) await this.#games.open(folder);
+          else {
+            // The list may have to ask about trust or packages first.
+            this.#games.leave();
+            contents.send('open-asked', folder);
+          }
+        },
+        readGames: () => readList(this.#library).flatMap(({ games }) => games),
       },
     );
     this.window.on('closed', () => this.#installing?.abort());

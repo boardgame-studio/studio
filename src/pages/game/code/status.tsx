@@ -1,8 +1,8 @@
 import { Check, LoaderCircle, TriangleAlert } from 'lucide-react';
 import { plural } from '../../ui/words.js';
-import { Button } from '../../ui/button.js';
-import { cn } from '../../ui/cn.js';
-import { Confirm } from '../../ui/dialog.js';
+import { Button } from '@boardgame-studio/studio-pages/ui/button';
+import { cn } from '@boardgame-studio/studio-pages/ui/cn';
+import { Confirm } from '@boardgame-studio/studio-pages/ui/dialog';
 import type { Status } from './use-code.js';
 
 /** Whether the code is saved, and what to do when it could not be. */
@@ -20,7 +20,7 @@ export function StatusText({
 }) {
   if (status.kind === 'conflict') {
     return (
-      <span role="alert" className="flex flex-wrap items-center gap-2.5 text-[15px] text-bad">
+      <span role="alert" className="flex flex-wrap items-center gap-2.5 text-[15px] text-bad-ink">
         Another program changed a file that you changed here
         <Confirm
           trigger={<Button size="small">Load it here</Button>}
@@ -34,7 +34,7 @@ export function StatusText({
   }
   if (status.kind === 'problem') {
     return (
-      <span role="alert" className="flex flex-wrap items-center gap-2.5 text-[15px] text-bad">
+      <span role="alert" className="flex flex-wrap items-center gap-2.5 text-[15px] text-bad-ink">
         <TriangleAlert aria-hidden className="size-4.5" />
         {status.message}
         <Button size="small" onClick={onRetry}>
@@ -48,11 +48,11 @@ export function StatusText({
   return (
     <span
       role="status"
-      className={cn('flex items-center gap-1.5 text-[15px]', isSaved ? 'text-ok' : 'text-quiet')}
+      className={cn('flex items-center gap-1.5 text-[15px]', isSaved ? 'text-ink' : 'text-quiet')}
     >
       {isSaved && <Check aria-hidden className="size-4.5" />}
       {isBusy && <LoaderCircle aria-hidden className="size-4.5 animate-spin" />}
-      {!isBusy && !isSaved && <span aria-hidden className="size-2 rounded-full bg-dev" />}
+      {!isBusy && !isSaved && <span aria-hidden className="size-2 rounded-full bg-ink" />}
       {status.kind === 'loading'
         ? 'Loading…'
         : isBusy

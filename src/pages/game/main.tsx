@@ -1,4 +1,9 @@
-import { GameView, type HostRecording, type StudioHost } from '@boardgame-studio/studio-pages';
+import {
+  GameView,
+  TopBar,
+  type HostRecording,
+  type StudioHost,
+} from '@boardgame-studio/studio-pages';
 import type { SimulationInfo } from '@boardgame-studio/studio-protocol';
 import {
   lazy,
@@ -13,8 +18,8 @@ import {
 } from 'react';
 import { createPortal } from 'react-dom';
 import { createRoot } from 'react-dom/client';
-import { Loading } from '../ui/state.js';
-import { Toaster } from '../ui/toaster.js';
+import { Loading, Skeleton } from '@boardgame-studio/studio-pages/ui/state';
+import { Toaster } from '@boardgame-studio/studio-pages/ui/toaster';
 import { AgentPage } from './agent/agent-page.js';
 import { read, studio } from './bridge.js';
 import { BuildsPage } from './builds/builds-page.js';
@@ -42,8 +47,17 @@ const host: StudioHost = {
   },
   gamesLink: (
     <button type="button" onClick={() => void studio.showList()}>
-      All games
+      Your projects
     </button>
+  ),
+  bar: (
+    <TopBar
+      links={
+        <button type="button" onClick={() => void studio.showList()}>
+          Your projects
+        </button>
+      }
+    />
   ),
   openWebsite: (url) => void studio.openWebsite(url),
   endGamePage: () => studio.endGamePage(),
@@ -176,7 +190,17 @@ function Game({ id }: { id: string }) {
       <GameView id={id} host={withMenu} />
       {hasCode &&
         createPortal(
-          <Suspense fallback={<Loading label="Loading the editor…" className="p-6" />}>
+          <Suspense
+            fallback={
+              <Loading label="Loading the editor…" className="flex h-full flex-col gap-2 p-2">
+                <Skeleton className="h-11" />
+                <div className="flex grow gap-2">
+                  <Skeleton className="w-66" />
+                  <Skeleton className="grow" />
+                </div>
+              </Loading>
+            }
+          >
             <Workspace game={id} onPlaytest={playtest} />
           </Suspense>,
           codeElement,

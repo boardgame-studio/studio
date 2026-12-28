@@ -1,9 +1,9 @@
 import { Hammer } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import type { Change } from '../../shared/work.js';
-import { Button } from '../ui/button.js';
-import { Dialog } from '../ui/dialog.js';
-import { Loading } from '../ui/state.js';
+import { Button } from '@boardgame-studio/studio-pages/ui/button';
+import { Dialog } from '@boardgame-studio/studio-pages/ui/dialog';
+import { Loading, Skeleton } from '@boardgame-studio/studio-pages/ui/state';
 import { read, work } from './bridge.js';
 import { code } from './code/code-store.js';
 import { useStore } from './store.js';
@@ -79,7 +79,8 @@ function SaveFirst({ onClose }: { onClose: () => void }) {
       <div className="flex justify-end gap-2.5">
         <Button onClick={onClose}>Cancel</Button>
         <Button
-          look="dev"
+          look="main"
+          tone="make"
           onClick={() => {
             void code
               .get()
@@ -107,7 +108,16 @@ function Choice({ versions, onClose }: { versions: readonly string[]; onClose: (
       setAnswer({ found });
     });
   }, []);
-  if (answer === null) return <Loading label="Reading the version…" />;
+  if (answer === null)
+    return (
+      <Loading label="Reading the version…" className="grid gap-2">
+        <Skeleton className="mb-2.5 h-6 w-3/4" />
+        {CHANGES.map(({ change }) => (
+          <Skeleton key={change} className="h-15.5" />
+        ))}
+        <Skeleton className="mt-9 h-11 w-1/2 justify-self-end" />
+      </Loading>
+    );
   const version = answer.found;
   if (version === undefined) {
     return (
@@ -144,12 +154,12 @@ function Choice({ versions, onClose }: { versions: readonly string[]; onClose: (
         {CHANGES.filter((item) => item.change !== 'keep' || version !== null).map((item) => (
           <label
             key={item.change}
-            className="flex min-h-12 cursor-pointer items-center gap-3 rounded-lg border border-line bg-raised px-3.5 py-2 has-checked:border-dev has-focus-visible:outline-2"
+            className="flex min-h-12 cursor-pointer items-center gap-3 rounded-lg border border-line bg-raised px-3.5 py-2 has-checked:border-ink has-focus-visible:outline-2"
           >
             <input
               type="radio"
               name="change"
-              className="size-4 accent-dev"
+              className="size-4 accent-ink"
               checked={change === item.change}
               onChange={() => {
                 setChange(item.change);
@@ -169,13 +179,13 @@ function Choice({ versions, onClose }: { versions: readonly string[]; onClose: (
           : 'The build stays on this computer until you upload it.'}
       </p>
       {problem !== null && (
-        <p role="alert" className="text-bad">
+        <p role="alert" className="text-bad-ink">
           {problem}
         </p>
       )}
       <div className="flex justify-end gap-2.5">
         <Button onClick={onClose}>Cancel</Button>
-        <Button type="submit" look="dev" disabled={busy}>
+        <Button type="submit" look="main" tone="make" disabled={busy}>
           <Hammer aria-hidden />
           {busy ? 'One moment…' : `Build ${next}`}
         </Button>

@@ -1,8 +1,8 @@
 import { useState } from 'react';
 import type { GameFile } from './game-file.js';
-import { Button } from '../../ui/button.js';
-import { Dialog } from '../../ui/dialog.js';
-import { TextField } from '../../ui/field.js';
+import { Button } from '@boardgame-studio/studio-pages/ui/button';
+import { Dialog } from '@boardgame-studio/studio-pages/ui/dialog';
+import { TextField } from '@boardgame-studio/studio-pages/ui/field';
 
 /** Asks for the path of a new file. */
 export function NewFile({
@@ -48,7 +48,13 @@ export function NewFile({
           problem={taken ? 'There is a file with this name already.' : undefined}
           hint="Folders that do not exist yet are made."
         />
-        <Button type="submit" look="dev" disabled={!isName || taken} className="justify-self-end">
+        <Button
+          type="submit"
+          look="main"
+          tone="make"
+          disabled={!isName || taken}
+          className="justify-self-end"
+        >
           Add the file
         </Button>
       </form>

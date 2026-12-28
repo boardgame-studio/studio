@@ -1,8 +1,9 @@
 import { Check, CircleX, LoaderCircle, X } from 'lucide-react';
-import { useEffect, useRef, type ReactNode } from 'react';
+import { useEffect, useRef, type CSSProperties, type ReactNode } from 'react';
+import type { Tone } from '@boardgame-studio/studio-pages/ui/tone';
 import type { Task } from '../../shared/work.js';
-import { Button } from '../ui/button.js';
-import { cn } from '../ui/cn.js';
+import { Button } from '@boardgame-studio/studio-pages/ui/button';
+import { cn } from '@boardgame-studio/studio-pages/ui/cn';
 import { studio } from './bridge.js';
 import { cancelTask, task as store } from './tasks.js';
 import { ThreadBars } from './thread-bars.js';
@@ -15,12 +16,21 @@ const NAMES = {
   'upload-result': { name: 'Upload', running: 'Uploading…', cancelled: 'Cancelled' },
 };
 
+const TONES = {
+  build: 'make',
+  test: 'test',
+  simulate: 'test',
+  'upload-build': 'share',
+  'upload-result': 'share',
+} as const satisfies Record<Task['request']['kind'], Tone>;
+
 /** What a program of the game says, and how it ends. A place in a file is a link to it. */
 export function TaskPanel({
   task,
   children,
   files = NONE,
   onOpen,
+  isBox = false,
   className,
 }: {
   task: Task;
@@ -29,6 +39,8 @@ export function TaskPanel({
   /** The paths that become links. */
   files?: ReadonlySet<string>;
   onOpen?: (path: string, line: number, column: number) => void;
+  /** It stands alone on a page, and not at the edge of one. */
+  isBox?: boolean;
   className?: string;
 }) {
   const end = useRef<HTMLDivElement>(null);
@@ -38,7 +50,16 @@ export function TaskPanel({
   const { name } = NAMES[task.request.kind];
   const { page } = task;
   return (
-    <section aria-label={name} className={cn('border-line bg-surface', className)}>
+    <section
+      aria-label={name}
+      className={cn(
+        'border-line bg-surface',
+        isBox && 'overflow-hidden rounded-xl border',
+        className,
+        isBox && task.status === 'running' && 'running',
+      )}
+      style={{ '--tone': `var(--${TONES[task.request.kind]})` } as CSSProperties}
+    >
       <div className="flex min-h-12 flex-wrap items-center gap-x-3 gap-y-2 px-4 py-1.5 text-[15px]">
         <span className="font-semibold">{name}</span>
         <Outcome task={task} />
@@ -118,9 +139,12 @@ function Outcome({ task }: { task: Task }) {
       role={status === 'failed' ? 'alert' : 'status'}
       className={cn(
         'flex min-w-0 items-start gap-1.5',
-        { running: 'text-quiet', complete: 'text-ok', cancelled: 'text-quiet', failed: 'text-bad' }[
-          status
-        ],
+        {
+          running: 'text-quiet',
+          complete: 'text-ink',
+          cancelled: 'text-quiet',
+          failed: 'text-bad-ink',
+        }[status],
       )}
     >
       <Icon

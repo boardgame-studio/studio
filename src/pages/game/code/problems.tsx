@@ -59,13 +59,13 @@ export function Problems({
             Checking…
           </span>
         ) : none ? (
-          <span className="flex items-center gap-1.5 text-ok">
+          <span className="flex shrink-0 items-center gap-1.5 text-ink">
             <Check aria-hidden className="size-4.5" />
             None in {plural(files, 'file')}
           </span>
         ) : (
           <>
-            <span className="flex items-center gap-1.5 text-bad">
+            <span className="flex items-center gap-1.5 text-bad-ink">
               <CircleX aria-hidden className="size-4.5" />
               {problems.length}
             </span>

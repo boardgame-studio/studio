@@ -1,34 +1,28 @@
+import { Code, FlaskConical, History, Package, Play, Settings, Sparkles } from 'lucide-react';
 import {
-  Code,
-  FlaskConical,
-  History,
-  Package,
-  Play,
-  Settings,
-  Sparkles,
-  type LucideIcon,
-} from 'lucide-react';
-import { SidePanel, useBuildChoice, type HostRecording } from '@boardgame-studio/studio-pages';
-import { useEffect, useRef, type RefObject } from 'react';
+  ProjectMenu,
+  useBuildChoice,
+  type HostRecording,
+  type MenuPage,
+} from '@boardgame-studio/studio-pages';
+import { useEffect, useRef, useState, type RefObject } from 'react';
+import { toast } from 'sonner';
+import type { ListedGames } from '../../shared/bridge.js';
+import { messageOf } from '../ui/words.js';
 import { agent } from './agent/agent-store.js';
+import { read, studio } from './bridge.js';
 import { code } from './code/code-store.js';
 import { useStore } from './store.js';
 import { useTask } from './tasks.js';
 
-interface MenuPage {
-  readonly id: string;
-  readonly title: string;
-  readonly icon: LucideIcon;
-}
-
 /** The pages of a game, in the order and with the names and icons of the platform's site. */
 export const PAGES = [
-  { id: 'code', title: 'Code', icon: Code },
-  { id: 'playtest', title: 'Playtest', icon: Play },
+  { id: 'code', title: 'Code', icon: Code, tone: 'make' },
+  { id: 'playtest', title: 'Playtest', icon: Play, tone: 'play' },
   { id: 'replays', title: 'Replays', icon: History },
-  { id: 'builds', title: 'Builds', icon: Package },
-  { id: 'simulation-lab', title: 'Simulation Lab', icon: FlaskConical },
-  { id: 'ai-design-agent', title: 'AI Design Agent', icon: Sparkles },
+  { id: 'builds', title: 'Builds', icon: Package, tone: 'make' },
+  { id: 'simulation-lab', title: 'Simulation Lab', icon: FlaskConical, tone: 'test' },
+  { id: 'ai-design-agent', title: 'AI Design Agent', icon: Sparkles, tone: 'ai', isApart: true },
   { id: 'settings', title: 'Settings', icon: Settings },
 ] as const satisfies readonly MenuPage[];
 
@@ -61,35 +55,70 @@ export function GameMenu({
   useBuildsOf(wanted, onChosen);
   useBuildOfRecording(recording, buildBefore);
   const notes = useNotes();
+  const { name, others } = useGames();
   return (
-    <SidePanel name="menu" side="left" label="the menu" className="menu">
-      {(isCollapsed) => (
-        <nav aria-label="Pages of the game">
-          {PAGES.map(({ id, title, icon: Icon }) => {
-            const note = notes[id];
-            const button = (
-              <button
-                key={id}
-                type="button"
-                aria-label={title}
-                aria-description={note}
-                title={isCollapsed ? title : undefined}
-                aria-current={id === shown ? 'page' : undefined}
-                onClick={() => {
-                  onShow(id);
-                }}
-              >
-                <Icon aria-hidden />
-                <span className="name">{title}</span>
-                {note !== undefined && <span className="note" title={note} />}
-              </button>
-            );
-            return id === 'ai-design-agent' ? [<hr key="line" />, button] : button;
-          })}
-        </nav>
+    <ProjectMenu
+      title={name}
+      others={[
+        ...others.map((game) => (
+          <button
+            key={game.folder}
+            type="button"
+            onClick={() => {
+              read(studio.openOther(game.folder)).catch((error: unknown) => {
+                toast.error(messageOf(error));
+              });
+            }}
+          >
+            {game.name}
+          </button>
+        )),
+        <button key="all" type="button" onClick={() => void studio.showList()}>
+          All your projects
+        </button>,
+      ]}
+      pages={PAGES.map((page) => ({ ...page, note: notes[page.id] }))}
+      shown={shown}
+      linkTo={({ id }, content) => (
+        <button
+          type="button"
+          onClick={() => {
+            onShow(id as PageId);
+          }}
+        >
+          {content}
+        </button>
       )}
-    </SidePanel>
+    />
   );
+}
+
+/** The last answer, because another build makes the menu anew, which must not show no name for a moment. */
+let lastGames: ListedGames = { name: '', others: [] };
+
+/** The name of the game, and the other games of the list. */
+function useGames(): ListedGames {
+  const [games, setGames] = useState(lastGames);
+  useEffect(() => {
+    const load = () => {
+      read(studio.readGames()).then(
+        (next) => {
+          lastGames = next;
+          setGames(next);
+        },
+        (error: unknown) => {
+          toast.error(messageOf(error));
+        },
+      );
+    };
+    load();
+    // The list can change while the designer is there.
+    window.addEventListener('focus', load);
+    return () => {
+      window.removeEventListener('focus', load);
+    };
+  }, []);
+  return games;
 }
 
 /** What goes on in a page that may not be on the screen. */

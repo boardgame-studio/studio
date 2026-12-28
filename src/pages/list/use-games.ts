@@ -113,6 +113,7 @@ export function useGames(studio: ListBridge): GamesState {
       }),
     [studio],
   );
+  useEffect(() => studio.onOpenAsked((folder) => void open(folder)), [studio, open]);
   useEffect(() => studio.onInstallAsked((folder) => void install(folder)), [studio, install]);
   return {
     folders,

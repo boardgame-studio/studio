@@ -45,15 +45,15 @@ monaco.editor.defineTheme('studio', {
   base: 'vs-dark',
   inherit: true,
   rules: [
-    { token: 'keyword', foreground: color('dev').slice(1) },
+    { token: 'keyword', foreground: color('make-ink').slice(1) },
     { token: 'type.identifier', foreground: 'f0b886' },
     { token: 'string', foreground: '9ad6a8' },
-    { token: 'comment', foreground: '9aa5b6' },
+    { token: 'comment', foreground: color('quiet').slice(1) },
   ],
   colors: {
     'editor.background': color('page'),
     'editor.foreground': color('ink'),
-    'editorLineNumber.foreground': '#7d8798',
+    'editorLineNumber.foreground': color('edge'),
     'editorWidget.background': color('raised'),
     'editorHoverWidget.background': color('raised'),
     // Faint enough to read the code on them.

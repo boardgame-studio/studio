@@ -5,7 +5,7 @@ import {
   type PairedSection,
 } from '@boardgame-studio/runtime-batch';
 import { useEffect, useRef, useState } from 'react';
-import { Card, CardTitle } from '../../ui/card.js';
+import { Card, CardTitle } from '@boardgame-studio/studio-pages/ui/card';
 import { ChartTips } from './chart-tips.js';
 import { ChartLegend, ChartTable } from './report-charts.js';
 import './report-charts.css';

@@ -1,15 +1,5 @@
 /* The rest of the style is in @boardgame-studio/studio-pages, also the one of the menu. */
 
-/* Something goes on in a page that may not be on the screen. */
-.menu .note {
-  flex: none;
-  width: 8px;
-  height: 8px;
-  margin-left: auto;
-  background: var(--lab);
-  border-radius: 50%;
-}
-
 /* The packages, below the settings that the site of the core draws. */
 .settings-page section.packages {
   display: grid;
