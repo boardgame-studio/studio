@@ -238,6 +238,8 @@ describe('the app', () => {
     const game = await getGameFrame(page);
     await page.getByRole('button', { name: 'Start the playtest' }).click();
     await game.getByRole('button', { name: /roll/i }).click();
+    // The tools start as icons in each match and replay.
+    await page.getByRole('button', { name: 'Open the tools' }).click();
     await page.getByRole('tab', { name: 'Saves' }).click();
     await page.getByLabel('Name', { exact: true }).fill('First roll');
     await page.getByRole('button', { name: 'Save', exact: true }).click();
@@ -246,9 +248,12 @@ describe('the app', () => {
     expect(JSON.parse(readFileSync(file, 'utf8'))).toHaveProperty('revision');
 
     await page.getByRole('button', { name: 'Replay First roll' }).click();
+    await page.getByRole('button', { name: 'Open the tools' }).click();
     await page.getByRole('tab', { name: 'State' }).click();
     await page.getByRole('tab', { name: 'Player view' }).click();
     await page.getByRole('tab', { name: 'Timeline' }).click();
+    await page.getByRole('tab', { name: 'Analysis' }).click();
+    await page.getByRole('row', { name: /^Turns/ }).waitFor();
     await page.getByRole('button', { name: 'Your projects' }).click();
   });
 
