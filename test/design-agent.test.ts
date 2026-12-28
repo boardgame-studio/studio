@@ -1,4 +1,4 @@
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { chmodSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import Anthropic from '@anthropic-ai/sdk';
 import { SettingsStore } from '@boardgame-studio/studio-project';
@@ -158,6 +158,64 @@ describe('the design agent', () => {
     await send('Third');
     expect(requests.at(-1)?.messages).toHaveLength(1);
   });
+
+  it('says that an answer broke off, and goes on', async () => {
+    const { agent, send } = await startAgent([edit, 'cut', say('Done.')]);
+    await send('Make it shorter');
+    const { text } = agent.state.items.at(-1) as { text: string };
+    expect(text).toContain('broke off');
+    expect(text).not.toContain('key');
+    expect(agent.state.changes).toHaveLength(1);
+    await send('go on');
+    expect(agent.state.items.at(-1)).toMatchObject({ kind: 'agent', text: 'Done.' });
+  });
+
+  it('says when there is no key', async () => {
+    const folder = createFolder();
+    const agent = new DesignAgent(
+      folder,
+      new SettingsStore(createFolder(), {}),
+      () => Promise.resolve(null),
+      () => Promise.reject(new Error()),
+      () => undefined,
+      () => new Anthropic({ apiKey: null, authToken: null, credentials: null }),
+    );
+    onTestFinished(() => agent.reset());
+    agent.send('Hello');
+    await vi.waitFor(() => {
+      expect(agent.state.status).toBe('idle');
+    }, 5000);
+    const { text } = agent.state.items.at(-1) as { text: string };
+    expect(text).toContain('no key');
+  });
+
+  // An administrator can write everywhere, and Windows has no such permissions.
+  it.skipIf(process.platform === 'win32' || process.getuid?.() === 0)(
+    'changes all files of the game or none',
+    async () => {
+      const { agent, send, folder, readRules } = await startAgent([
+        edit,
+        use('write_file', { path: 'texts/new.md', content: 'new' }),
+        say('Done.'),
+      ]);
+      const texts = path.join(folder, 'texts');
+      mkdirSync(texts);
+      chmodSync(texts, 0o500);
+      onTestFinished(() => {
+        chmodSync(texts, 0o700);
+      });
+      await send('Make it shorter');
+      expect(agent.state.changes).toHaveLength(2);
+      await expect(agent.accept()).rejects.toThrow('Your game stays as it was');
+      expect(readRules()).toBe(RULES);
+      expect(agent.state.changes).toHaveLength(2);
+
+      chmodSync(texts, 0o700);
+      await agent.accept();
+      expect(readRules()).toContain('target = 50');
+      expect(agent.state.changes).toEqual([]);
+    },
+  );
 
   it('explains a refusal, and forgets the message', async () => {
     const { agent, send, requests } = await startAgent(['refusal', say('Hello.')]);

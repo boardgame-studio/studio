@@ -1,9 +1,10 @@
 import { createHash } from 'node:crypto';
 import { constants, existsSync, realpathSync } from 'node:fs';
-import { copyFile, lstat, mkdir, readdir, readFile, writeFile } from 'node:fs/promises';
+import { copyFile, lstat, mkdir, readdir, readFile } from 'node:fs/promises';
 import path from 'node:path';
 import { Problem } from '@boardgame-studio/studio-project';
 import type { GameFile } from '../shared/work.js';
+import { DRAFT, replaceFile } from './replace-file.js';
 import { Conflict } from './reply.js';
 
 /** What tools make, and what belongs to git. In small letters, as some systems ignore the case. */
@@ -34,7 +35,7 @@ export class GameFiles {
     const visit = async (folder: string): Promise<void> => {
       const entries = await readdir(path.join(this.folder, folder), { withFileTypes: true });
       for (const entry of entries) {
-        if (SKIPPED.has(entry.name.toLowerCase())) continue;
+        if (SKIPPED.has(entry.name.toLowerCase()) || DRAFT.test(entry.name)) continue;
         const name = folder + entry.name;
         // A link can lead out of the folder, so links are left out.
         if (entry.isDirectory()) await visit(`${name}/`);
@@ -73,9 +74,7 @@ export class GameFiles {
         hash === null ? `There is a file ${file} already.` : `Another program changed ${file}.`,
       );
     }
-    const target = this.resolve(file);
-    await mkdir(path.dirname(target), { recursive: true });
-    await writeFile(target, content);
+    await replaceFile(this.resolve(file), content);
     return hashOf(content);
   }
 

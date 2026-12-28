@@ -1,6 +1,5 @@
 import { existsSync, lstatSync, readdirSync, readFileSync, realpathSync } from 'node:fs';
-import { copyFile, cp, mkdir, mkdtemp, rename, rm } from 'node:fs/promises';
-import { tmpdir } from 'node:os';
+import { copyFile, cp, mkdir, rename, rm } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { stripVTControlCharacters } from 'node:util';
@@ -8,6 +7,7 @@ import { findPackage, Problem } from '@boardgame-studio/studio-project';
 import type { InstalledPackage, PackagesState } from '../shared/bridge.js';
 import { findRoot } from './repository.js';
 import { runInstaller } from './sandbox.js';
+import { createTemporary, removeTemporary } from './temporary.js';
 
 const REGISTRY = 'https://registry.npmjs.org/';
 const LOCKFILE = 'pnpm-lock.yaml';
@@ -123,7 +123,7 @@ async function updateLockfile(
   store: string,
   options: InstallOptions,
 ): Promise<void> {
-  const copy = realpathSync(await mkdtemp(path.join(tmpdir(), 'boardgame-studio-packages-')));
+  const copy = await createTemporary('packages');
   try {
     const files = [
       ...folders.map((at) => path.join(path.relative(root, at), 'package.json')),
@@ -154,7 +154,7 @@ async function updateLockfile(
     await copyFile(made, draft);
     await rename(draft, path.join(root, LOCKFILE));
   } finally {
-    await rm(copy, { recursive: true, force: true, maxRetries: 3 });
+    await removeTemporary(copy);
   }
 }
 

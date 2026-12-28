@@ -1,7 +1,7 @@
 import { type ChildProcess, spawn } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
 import { existsSync, readdirSync, readFileSync, realpathSync, statSync } from 'node:fs';
-import { mkdir, mkdtemp, rm } from 'node:fs/promises';
+import { mkdir } from 'node:fs/promises';
 import { homedir, tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -9,6 +9,7 @@ import { SandboxManager } from '@anthropic-ai/sandbox-runtime';
 import { Problem } from '@boardgame-studio/studio-project';
 import { runNode } from './commands.js';
 import { findRoot, SECRET } from './repository.js';
+import { createTemporary, removeTemporary } from './temporary.js';
 
 /** What the sandbox needs to know about a program of a game. */
 export interface GameProgram {
@@ -120,7 +121,7 @@ async function prepare(): Promise<string | null> {
   } catch (error) {
     return `The sandbox does not start: ${error instanceof Error ? error.message : String(error)}`;
   } finally {
-    await rm(home, { recursive: true, force: true });
+    await removeTemporary(home);
   }
 }
 
@@ -131,7 +132,7 @@ async function prepare(): Promise<string | null> {
 export async function runGameProgram(program: GameProgram): Promise<Program> {
   const problem = await findSandboxProblem();
   const home = await createHome();
-  const clean = () => void rm(home, { recursive: true, force: true, maxRetries: 3 });
+  const clean = () => void removeTemporary(home);
   if (problem !== null) {
     const child = runNode(program.args, program.cwd, {
       input: 'pipe',
@@ -172,7 +173,7 @@ export async function runInstaller(installer: Installer): Promise<Program> {
   const { args, cwd } = installer;
   const problem = await findSandboxProblem();
   const home = await createHome();
-  const clean = () => void rm(home, { recursive: true, force: true, maxRetries: 3 });
+  const clean = () => void removeTemporary(home);
   try {
     if (problem === null) {
       const child = await startInside({ ...installer, home });
@@ -297,8 +298,7 @@ async function startInside(program: {
 const pickChanged = (env: NodeJS.ProcessEnv) =>
   Object.fromEntries(Object.entries(env).filter(([name, value]) => process.env[name] !== value));
 
-const createHome = async () =>
-  realpathSync(await mkdtemp(path.join(tmpdir(), 'boardgame-studio-home-')));
+const createHome = () => createTemporary('home');
 
 /** The folder of the Node.js that runs the program: the one inside Electron, with its libraries. */
 function findRuntime(): string {
