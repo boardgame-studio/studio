@@ -252,8 +252,11 @@ describe('the app', () => {
     await page.getByRole('tab', { name: 'State' }).click();
     await page.getByRole('tab', { name: 'Player view' }).click();
     await page.getByRole('tab', { name: 'Timeline' }).click();
-    await page.getByRole('tab', { name: 'Analysis' }).click();
-    await page.getByRole('row', { name: /^Turns/ }).waitFor();
+    await page.getByRole('searchbox', { name: 'Search the moves' }).fill('roll');
+    await page.getByText(/^1 of 1 moves/).waitFor();
+    const bar = page.getByRole('region', { name: 'Replay', exact: true });
+    await bar.getByRole('button', { name: 'Open the timeline' }).click();
+    await bar.getByRole('img', { name: /^Turns, from/ }).waitFor();
     await page.getByRole('button', { name: 'Your projects' }).click();
   });
 
