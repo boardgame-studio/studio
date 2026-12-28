@@ -2,6 +2,7 @@ import { execFileSync } from 'node:child_process';
 import { cpSync, existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:http';
 import type { AddressInfo } from 'node:net';
+import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { describe, expect, it, onTestFinished, vi } from 'vitest';
 import { startFakePlatform } from '../fake-platform.js';
@@ -58,7 +59,14 @@ describe('the app', () => {
       list.getByRole('button', { name: /^Open / }).click(),
     );
     await getGameFrame(again);
+    const own = `-${app.process().pid}-`;
+    const findTemporary = () =>
+      readdirSync(tmpdir()).filter(
+        (name) => name.startsWith('boardgame-studio-') && name.includes(own),
+      );
+    expect(findTemporary()).toHaveLength(1);
     await app.close();
+    expect(findTemporary()).toEqual([]);
     await vi.waitFor(() => {
       expect(findProcesses(folder)).toEqual([]);
     }, 5000);

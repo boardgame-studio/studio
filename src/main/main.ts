@@ -4,7 +4,11 @@ import { systemEncryption } from './encryption.js';
 import { Keys } from './keys.js';
 import { APP_SCHEME, MainWindow, prepareListSession } from './main-window.js';
 import { setMenu } from './menu.js';
+import { removeAllTemporary, removeLeftovers } from './temporary.js';
 import { TrustedFolders } from './trust.js';
+
+/** How long the app waits for its games before it quits, in milliseconds. */
+const LONGEST_END = 5000;
 
 app.setName('Boardgame Studio');
 // Tests use a folder of their own. The names of players, the trusted folders and the keys are there.
@@ -37,6 +41,22 @@ if (app.requestSingleInstanceLock()) {
   app.on('window-all-closed', () => {
     if (process.platform !== 'darwin') app.quit();
   });
+  let hasEnded = false;
+  app.on('will-quit', (event) => {
+    if (hasEnded) return;
+    event.preventDefault();
+    const tooLong = new Promise((resolve) => setTimeout(resolve, LONGEST_END));
+    void Promise.race([main?.ended, tooLong])
+      .then(removeAllTemporary)
+      .finally(() => {
+        hasEnded = true;
+        // Electron ignores it while it still handles this event.
+        setImmediate(() => {
+          app.quit();
+        });
+      });
+  });
+  removeLeftovers().catch(console.error);
   // Electron is ready only after this file has ended, so an `await` here would never return.
   void app.whenReady().then(() => {
     prepareListSession();

@@ -42,6 +42,7 @@ export class GameViews {
   /** Those that have started, by folder. */
   readonly #open = new Map<string, OpenGame>();
   #shown: OpenGame | null = null;
+  #ended: Promise<unknown> = Promise.resolve();
 
   /**
    * `onList` is called when the list is on top again, and `onInstall` when a game has ended to get its
@@ -81,8 +82,13 @@ export class GameViews {
     });
     window.on('closed', () => {
       this.#shown = null;
-      for (const folder of this.running) void this.stop(folder);
+      this.#ended = Promise.allSettled(this.running.map((folder) => this.stop(folder)));
     });
+  }
+
+  /** Resolves when every game has ended, after the window was closed. */
+  get ended(): Promise<unknown> {
+    return this.#ended;
   }
 
   /** The folders of the games that run. */

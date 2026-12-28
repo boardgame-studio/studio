@@ -6,8 +6,8 @@ type Block =
   | { readonly type: 'text'; readonly text: string }
   | { readonly type: 'tool_use'; readonly name: string; readonly input: unknown };
 
-/** What the model answers, or `null` for an answer that never comes. */
-export type Answer = readonly Block[] | 'refusal' | null;
+/** What the model answers, `null` for an answer that never comes, and `cut` for one that ends too early. */
+export type Answer = readonly Block[] | 'refusal' | 'cut' | null;
 
 export interface FakeRequest {
   readonly model: string;
@@ -50,6 +50,10 @@ export async function startFakeAnthropic(answers: readonly Answer[]) {
         },
       });
       if (answer === null) return;
+      if (answer === 'cut') {
+        response.end();
+        return;
+      }
       const blocks = answer === 'refusal' ? [] : answer;
       blocks.forEach((block, index) => {
         const isText = block.type === 'text';

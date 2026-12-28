@@ -1,11 +1,13 @@
 import { existsSync, readdirSync, realpathSync } from 'node:fs';
-import { copyFile, mkdir, mkdtemp, rm, symlink, writeFile } from 'node:fs/promises';
-import { tmpdir } from 'node:os';
+import { copyFile, mkdir, rm, symlink, writeFile } from 'node:fs/promises';
 import path from 'node:path';
+import { Problem } from '@boardgame-studio/studio-project';
 import type { FileChange, GameFile } from '../../shared/work.js';
 import { GameFiles, hashOf, isText } from '../game-files.js';
+import { replaceFile } from '../replace-file.js';
 import { Conflict } from '../reply.js';
 import { findRoot, SECRET, SHARED } from '../repository.js';
+import { createTemporary, removeTemporary } from '../temporary.js';
 import { describeChange } from './diff.js';
 
 /** What the designer accepted, so that it can be taken back. */
@@ -40,7 +42,7 @@ export class GameCopy {
   static async create(folder: string): Promise<GameCopy> {
     const game = new GameFiles(folder);
     const root = findRoot(game.folder);
-    const home = realpathSync(await mkdtemp(path.join(tmpdir(), 'boardgame-studio-')));
+    const home = await createTemporary('copy');
     const target = path.join(home, path.basename(root), path.relative(root, game.folder));
     await mkdir(target, { recursive: true });
     const copy = new GameCopy(game, home, target);
@@ -80,7 +82,7 @@ export class GameCopy {
 
   /** Removes the copy. */
   async remove(): Promise<void> {
-    await rm(this.#home, { recursive: true, force: true, maxRetries: 3 });
+    await removeTemporary(this.#home);
   }
 
   /** The files that the agent may see. */
@@ -188,9 +190,7 @@ export class GameCopy {
 }
 
 async function writeText(files: GameFiles, file: string, text: string): Promise<void> {
-  const target = files.resolve(file);
-  await mkdir(path.dirname(target), { recursive: true });
-  await writeFile(target, text);
+  await replaceFile(files.resolve(file), text);
 }
 
 /** Changes files, or none of them when one is not as expected. */
@@ -202,10 +202,42 @@ async function apply(game: GameFiles, files: Accepted['files']): Promise<void> {
       );
     }
   }
-  for (const { path: file, after } of files) {
-    if (after === null) await rm(game.resolve(file), { force: true });
-    else await writeText(game, file, after);
+  const done: Accepted['files'][number][] = [];
+  try {
+    for (const change of files) {
+      await writeOrRemove(game, change.path, change.after);
+      done.push(change);
+    }
+  } catch (error) {
+    const stuck = await takeBack(game, done);
+    const { code, message } = error as NodeJS.ErrnoException;
+    const reason = code === 'ENOSPC' ? 'the disk is full' : message;
+    throw new Problem(
+      stuck.length === 0
+        ? `Your game stays as it was, because a file could not be changed: ${reason}`
+        : `A file could not be changed: ${reason}. These files of your game have the change already: ${stuck.join(', ')}`,
+    );
   }
+}
+
+/** Takes changes back, the last one first. Returns the files where that did not work. */
+async function takeBack(game: GameFiles, done: Accepted['files']): Promise<string[]> {
+  const stuck: string[] = [];
+  for (const { path: file, before, after } of [...done].reverse()) {
+    try {
+      // What another program wrote in the meantime stays.
+      if ((await game.readHash(file)) !== (after === null ? null : hashOf(after))) continue;
+      await writeOrRemove(game, file, before);
+    } catch {
+      stuck.push(file);
+    }
+  }
+  return stuck;
+}
+
+async function writeOrRemove(game: GameFiles, file: string, text: string | null): Promise<void> {
+  if (text === null) await rm(game.resolve(file), { force: true });
+  else await writeText(game, file, text);
 }
 
 /** Links the installed packages of a folder. A package of the game itself leads to its copy. */

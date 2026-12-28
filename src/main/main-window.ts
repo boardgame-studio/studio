@@ -105,6 +105,11 @@ export class MainWindow {
     void contents.loadURL(`${ORIGIN}/list.html`);
   }
 
+  /** Resolves when every game has ended, after the window was closed. */
+  get ended(): Promise<unknown> {
+    return this.#games.ended;
+  }
+
   /** The page that the designer sees: the open game, or the list. */
   get shownContents(): WebContents {
     return this.#games.shown ?? this.window.webContents;

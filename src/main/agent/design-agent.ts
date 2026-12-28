@@ -296,8 +296,9 @@ export class DesignAgent {
     const key = await this.#readKey();
     try {
       return this.#createClient(key);
-    } catch {
-      throw noKey();
+    } catch (error) {
+      console.error(error);
+      throw key === null ? noKey() : error;
     }
   }
 
@@ -372,8 +373,12 @@ function explain(error: unknown): string {
   if (error instanceof Anthropic.APIError) {
     return `Anthropic answered with an error: ${error.message}`;
   }
-  // The client says so only when it sends the first request.
-  if (error instanceof Anthropic.AnthropicError) return noKey().message;
+  // The client looks for a key only when it sends the first request.
+  if (error instanceof Anthropic.CredentialsError) return noKey().message;
+  if (error instanceof Anthropic.AnthropicError) {
+    console.error(error);
+    return 'The answer of Anthropic broke off. What the agent changed until then is still here. Say "go on" to try again.';
+  }
   console.error(error);
   return error instanceof Error ? error.message : String(error);
 }
