@@ -7,6 +7,7 @@ import { Card } from '@boardgame-studio/studio-pages/ui/card';
 import { Confirm } from '@boardgame-studio/studio-pages/ui/dialog';
 import { State } from '@boardgame-studio/studio-pages/ui/state';
 import { messageOf, time } from '../../ui/words.js';
+import { AskButton } from '../agent/ask.js';
 import { read, work } from '../bridge.js';
 import { BuildDialog } from '../build-dialog.js';
 import { PageHead } from '../page-head.js';
@@ -142,6 +143,10 @@ export function BuildsPage({ onPlaytest }: { onPlaytest: (version: string) => vo
                     onConfirm={() => {
                       upload(version);
                     }}
+                  />
+                  <AskButton
+                    reference={{ kind: 'build', target: version, at: null }}
+                    name={version}
                   />
                   <Button
                     size="small"

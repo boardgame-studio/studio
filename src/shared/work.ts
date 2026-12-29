@@ -77,6 +77,8 @@ export interface FileChange {
   readonly added: number;
   readonly removed: number;
   readonly lines: readonly DiffLine[];
+  /** What the change does, in the words of the agent. */
+  readonly summary: string | null;
 }
 
 /** What happened in the conversation, from the first to the last. */
@@ -88,10 +90,42 @@ export type AgentItem =
   | {
       readonly kind: 'accepted';
       readonly id: number;
-      readonly files: readonly string[];
+      readonly files: readonly Pick<FileChange, 'path' | 'summary'>[];
       readonly isUndone: boolean;
     }
   | { readonly kind: 'note'; readonly text: string; readonly failed: boolean };
+
+/** The steps of a guided start, from an idea to a first game. */
+export const GUIDE_STEPS = ['design', 'rules', 'table', 'play'] as const;
+export type GuideStep = (typeof GUIDE_STEPS)[number];
+
+/** A file that the designer gives to the agent: a PDF, or a text. */
+export interface AgentFile {
+  readonly name: string;
+  readonly data: Uint8Array;
+}
+/** How many files a message can have, and how large they can be together, in bytes. */
+export const MOST_FILES = 5;
+export const LARGEST_FILES = 20 * 1024 * 1024;
+
+interface Choice {
+  readonly label: string;
+  readonly detail: string;
+}
+
+/** A question about the game. The designer can always answer in their own words instead. */
+export type DesignQuestion = { readonly question: string } & (
+  | { readonly kind: 'one' | 'several'; readonly choices: readonly Choice[] }
+  | {
+      readonly kind: 'number';
+      readonly min: number;
+      readonly max: number;
+      readonly step: number;
+      /** What is counted, such as `minutes`. */
+      readonly unit: string;
+    }
+  | { readonly kind: 'text' }
+);
 
 /** The conversation with the design agent. It belongs to the open game, and ends with it. */
 export interface AgentState {
@@ -103,8 +137,24 @@ export interface AgentState {
   readonly changes: readonly FileChange[];
   /** Whether the changes passed the build and the tests, as they are now. */
   readonly checks: 'none' | 'passed' | 'failed';
-  /** What the agent wants to run, while it waits for the answer. */
-  readonly question: { readonly title: string; readonly text: string } | null;
+  /** What the agent wants to run or to add, while it waits for the answer. */
+  readonly question: {
+    readonly kind: 'run' | 'package';
+    readonly title: string;
+    readonly text: string;
+  } | null;
+  /** What the agent wants to know about the game, while it waits for the answers. */
+  readonly questions: readonly DesignQuestion[] | null;
+  /** The guided start, or `null` for a game without one. */
+  readonly guide: {
+    readonly step: GuideStep;
+    /** The agent has begun with this step in this conversation. */
+    readonly isStarted: boolean;
+    /** The page with the design, as it is on the copy. */
+    readonly design: string | null;
+  } | null;
+  /** The game asks for packages that are not installed. */
+  readonly needsPackages: boolean;
   readonly model: string;
 }
 
@@ -132,7 +182,15 @@ export interface WorkBridge {
   onTask(listener: (task: Task) => void): () => void;
 
   readAgent(): Promise<Reply<AgentState>>;
-  sendToAgent(text: string): Promise<Reply<null>>;
+  sendToAgent(text: string, files: readonly AgentFile[]): Promise<Reply<null>>;
+  /** Lets the agent begin with the step of the guided start, after the design. */
+  startGuideStep(): Promise<Reply<null>>;
+  /** Goes to another step of the guided start, or ends it with `null`. */
+  setGuideStep(step: GuideStep | null): Promise<Reply<null>>;
+  /** Changes the page with the design, before it is approved. */
+  writeDesign(text: string): Promise<Reply<null>>;
+  /** Answers `questions`, in their order. */
+  answerQuestions(answers: readonly string[]): Promise<Reply<null>>;
   stopAgent(): Promise<Reply<null>>;
   /** Answers `question`. `always` holds until the conversation ends. */
   answerAgent(isAllowed: boolean, always: boolean): Promise<Reply<null>>;

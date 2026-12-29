@@ -1,7 +1,7 @@
-import { existsSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import type { Page } from 'playwright';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { startFakeAnthropic } from '../fake-anthropic.js';
 import { createGame, getGameFrame, openGame, runBgs, startStudio } from './studio.js';
 
@@ -9,6 +9,10 @@ const show = (page: Page, name: string) =>
   page.getByRole('navigation', { name: 'Pages of Dice' }).getByRole('button', { name }).click();
 
 const listFiles = (folder: string) => (existsSync(folder) ? readdirSync(folder) : []);
+
+const simulate = (folder: string, matches: number) => {
+  runBgs(folder, 'simulate', '--bots', 'Random,Random', '--matches', String(matches));
+};
 
 describe('the page Code', () => {
   it('saves by hand, and never over the change of another program', async () => {
@@ -113,10 +117,6 @@ describe('the page Builds', () => {
 
 describe('a result of a simulation', () => {
   /** Makes results without the page, which is quicker. */
-  const simulate = (folder: string, matches: number) => {
-    runBgs(folder, 'simulate', '--bots', 'Random,Random', '--matches', String(matches));
-  };
-
   it('shows its key matches on the page Replays, with a way back to the result', async () => {
     const folder = createGame();
     simulate(folder, 12);
@@ -263,11 +263,16 @@ describe('the page AI Design Agent', () => {
         {
           type: 'tool_use',
           name: 'edit_file',
-          input: { path: 'game.json', old_text: `"${name}"`, new_text: '"Thunder"' },
+          input: {
+            path: 'game.json',
+            old_text: `"${name}"`,
+            new_text: '"Thunder"',
+            summary: 'Has a new name.',
+          },
         },
       ],
       [{ type: 'tool_use', name: 'run_checks', input: {} }],
-      [{ type: 'text', text: 'It is Thunder now.' }],
+      [{ type: 'text', text: 'It is **Thunder** now.\n\n- One\n- `two_words`' }],
     ]);
     const studio = await startStudio([folder], {
       ANTHROPIC_BASE_URL: url,
@@ -280,9 +285,13 @@ describe('the page AI Design Agent', () => {
     await page.getByRole('button', { name: 'Send' }).click();
     // The copy of the agent works like the game: it builds, and its tests run.
     await page.getByRole('button', { name: 'Run it' }).click();
-    await page.getByText('It is Thunder now.').waitFor();
+    await page.locator('strong', { hasText: 'Thunder' }).waitFor();
     expect(JSON.stringify(requests.at(-1)?.messages)).toContain('The build works.');
     const changes = page.getByRole('region', { name: 'Changes' });
+    // The lines show only after a click on the file.
+    await changes.getByText('Has a new name.').waitFor();
+    expect(await changes.getByText('Thunder').isVisible()).toBe(false);
+    await changes.getByText('game.json').click();
     await changes.getByText('Thunder').waitFor();
     expect(readFileSync(file, 'utf8')).toBe(original);
 
@@ -292,5 +301,175 @@ describe('the page AI Design Agent', () => {
     await page.getByRole('button', { name: 'Undo' }).last().click();
     await page.getByText('You undid the change of game.json.').waitFor();
     expect(readFileSync(file, 'utf8')).toBe(original);
+  });
+
+  it('leads from an idea to a game that can be played', async () => {
+    const folder = createGame();
+    mkdirSync(path.join(folder, '.bgs'), { recursive: true });
+    writeFileSync(path.join(folder, '.bgs/guide.json'), '{"step":"design"}');
+    const design = path.join(folder, 'docs/DESIGN.md');
+    const { url, requests } = await startFakeAnthropic([
+      [
+        { type: 'text', text: 'I have two questions.' },
+        {
+          type: 'tool_use',
+          name: 'ask_designer',
+          input: {
+            questions: [
+              {
+                kind: 'one',
+                question: 'How many players?',
+                choices: [
+                  { label: 'Two', detail: 'A duel, with much to plan' },
+                  { label: 'Two to four', detail: 'More noise, and more waiting' },
+                ],
+              },
+              {
+                kind: 'several',
+                question: 'What is hidden?',
+                choices: [
+                  { label: 'The hands', detail: 'You guess what the others have' },
+                  { label: 'The deck', detail: 'Nobody can count' },
+                ],
+              },
+              { kind: 'number', question: 'How long?', min: 10, max: 90, step: 5, unit: 'minutes' },
+              { kind: 'text', question: 'What should it feel like?' },
+              { kind: 'number', question: 'How many rounds?', min: 1, max: 9, step: 1, unit: '' },
+            ],
+          },
+        },
+      ],
+      [
+        {
+          type: 'tool_use',
+          name: 'write_file',
+          input: {
+            path: 'docs/DESIGN.md',
+            content:
+              '# Night Harbor\n\nShips meet **at night**.\n\n## A turn\n\n1. Choose a card.\n2. Show it.\n\n| What | Who sees it |\n| --- | --- |\n| Hand | You |\n',
+            summary: 'The rules of the game',
+          },
+        },
+      ],
+      [{ type: 'text', text: 'This is the design.' }],
+      [
+        {
+          type: 'tool_use',
+          name: 'write_file',
+          input: { path: 'docs/notes.md', content: 'Rules\n', summary: 'Some notes' },
+        },
+      ],
+      [{ type: 'text', text: 'The rules are ready.' }],
+    ]);
+    const studio = await startStudio([folder], {
+      ANTHROPIC_BASE_URL: url,
+      ANTHROPIC_API_KEY: 'test',
+    });
+    const page = await openGame(studio, '');
+    const guide = page.getByRole('region', { name: 'First version' });
+    await guide.getByText('Describe your idea below').waitFor();
+    await page.getByLabel('Your idea').fill('Ships at night');
+    await page.getByLabel('Files for the agent').setInputFiles({
+      name: 'old rules.pdf',
+      mimeType: 'application/pdf',
+      buffer: Buffer.from('%PDF-1.7'),
+    });
+    await page.getByRole('button', { name: 'Remove old rules.pdf' }).waitFor();
+    await page.getByRole('button', { name: 'Send' }).click();
+
+    const questions = page.getByRole('region', { name: 'Questions of the agent' });
+    await questions.getByLabel('Two to four').check();
+    await questions.getByLabel('The hands').check();
+    await questions.getByLabel('The deck').check();
+    await questions.getByLabel('In your own words: What is hidden?').fill('One card is open');
+    await questions.getByRole('slider', { name: 'How long?' }).fill('45');
+    await questions.getByLabel('In your own words: What should it feel like?').fill('Tense');
+    await questions.getByRole('button', { name: 'Send all answers' }).click();
+    const card = page.getByRole('region', { name: 'The design' });
+    await card.getByRole('heading', { name: 'Night Harbor' }).waitFor();
+    await page.getByText('This is the design.').waitFor();
+    expect(JSON.stringify(requests[0])).toContain('application/pdf');
+    const answers = JSON.stringify(requests[1]);
+    for (const answer of [
+      'Two to four',
+      'The hands, The deck. One card is open',
+      '45 minutes',
+      'Tense',
+      'You decide.',
+    ]) {
+      expect(answers).toContain(`Answer: ${answer}`);
+    }
+
+    await card.getByRole('button', { name: 'Change it' }).click();
+    const text = card.getByLabel('The design, as Markdown');
+    await text.fill((await text.inputValue()).replace('Night Harbor', 'Quiet Harbor'));
+    await card.getByRole('button', { name: 'Save' }).click();
+    await card.getByRole('heading', { name: 'Quiet Harbor' }).waitFor();
+    await card.getByRole('button', { name: 'Approve the design' }).click();
+    await page.getByRole('button', { name: 'Begin with this step' }).click();
+    expect(readFileSync(design, 'utf8')).toContain('# Quiet Harbor');
+    await page.getByText('The rules are ready.').waitFor();
+    await page.getByRole('button', { name: 'Accept' }).click();
+    await guide.getByText('The agent makes a simple table').waitFor();
+    // Each step can be left out, and the last one leads to the table.
+    await guide.getByRole('button', { name: 'Play it' }).click();
+    await page.getByRole('button', { name: 'Play your game' }).click();
+    await page.getByRole('button', { name: 'Start the playtest' }).waitFor();
+    expect(existsSync(path.join(folder, '.bgs/guide.json'))).toBe(false);
+  });
+
+  it('talks about the things of the game', async () => {
+    const folder = createGame();
+    simulate(folder, 4);
+    const { url, requests } = await startFakeAnthropic([
+      [{ type: 'text', text: Array.from({ length: 60 }, (_, at) => `Line ${at}\n\n`).join('') }],
+    ]);
+    const studio = await startStudio([folder], {
+      ANTHROPIC_BASE_URL: url,
+      ANTHROPIC_API_KEY: 'test',
+    });
+    const page = await openGame(studio, '');
+    const game = await getGameFrame(page);
+    await page.getByText('Against yourself').click();
+    await page.getByRole('button', { name: 'Start the playtest' }).click();
+    await game.getByRole('button', { name: /roll/i }).click();
+    await page.getByRole('button', { name: 'Ask the agent', exact: true }).click();
+    const message = page.getByLabel('Your message');
+    await vi.waitFor(async () => {
+      expect(await message.inputValue()).toMatch(/^@playtest:"0\.1\.0\/.+"#1 $/);
+    });
+
+    await message.fill('');
+    await show(page, 'Replays');
+    const replays = page.getByRole('region', { name: 'Replays' });
+    await replays.getByRole('button', { name: /^Ask the agent about/ }).click();
+    expect(await message.inputValue()).toMatch(/^@playtest:"0\.1\.0\/.+" $/);
+    await message.fill('');
+    await show(page, 'Replays');
+    await replays.getByRole('button', { name: 'Simulations' }).click();
+    await replays.getByLabel('Another match, by its number').fill('3');
+    await replays.getByRole('button', { name: 'Watch it' }).click();
+    await page.getByRole('button', { name: 'Ask the agent', exact: true }).click();
+    expect(await message.inputValue()).toMatch(/^@sim:.+#3 after move \d+ $/);
+
+    // The message stays while the designer adds something from another page.
+    await show(page, 'Simulation Lab');
+    await page.getByRole('button', { name: /^Ask the agent about/ }).click();
+    expect(await message.inputValue()).toMatch(/#3 after move \d+ @sim:.+ $/);
+    await message.pressSequentially('and @rules/ind');
+    await page.getByRole('option', { name: /core\/src\/rules\/index\.ts/ }).waitFor();
+    await message.press('Enter');
+    expect(await message.inputValue()).toMatch(/and @file:core\/src\/rules\/index\.ts $/);
+    await message.press('Enter');
+    await page.getByText('Line 59').waitFor();
+    expect(JSON.stringify(requests[0])).toContain('Use read_simulation.');
+
+    // The box stays in view, wherever the designer reads.
+    await page.getByRole('heading', { name: 'AI Design Agent' }).scrollIntoViewIfNeeded();
+    const box = await message.boundingBox();
+    const height = await page.evaluate(() => window.innerHeight);
+    expect(box && box.y + box.height).toBeLessThan(height);
+    await page.getByRole('button', { name: 'index.ts' }).click();
+    await page.getByRole('button', { name: 'Close core/src/rules/index.ts' }).waitFor();
   });
 });

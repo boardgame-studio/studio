@@ -14,6 +14,7 @@ export function NewGame({ studio, create }: { studio: ListBridge; create: GamesS
   const [place, setPlace] = useState<string | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
   const [isBusy, setBusy] = useState(false);
+  const [isGuided, setGuided] = useState(false);
 
   const showPlace = async (reading: Promise<PlaceAnswer>) => {
     const answer = await reading;
@@ -31,7 +32,7 @@ export function NewGame({ studio, create }: { studio: ListBridge; create: GamesS
   };
   const submit = async () => {
     setBusy(true);
-    const found = await create(name);
+    const found = await create(name, isGuided);
     setBusy(false);
     setProblem(found);
     if (found === null) setOpen(false);
@@ -49,10 +50,6 @@ export function NewGame({ studio, create }: { studio: ListBridge; create: GamesS
         </Button>
       }
     >
-      <p className="text-quiet">
-        It starts as Pig, a small dice game with rules, a page and tests, for you to change. The
-        Studio then gets its packages from registry.npmjs.org and opens it.
-      </p>
       <form
         className="grid gap-4"
         onSubmit={(event) => {
@@ -69,6 +66,28 @@ export function NewGame({ studio, create }: { studio: ListBridge; create: GamesS
             setName(event.target.value);
           }}
         />
+        <fieldset className="grid gap-2">
+          <legend className="mb-2 text-sm text-quiet">How do you want to start?</legend>
+          <Start
+            title="From an example"
+            text="Pig, a small dice game with rules, a page and tests, for you to change."
+            isChosen={!isGuided}
+            onChoose={() => {
+              setGuided(false);
+            }}
+          />
+          <Start
+            title="With the AI Design Agent"
+            text="It asks about your idea and makes a first version that you can play. It uses your own key for Anthropic, which bills its work to you."
+            isChosen={isGuided}
+            onChoose={() => {
+              setGuided(true);
+            }}
+          />
+        </fieldset>
+        <p className="text-sm text-quiet">
+          The Studio gets the packages of the game from registry.npmjs.org, and opens it.
+        </p>
         <div className="flex items-center justify-between gap-3">
           <p className="font-mono text-[13px] wrap-anywhere text-quiet">
             {place === null ? '' : place + separator + toFolderName(name)}
@@ -100,5 +119,33 @@ export function NewGame({ studio, create }: { studio: ListBridge; create: GamesS
         </div>
       </form>
     </Dialog>
+  );
+}
+
+function Start({
+  title,
+  text,
+  isChosen,
+  onChoose,
+}: {
+  title: string;
+  text: string;
+  isChosen: boolean;
+  onChoose: () => void;
+}) {
+  return (
+    <label className="flex cursor-pointer items-start gap-2.5 rounded-lg border border-line px-3.5 py-2.5 has-checked:border-ink">
+      <input
+        type="radio"
+        name="start"
+        className="mt-1 size-4 shrink-0 accent-ink"
+        checked={isChosen}
+        onChange={onChoose}
+      />
+      <span>
+        {title}
+        <span className="block text-sm text-quiet">{text}</span>
+      </span>
+    </label>
   );
 }

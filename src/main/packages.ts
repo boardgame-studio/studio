@@ -6,6 +6,7 @@ import { stripVTControlCharacters } from 'node:util';
 import { findPackage, Problem } from '@boardgame-studio/studio-project';
 import type { InstalledPackage, PackagesState } from '../shared/bridge.js';
 import { findRoot } from './repository.js';
+import { findBin } from './commands.js';
 import { runInstaller } from './sandbox.js';
 import { createTemporary, removeTemporary } from './temporary.js';
 
@@ -312,6 +313,22 @@ function findPackageFolders(folder: string): string[] {
   ];
 }
 
+/**
+ * How to check the types of a game, one for each of its packages. Only where the package has a plain
+ * call of TypeScript for that, because another command could do anything.
+ */
+export function findTypeChecks(
+  folder: string,
+): { readonly name: string; readonly cwd: string; readonly args: readonly string[] }[] {
+  return findPackageFolders(folder).flatMap((cwd) => {
+    const words = (readPackage(cwd).scripts?.typecheck ?? '').trim().split(/\s+/);
+    if (words[0] !== 'tsc' || !words.every((word) => /^[\w./-]+$/.test(word))) return [];
+    if (findPackage(cwd, 'typescript') === null) return [];
+    const args = [findBin(cwd, 'typescript', 'tsc'), ...words.slice(1), '--noEmit'];
+    return [{ name: path.relative(folder, cwd).split(path.sep).join('/') || '.', cwd, args }];
+  });
+}
+
 /** The names of the packages that a package asks for. */
 function readDependencies(folder: string): string[] {
   const { dependencies, devDependencies } = readPackage(folder);
@@ -320,6 +337,7 @@ function readDependencies(folder: string): string[] {
 
 interface PackageFile {
   readonly name?: string;
+  readonly scripts?: Readonly<Record<string, string>>;
   readonly dependencies?: Readonly<Record<string, string>>;
   readonly devDependencies?: Readonly<Record<string, string>>;
 }

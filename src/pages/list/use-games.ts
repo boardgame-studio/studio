@@ -18,7 +18,7 @@ export interface GamesState {
   readonly installing: { readonly folder: string; readonly text: string } | null;
   readonly add: () => void;
   /** Makes a game, installs its packages and opens it. Gives a problem, or `null`. */
-  readonly create: (name: string) => Promise<string | null>;
+  readonly create: (name: string, isGuided: boolean) => Promise<string | null>;
   readonly remove: (folder: string) => void;
   readonly open: (folder: string, how?: { trust?: boolean; asItIs?: boolean }) => void;
   /** Installs the packages of a game, and opens it. */
@@ -93,8 +93,8 @@ export function useGames(studio: ListBridge): GamesState {
     },
     [studio, open, load],
   );
-  const create = async (name: string) => {
-    const answer = await studio.createGame(name);
+  const create = async (name: string, isGuided: boolean) => {
+    const answer = await studio.createGame(name, isGuided);
     if (!answer.ok) return answer.problem;
     const { folder } = answer;
     await load();

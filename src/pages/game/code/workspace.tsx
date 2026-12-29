@@ -7,6 +7,7 @@ import {
   LoaderCircle,
   Play,
   Save,
+  Sparkles,
   Search,
   TestTubeDiagonal,
 } from 'lucide-react';
@@ -21,11 +22,12 @@ import { Confirm } from '@boardgame-studio/studio-pages/ui/dialog';
 import { Menu, MenuItem } from '@boardgame-studio/studio-pages/ui/menu';
 import { Loading, Skeleton } from '@boardgame-studio/studio-pages/ui/state';
 import { messageOf, plural } from '../../ui/words.js';
+import { askAbout } from '../agent/ask.js';
 import { read, work } from '../bridge.js';
 import { BuildDialog } from '../build-dialog.js';
 import { TaskPanel } from '../task-panel.js';
 import { startTask, useIsRunning, useTask } from '../tasks.js';
-import { code as codeStore } from './code-store.js';
+import { code as codeStore, wantedPlace } from './code-store.js';
 import { FileTabs } from './file-tabs.js';
 import { Bookmarks, Files, foldersOf } from './files.js';
 import { isText, type GameFile } from './game-file.js';
@@ -86,6 +88,16 @@ export default function Workspace({
     if (host.current === null) return;
     const instance = monaco.editor.create(host.current, { ...LOOK, tabSize: 2, model: null });
     editor.current = instance;
+    instance.addAction({
+      id: 'ask-agent',
+      label: 'Ask the AI Design Agent about This Line',
+      contextMenuGroupId: 'navigation',
+      run: () => {
+        const target = instance.getModel()?.uri.path.slice(1);
+        const line = instance.getPosition()?.lineNumber ?? null;
+        if (target !== undefined) askAbout({ kind: 'file', target, at: line });
+      },
+    });
     return () => {
       instance.dispose();
       editor.current = null;
@@ -195,6 +207,23 @@ export default function Workspace({
     if (place.file !== null) show(place.file);
     reveal(place.path);
   };
+  // Something that another page wants to show waits until the files are there.
+  useEffect(() => {
+    if (!isLoaded) return;
+    const look = () => {
+      const wanted = wantedPlace.get();
+      if (!wanted) return;
+      wantedPlace.set(null);
+      if (!wanted.path.endsWith('/')) showPlace(wanted.path, wanted.line ?? 1, 1);
+      reveal(wanted.path);
+    };
+    const timer = setTimeout(look);
+    const stop = wantedPlace.subscribe(look);
+    return () => {
+      clearTimeout(timer);
+      stop();
+    };
+  });
 
   const add = async (path: string) => {
     if (!(await changeFiles(() => read(work.writeFile(path, '', null))))) return;
@@ -250,6 +279,17 @@ export default function Workspace({
           onRetry={() => void (files === null ? reload() : save())}
         />
         <div className="ml-auto flex flex-wrap items-center gap-2">
+          <Button
+            tone="ai"
+            disabled={open === null}
+            title="Open the AI Design Agent with this file in the message"
+            onClick={() => {
+              if (open !== null) askAboutFile(open);
+            }}
+          >
+            <Sparkles aria-hidden />
+            Ask the agent
+          </Button>
           <Button
             tone="test"
             disabled={files === null || files.length === 0 || isBusy || isRunning}
@@ -381,6 +421,7 @@ export default function Workspace({
                   onPaste: (folder) => void paste(folder),
                   onNew: setAdding,
                   onDelete: setDeleting,
+                  onAsk: askAboutFile,
                 }}
               />
             )}
@@ -472,6 +513,10 @@ export default function Workspace({
     </div>
   );
 }
+
+const askAboutFile = (target: string) => {
+  askAbout({ kind: 'file', target, at: null });
+};
 
 /** A name that no file has: `deck.ts`, then `deck copy.ts` and `deck copy 2.ts`. */
 function freeName(path: string, files: readonly GameFile[]): string {

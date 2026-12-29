@@ -14,3 +14,79 @@
 .settings-page section.packages td {
   overflow-wrap: anywhere;
 }
+
+/* Texts of the agent, and the page with the rules of a new game. */
+.markdown {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 10px;
+
+  & :is(h2, h3, h4, h5) {
+    margin-top: 6px;
+    font-size: 17px;
+    font-weight: 650;
+  }
+
+  & ul {
+    padding-left: 22px;
+    list-style: disc;
+  }
+
+  & ol {
+    padding-left: 22px;
+    list-style: decimal;
+  }
+
+  & li + li,
+  & li > :is(ul, ol, p, pre) {
+    margin-top: 4px;
+  }
+
+  & :not(pre) > code {
+    padding: 1px 5px;
+    font-size: 0.9em;
+    background: var(--raised);
+    border-radius: 5px;
+  }
+
+  & pre {
+    padding: 10px 12px;
+    overflow-x: auto;
+    font-size: 13px;
+    background: var(--raised);
+    border-radius: 8px;
+  }
+
+  & blockquote {
+    padding-left: 12px;
+    color: var(--quiet);
+    border-left: 3px solid var(--line);
+  }
+
+  & a {
+    text-decoration: underline;
+    text-underline-offset: 3px;
+  }
+
+  & hr {
+    border-top: 1px solid var(--line);
+  }
+
+  & table {
+    display: block;
+    overflow-x: auto;
+    border-collapse: collapse;
+    font-size: 15px;
+  }
+
+  & :is(th, td) {
+    padding: 5px 16px 5px 0;
+    text-align: left;
+    vertical-align: top;
+    border-bottom: 1px solid var(--line);
+  }
+}
+
+.markdown.design h2 {
+  font-size: 24px;
+}

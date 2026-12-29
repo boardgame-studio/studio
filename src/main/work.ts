@@ -2,7 +2,15 @@ import path from 'node:path';
 import { app, shell, type WebContents } from 'electron';
 import { z } from '@boardgame-studio/sdk';
 import { getVersionFolder, Problem, type SettingsStore } from '@boardgame-studio/studio-project';
-import { MOST_MATCHES, MOST_THREADS, type TaskRequest, type WorkBridge } from '../shared/work.js';
+import {
+  GUIDE_STEPS,
+  MOST_FILES,
+  MOST_MATCHES,
+  MOST_THREADS,
+  type AgentFile,
+  type TaskRequest,
+  type WorkBridge,
+} from '../shared/work.js';
 import { DesignAgent } from './agent/design-agent.js';
 import { createRunInCopy } from './agent/run-in-copy.js';
 import type { Keys } from './keys.js';
@@ -33,6 +41,10 @@ const requestSchema: z.ZodType<TaskRequest> = z.discriminatedUnion('kind', [
     name: z.string().regex(/^[^/\\]+$/),
   }),
 ]);
+
+const filesSchema: z.ZodType<readonly AgentFile[]> = z
+  .array(z.object({ name: z.string().max(300), data: z.instanceof(Uint8Array) }))
+  .max(MOST_FILES, `Add ${MOST_FILES} files at most.`);
 
 const EDITORS = {
   vscode: { scheme: 'vscode', name: 'VS Code' },
@@ -134,8 +146,24 @@ export function answerWork(
   });
 
   handle('readAgent', () => agent.state);
-  handle('sendToAgent', (words) => {
-    agent.send(text.parse(words));
+  handle('sendToAgent', (words, attached) => {
+    agent.send(text.parse(words), filesSchema.parse(attached));
+    return null;
+  });
+  handle('startGuideStep', () => {
+    agent.startStep();
+    return null;
+  });
+  handle('setGuideStep', async (step) => {
+    await agent.setStep(z.enum(GUIDE_STEPS).nullable().parse(step));
+    return null;
+  });
+  handle('writeDesign', async (content) => {
+    await agent.writeDesign(text.parse(content));
+    return null;
+  });
+  handle('answerQuestions', (answers) => {
+    agent.answerQuestions(z.array(text).parse(answers));
     return null;
   });
   handle('stopAgent', () => {

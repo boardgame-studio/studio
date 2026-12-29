@@ -7,6 +7,7 @@ import { Card, CardTitle } from '@boardgame-studio/studio-pages/ui/card';
 import { Loading, State } from '@boardgame-studio/studio-pages/ui/state';
 import { number, plural, time } from '../../ui/words.js';
 import { PageHead } from '../page-head.js';
+import { AskButton } from '../agent/ask.js';
 import { useStore } from '../store.js';
 import { TaskPanel } from '../task-panel.js';
 import { useTask } from '../tasks.js';
@@ -84,10 +85,10 @@ export function LabPage({ onWatch }: { onWatch: OnWatch }) {
         ) : (
           <ul>
             {results.map((item) => (
-              <li key={keyOf(item)} className="border-t border-line">
+              <li key={keyOf(item)} className="flex items-center gap-1 border-t border-line">
                 <button
                   type="button"
-                  className="flex min-h-11 w-full flex-wrap items-center gap-x-3 gap-y-1 rounded-md px-1.5 py-3 text-left hover:bg-raised"
+                  className="flex min-h-11 min-w-0 grow flex-wrap items-center gap-x-3 gap-y-1 rounded-md px-1.5 py-3 text-left hover:bg-raised"
                   onClick={() => {
                     setOpen(item);
                   }}
@@ -99,6 +100,10 @@ export function LabPage({ onWatch }: { onWatch: OnWatch }) {
                     {item.failed > 0 && `, ${plural(item.failed, 'failure')}`}, {time(item.savedAt)}
                   </span>
                 </button>
+                <AskButton
+                  reference={{ kind: 'sim', target: keyOf(item), at: null }}
+                  name={`${botsText(item.bots)}, ${time(item.savedAt)}`}
+                />
               </li>
             ))}
           </ul>
