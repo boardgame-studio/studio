@@ -60,7 +60,7 @@ export function createReadUploads(
     const platform = getPlatformAddress(settings);
     const there = await askPlatform(
       platform,
-      `games/${encodeURIComponent(game.id)}`,
+      `uploads/games/${encodeURIComponent(game.id)}`,
       token,
       answerSchema,
     );

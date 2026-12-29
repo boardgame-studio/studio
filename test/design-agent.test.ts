@@ -23,6 +23,7 @@ const edit = use('edit_file', {
 async function startAgent(
   answers: readonly Answer[],
   run: Run = () => Promise.reject(new Error()),
+  isLow = false,
 ) {
   const folder = createFolder();
   mkdirSync(path.join(folder, 'core'));
@@ -37,10 +38,13 @@ async function startAgent(
   const agent = new DesignAgent(
     folder,
     new SettingsStore(createFolder(), {}),
-    () => Promise.resolve(null),
+    () =>
+      Promise.resolve({
+        client: new Anthropic({ apiKey: 'test', baseURL: url, maxRetries: 0 }),
+        isLow: () => Promise.resolve(isLow),
+      }),
     run,
     () => undefined,
-    () => new Anthropic({ apiKey: 'test', baseURL: url, maxRetries: 0 }),
   );
   onTestFinished(() => agent.reset());
   const waitFor = (status: string) =>
@@ -174,15 +178,28 @@ describe('the design agent', () => {
     expect(agent.state.items.at(-1)).toMatchObject({ kind: 'agent', text: 'Done.' });
   });
 
+  it('finishes when little is left of the AI of the plan', async () => {
+    const { send, requests } = await startAgent([edit, edit, say('Done.')], undefined, true);
+    await send('Make it shorter');
+    const told = requests.map(
+      ({ messages }) => JSON.stringify(messages).split('Finish now').length - 1,
+    );
+    // Once, and it stays in the conversation.
+    expect(told).toEqual([0, 1, 1]);
+  });
+
   it('says when there is no key', async () => {
     const folder = createFolder();
     const agent = new DesignAgent(
       folder,
       new SettingsStore(createFolder(), {}),
-      () => Promise.resolve(null),
+      () =>
+        Promise.resolve({
+          client: new Anthropic({ apiKey: null, authToken: null, credentials: null }),
+          isLow: () => Promise.resolve(false),
+        }),
       () => Promise.reject(new Error()),
       () => undefined,
-      () => new Anthropic({ apiKey: null, authToken: null, credentials: null }),
     );
     onTestFinished(() => agent.reset());
     agent.send('Hello');

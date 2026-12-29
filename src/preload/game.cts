@@ -74,6 +74,8 @@ const bridge: GameBridge = {
     };
   },
   setAi: (wantsAi) => ipcRenderer.invoke('set-ai', wantsAi),
+  chooseAi: (source) => ipcRenderer.invoke('choose-ai', source),
+  readBalance: () => ipcRenderer.invoke('read-balance'),
   signIn: () => ipcRenderer.invoke('sign-in'),
   cancelSignIn: () => ipcRenderer.invoke('cancel-sign-in'),
   signOut: () => ipcRenderer.invoke('sign-out'),

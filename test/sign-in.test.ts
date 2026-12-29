@@ -195,6 +195,27 @@ describe('the AI of the Studio', () => {
     expect(told).toHaveBeenLastCalledWith(false);
   });
 
+  it('asks once which AI it is, and never takes the key by itself', async () => {
+    const { platform, home, make } = await create();
+    const account = new Account(home, make());
+    await account.signIn.start();
+    expect(account.describe().aiSource).toBe('own');
+    platform.account.plan = PLANS.designer;
+    await account.signIn.refresh();
+    expect(account.describe().aiSource).toBeNull();
+    await account.chooseAi('plan');
+    platform.account.plan = PLANS.hobby;
+    await account.signIn.refresh();
+    const again = new Account(home, make());
+    expect(again.describe().aiSource).toBe('plan');
+    await again.chooseAi('own');
+    await again.setAi(false);
+    expect(new Account(home, make()).describe()).toMatchObject({
+      aiSource: 'own',
+      wantsAi: false,
+    });
+  });
+
   it('stays off when the designer switched it off', async () => {
     const { home, make } = await create();
     const account = new Account(home, make());
