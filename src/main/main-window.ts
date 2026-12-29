@@ -19,6 +19,7 @@ import { writeGuide } from './agent/guide.js';
 import { createGame, GamesPlace } from './create-game.js';
 import { BACKGROUND, GameViews } from './game-views.js';
 import type { Keys } from './keys.js';
+import type { SignIn } from './platform/sign-in.js';
 import { checkPackages, installPackages } from './packages.js';
 import { answerWithPage } from './pages.js';
 import { readList } from './read-list.js';
@@ -55,7 +56,13 @@ export class MainWindow {
   /** Cancels the installation that runs, or `null`. */
   #installing: AbortController | null = null;
 
-  constructor(library: Library, trusted: TrustedFolders, settings: SettingsStore, keys: Keys) {
+  constructor(
+    library: Library,
+    trusted: TrustedFolders,
+    settings: SettingsStore,
+    keys: Keys,
+    signIn: SignIn,
+  ) {
     this.#library = library;
     this.#trusted = trusted;
     this.window = new BrowserWindow({
@@ -77,6 +84,7 @@ export class MainWindow {
       this.window,
       settings,
       keys,
+      signIn,
       new SoundFile(app.getPath('userData')),
       {
         onList: () => {

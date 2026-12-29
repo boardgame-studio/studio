@@ -1,5 +1,5 @@
 import { useBuildChoice } from '@boardgame-studio/studio-pages';
-import { FolderOpen, Hammer, PackageOpen, Play, Trash2, Upload } from 'lucide-react';
+import { ExternalLink, FolderOpen, Hammer, PackageOpen, Play, Trash2, Upload } from 'lucide-react';
 import { useState } from 'react';
 import { toast } from 'sonner';
 import { Button } from '@boardgame-studio/studio-pages/ui/button';
@@ -8,17 +8,24 @@ import { Confirm } from '@boardgame-studio/studio-pages/ui/dialog';
 import { State } from '@boardgame-studio/studio-pages/ui/state';
 import { messageOf, time } from '../../ui/words.js';
 import { AskButton } from '../agent/ask.js';
-import { read, work } from '../bridge.js';
+import { read, studio, work } from '../bridge.js';
 import { BuildDialog } from '../build-dialog.js';
 import { PageHead } from '../page-head.js';
+import { BuildBadge, UploadsNote, useUploads } from '../platform/uploads.js';
 import { TaskPanel } from '../task-panel.js';
 import { startTask, useIsRunning, useTask } from '../tasks.js';
+
+/** The same build again brings only its charts, when they have changed. */
+const isThere = (state: string | undefined) => state === 'uploaded' || state === 'released';
 
 /** The builds of the game on this computer. */
 export function BuildsPage({ onPlaytest }: { onPlaytest: (version: string) => void }) {
   const { builds, chosen, choose, refresh } = useBuildChoice();
   const [isAsking, setIsAsking] = useState(false);
   const isRunning = useIsRunning();
+  const view = useUploads();
+  const { uploads } = view;
+  const page = uploads?.page ?? null;
   const task = useTask('build', 'upload-build');
   const upload = (version: string) => {
     void startTask({ kind: 'upload-build', version }).then((wrong) => {
@@ -86,6 +93,18 @@ export function BuildsPage({ onPlaytest }: { onPlaytest: (version: string) => vo
             Upload a build to play it with others. Only you see it on the platform until you release
             it there.
           </p>
+          <UploadsNote view={view} what="builds" />
+          {page !== null && (
+            <Button
+              size="small"
+              look="ghost"
+              className="justify-self-start"
+              onClick={() => void studio.openWebsite(page)}
+            >
+              <ExternalLink aria-hidden />
+              Open the game on the platform
+            </Button>
+          )}
         </div>
         {builds.length === 0 ? (
           <State icon={PackageOpen} title="No build yet" />
@@ -97,7 +116,10 @@ export function BuildsPage({ onPlaytest }: { onPlaytest: (version: string) => vo
                 className="flex flex-wrap items-center gap-x-5 gap-y-3 border-t border-line py-3.5"
               >
                 <div className="grid min-w-50 flex-1 gap-1">
-                  <strong className="text-lg">{version}</strong>
+                  <span className="flex flex-wrap items-center gap-3">
+                    <strong className="text-lg">{version}</strong>
+                    <BuildBadge state={uploads?.builds[version]} />
+                  </span>
                   <span className="text-[15px] text-quiet">Built {time(builtAt)}</span>
                 </div>
                 <div className="flex flex-wrap items-center gap-2">
@@ -117,11 +139,11 @@ export function BuildsPage({ onPlaytest }: { onPlaytest: (version: string) => vo
                       <Button
                         size="small"
                         tone="share"
-                        disabled={isRunning}
+                        disabled={isRunning || uploads?.builds[version] === 'other'}
                         aria-label={`Upload ${version}`}
                       >
                         <Upload aria-hidden />
-                        Upload
+                        {isThere(uploads?.builds[version]) ? 'Upload its charts' : 'Upload'}
                       </Button>
                     }
                     title={`Upload ${version}?`}

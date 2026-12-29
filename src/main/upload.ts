@@ -12,6 +12,7 @@ import {
 } from '@boardgame-studio/studio-project';
 import type { TaskRequest } from '../shared/work.js';
 import type { Keys } from './keys.js';
+import type { SignIn } from './platform/sign-in.js';
 
 export type UploadRequest = Extract<TaskRequest, { kind: `upload-${string}` }>;
 
@@ -28,18 +29,23 @@ export type Upload = (request: UploadRequest, signal: AbortSignal) => Promise<Up
 const MOST_REPORT_BYTES = 100_000_000;
 
 /**
- * Sends builds and results of a game to the platform. The app does this itself: no code of the game
- * runs, and none gets the key. What a game wrote is only read, and only in its own folder.
+ * Sends builds and results of a game to the platform, with the sign-in, or else with an upload key. The app does this itself: no code of the game
+ * runs, and none gets the sign-in or the key. What a game wrote is only read, and only in its own folder.
  */
-export function createUpload(folder: string, settings: SettingsStore, keys: Keys): Upload {
+export function createUpload(
+  folder: string,
+  settings: SettingsStore,
+  keys: Keys,
+  signIn: Pick<SignIn, 'token'>,
+): Upload {
   return async (request, signal) => {
-    const key = await keys.read('platform');
+    const token = await signIn.token();
+    const key = token ?? (await keys.read('platform'));
     if (key === null) {
-      throw new Problem(
-        'There is no upload key. Make one on the platform, and paste it in Settings.',
-      );
+      throw new Problem('Sign in to the platform first, here or in Settings.');
     }
-    if (!isUploadKey(key)) throw new Problem('The upload key is not valid. Paste it in Settings.');
+    if (token === null && !isUploadKey(key))
+      throw new Problem('The upload key is not valid. Paste it in Settings.');
     const platform = { url: getPlatformAddress(settings), key };
     const place = getVersionFolder(folder, request.version);
 

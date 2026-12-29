@@ -2,6 +2,7 @@ import { SettingsView, type SettingsApi } from '@boardgame-studio/studio-pages';
 import { useEffect, useState } from 'react';
 import type { InstalledPackage, SettingsAnswer } from '../../shared/bridge.js';
 import { studio } from './bridge.js';
+import { AccountCard } from './platform/account-card.js';
 
 /** Reads an answer of the main process. Throws its problem. */
 async function read(answer: Promise<SettingsAnswer>) {
@@ -28,6 +29,7 @@ const api: SettingsApi = {
 export function AppSettings() {
   return (
     <SettingsView api={api} inApp openWebsite={(url) => void studio.openWebsite(url)}>
+      <AccountCard />
       <Packages />
     </SettingsView>
   );

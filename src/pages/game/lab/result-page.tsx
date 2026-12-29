@@ -6,7 +6,7 @@ import {
 } from '@boardgame-studio/runtime-batch';
 import { useGameApi } from '@boardgame-studio/studio-pages';
 import type { SimulationInfo } from '@boardgame-studio/studio-protocol';
-import { ArrowLeft, Trash2, Upload } from 'lucide-react';
+import { ArrowLeft, ExternalLink, Trash2, Upload } from 'lucide-react';
 import { useMemo, type ReactNode } from 'react';
 import { toast } from 'sonner';
 import { Button } from '@boardgame-studio/studio-pages/ui/button';
@@ -15,7 +15,10 @@ import { Confirm } from '@boardgame-studio/studio-pages/ui/dialog';
 import { SelectField } from '@boardgame-studio/studio-pages/ui/field';
 import { Loading, Skeleton } from '@boardgame-studio/studio-pages/ui/state';
 import { duration, messageOf, number, plural, time } from '../../ui/words.js';
+import type { Uploads } from '../../../shared/work.js';
 import { AskButton } from '../agent/ask.js';
+import { studio } from '../bridge.js';
+import { ResultBadge } from '../platform/uploads.js';
 import { useStore } from '../store.js';
 import { startTask, useIsRunning } from '../tasks.js';
 import { Compared } from './compared.js';
@@ -32,6 +35,7 @@ const NOTHING = 'nothing';
 /** One result: its charts, and how it differs from another. */
 export function ResultPage({
   info,
+  upload,
   others,
   onClose,
   onDeleted,
@@ -39,6 +43,8 @@ export function ResultPage({
   children,
 }: {
   info: SimulationInfo;
+  /** Where it is on the platform, when that is known. */
+  upload: Uploads['results'][string] | undefined;
   others: readonly SimulationInfo[];
   onClose: () => void;
   onDeleted: () => void;
@@ -47,6 +53,7 @@ export function ResultPage({
 }) {
   const api = useGameApi();
   const isRunning = useIsRunning();
+  const page = upload?.page ?? null;
   const result = useResult(info);
   const chosen = useStore(comparisons);
   const other = chosen[keyOf(info)] ?? NOTHING;
@@ -70,6 +77,7 @@ export function ResultPage({
             <h2 className="flex flex-wrap items-center gap-3 text-2xl">
               {botsText(info.bots)}
               <Stopped info={info} />
+              <ResultBadge result={upload} />
             </h2>
             <p className="text-quiet">
               Version {info.version}, {time(info.savedAt)}
@@ -82,19 +90,26 @@ export function ResultPage({
               reference={{ kind: 'sim', target: keyOf(info), at: null }}
               name="this result"
             />
-            <Button
-              tone="share"
-              disabled={isRunning}
-              title="Send it to the Simulation Lab of the platform, where only you see it"
-              onClick={() => {
-                void startTask({ kind: 'upload-result', ...pick(info) }).then((wrong) => {
-                  if (wrong !== null) toast.error(wrong);
-                });
-              }}
-            >
-              <Upload aria-hidden />
-              Upload
-            </Button>
+            {page !== null ? (
+              <Button tone="share" onClick={() => void studio.openWebsite(page)}>
+                <ExternalLink aria-hidden />
+                Open it on the platform
+              </Button>
+            ) : (
+              <Button
+                tone="share"
+                disabled={isRunning || upload?.needsBuild === true}
+                title="Send it to the Simulation Lab of the platform, where only you see it"
+                onClick={() => {
+                  void startTask({ kind: 'upload-result', ...pick(info) }).then((wrong) => {
+                    if (wrong !== null) toast.error(wrong);
+                  });
+                }}
+              >
+                <Upload aria-hidden />
+                Upload
+              </Button>
+            )}
             <Confirm
               trigger={
                 <Button look="ghost">
@@ -114,6 +129,11 @@ export function ResultPage({
             />
           </div>
         </div>
+        {upload?.needsBuild === true && page === null && (
+          <p className="text-[15px] text-quiet">
+            To upload this result, upload the build that played it first, on the page Builds.
+          </p>
+        )}
       </div>
       {children}
       {result === null && (
