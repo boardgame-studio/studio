@@ -8,6 +8,7 @@ import { Loading, State } from '@boardgame-studio/studio-pages/ui/state';
 import { number, plural, time } from '../../ui/words.js';
 import { PageHead } from '../page-head.js';
 import { AskButton } from '../agent/ask.js';
+import { ResultBadge, UploadsNote, useUploads } from '../platform/uploads.js';
 import { useStore } from '../store.js';
 import { TaskPanel } from '../task-panel.js';
 import { useTask } from '../tasks.js';
@@ -24,6 +25,7 @@ export function LabPage({ onWatch }: { onWatch: OnWatch }) {
   const open = useStore(openResult);
   const setOpen = openResult.set;
   const task = useTask('simulate', 'upload-result');
+  const view = useUploads();
 
   const shown = results?.find((item) => open !== null && keyOf(item) === keyOf(open));
   const panel = task && (
@@ -46,6 +48,7 @@ export function LabPage({ onWatch }: { onWatch: OnWatch }) {
       <ResultPage
         key={keyOf(shown)}
         info={shown}
+        upload={view.uploads?.results[keyOf(shown)]}
         others={(results ?? []).filter((item) => item !== shown)}
         onWatch={onWatch}
         onClose={() => {
@@ -70,6 +73,7 @@ export function LabPage({ onWatch }: { onWatch: OnWatch }) {
       {panel}
       <Card className="grid gap-3">
         <CardTitle>Results</CardTitle>
+        <UploadsNote view={view} what="results" />
         {problem !== null ? (
           <p role="alert" className="text-bad-ink">
             {problem}
@@ -95,6 +99,7 @@ export function LabPage({ onWatch }: { onWatch: OnWatch }) {
                 >
                   <span className="font-semibold">{botsText(item.bots)}</span>
                   <Stopped info={item} />
+                  <ResultBadge result={view.uploads?.results[keyOf(item)]} />
                   <span className="basis-full text-[15px] text-quiet">
                     Version {item.version}, {matchesText(item)}
                     {item.failed > 0 && `, ${plural(item.failed, 'failure')}`}, {time(item.savedAt)}

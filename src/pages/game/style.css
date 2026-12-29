@@ -1,12 +1,12 @@
 /* The rest of the style is in @boardgame-studio/studio-pages, also the one of the menu. */
 
 /* The packages, below the settings that the site of the core draws. */
-.settings-page section.packages {
+.settings-page section:is(.packages, .account) {
   display: grid;
   gap: 12px;
 }
 
-.settings-page section.packages h3 {
+.settings-page section:is(.packages, .account) h3 {
   margin: 0;
   font-size: 17px;
 }
@@ -89,4 +89,17 @@
 
 .markdown.design h2 {
   font-size: 24px;
+}
+
+/* The account stands first: with it, nobody needs the key below. */
+.settings-page:has(> .account) > h2 {
+  order: -2;
+}
+
+.settings-page > .account {
+  order: -1;
+}
+
+.settings-page section.account h3 {
+  font-size: 20px;
 }

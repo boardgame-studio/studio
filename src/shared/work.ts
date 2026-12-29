@@ -158,6 +158,35 @@ export interface AgentState {
   readonly model: string;
 }
 
+/** Who is signed in to the platform. */
+export interface AccountInfo {
+  /** Its address. */
+  readonly platform: string;
+  readonly isSignedIn: boolean;
+  /** `null` when nobody is signed in, or has no username there yet. */
+  readonly username: string | null;
+}
+
+/** What of a game is on the platform. */
+export interface Uploads {
+  /** The page of the game there, or `null` when it has none. */
+  readonly page: string | null;
+  /** By version. `other` means that another build has this version there. The others are not there. */
+  readonly builds: Readonly<Record<string, 'uploaded' | 'released' | 'other'>>;
+  /** By version and name, `0.1.0/2026-12-29 13-00-00`. */
+  readonly results: Readonly<
+    Record<
+      string,
+      {
+        /** Its page there, or `null` when it is not there. */
+        readonly page: string | null;
+        /** The build that it is about is not there, and has to be first. */
+        readonly needsBuild: boolean;
+      }
+    >
+  >;
+}
+
 export interface WorkBridge {
   listFiles(): Promise<Reply<readonly GameFile[]>>;
   readFile(path: string): Promise<Reply<{ readonly text: string; readonly hash: string }>>;
@@ -175,6 +204,9 @@ export interface WorkBridge {
   showBuild(version: string): Promise<Reply<null>>;
   /** Moves the folder of a version to the trash: its build, playtests, saved matches and results. */
   removeVersion(version: string): Promise<Reply<null>>;
+
+  /** What of the game is on the platform, or `null` when nobody is signed in. */
+  readUploads(): Promise<Reply<Uploads | null>>;
 
   readTask(): Promise<Reply<Task | null>>;
   startTask(request: TaskRequest): Promise<Reply<null>>;

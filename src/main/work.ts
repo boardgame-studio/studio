@@ -16,6 +16,8 @@ import { createRunInCopy } from './agent/run-in-copy.js';
 import type { Keys } from './keys.js';
 import { GameFiles } from './game-files.js';
 import { collectTypes } from './game-types.js';
+import { createReadUploads } from './platform/read-uploads.js';
+import type { SignIn } from './platform/sign-in.js';
 import { answer } from './reply.js';
 import { Tasks } from './tasks.js';
 import { createUpload } from './upload.js';
@@ -65,6 +67,7 @@ export function answerWork(
   folder: string,
   settings: SettingsStore,
   keys: Keys,
+  signIn: SignIn,
 ): Work {
   const files = new GameFiles(folder);
   const send = (name: 'onTask' | 'onAgent', value: unknown) => {
@@ -75,7 +78,7 @@ export function answerWork(
     (task) => {
       send('onTask', task);
     },
-    createUpload(folder, settings, keys),
+    createUpload(folder, settings, keys, signIn),
   );
   const agent = new DesignAgent(
     folder,
@@ -135,6 +138,7 @@ export function answerWork(
     return null;
   });
 
+  handle('readUploads', createReadUploads(folder, settings, signIn));
   handle('readTask', () => tasks.last);
   handle('startTask', (value) => {
     tasks.start(requestSchema.parse(value));

@@ -9,7 +9,11 @@ import { createFolder } from './folder.js';
 
 const RESULT = { kind: 'upload-result', version: '0.1.0', name: 'one' } as const;
 
-async function createGame({ isSilent = false, key = 'bgs_upload_test' } = {}) {
+async function createGame({
+  isSilent = false,
+  key = 'bgs_upload_test',
+  token = null as string | null,
+} = {}) {
   const { sent, url } = await startFakePlatform({ isSilent });
   const folder = createFolder();
   const results = path.join(folder, '.bgs/0.1.0/simulations');
@@ -18,13 +22,14 @@ async function createGame({ isSilent = false, key = 'bgs_upload_test' } = {}) {
     BGS_PLATFORM_URL: url,
     BGS_UPLOAD_KEY: key,
   });
+  const signIn = { token: () => Promise.resolve(token) };
   const never = () => Promise.reject(new Error('not needed'));
   const keys = new Keys(createFolder(), settings, {
     isAvailable: () => Promise.resolve(false),
     encrypt: never,
     decrypt: never,
   });
-  return { folder, results, sent, url, upload: createUpload(folder, settings, keys) };
+  return { folder, results, sent, url, upload: createUpload(folder, settings, keys, signIn) };
 }
 
 describe('an upload', () => {
@@ -40,10 +45,17 @@ describe('an upload', () => {
     ]);
   });
 
+  it('uses the sign-in when there is one', async () => {
+    const { results, sent, upload } = await createGame({ token: 'access' });
+    writeFileSync(path.join(results, 'one.json'), '{}');
+    await upload(RESULT, new AbortController().signal);
+    expect(sent).toMatchObject([{ key: 'Bearer access' }]);
+  });
+
   it('sends nothing without a key, or that is not of the game', async () => {
     const { signal } = new AbortController();
     const without = await createGame({ key: '' });
-    await expect(without.upload(RESULT, signal)).rejects.toThrow('There is no upload key');
+    await expect(without.upload(RESULT, signal)).rejects.toThrow('Sign in to the platform first');
     const { results, sent, upload } = await createGame();
     await expect(upload(RESULT, signal)).rejects.toThrow('no longer there');
     const other = path.join(createFolder(), 'private.json');

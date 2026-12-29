@@ -1,11 +1,19 @@
 import { createHash } from 'node:crypto';
 import path from 'node:path';
-import { dialog, session, WebContentsView, type BrowserWindow, type WebContents } from 'electron';
+import {
+  app,
+  dialog,
+  session,
+  WebContentsView,
+  type BrowserWindow,
+  type WebContents,
+} from 'electron';
 import type { SettingsStore } from '@boardgame-studio/studio-project';
 import type { GameEntry } from '@boardgame-studio/studio-protocol';
 import type { ListedGames } from '../shared/bridge.js';
 import { nameOfGame } from '../shared/name-of-game.js';
 import type { Keys } from './keys.js';
+import type { SignIn } from './platform/sign-in.js';
 import { lockContents, lockSession, PAGES_PATH, readAddress } from './lock.js';
 import { listPackages } from './packages.js';
 import { answer } from './reply.js';
@@ -34,6 +42,7 @@ export class GameViews {
   readonly #window: BrowserWindow;
   readonly #settings: SettingsStore;
   readonly #keys: Keys;
+  readonly #signIn: SignIn;
   readonly #sound: SoundFile;
   readonly #onList: () => void;
   readonly #onInstall: (folder: string) => void;
@@ -52,6 +61,7 @@ export class GameViews {
     window: BrowserWindow,
     settings: SettingsStore,
     keys: Keys,
+    signIn: SignIn,
     sound: SoundFile,
     {
       onList,
@@ -68,6 +78,7 @@ export class GameViews {
     this.#window = window;
     this.#settings = settings;
     this.#keys = keys;
+    this.#signIn = signIn;
     this.#sound = sound;
     this.#onList = onList;
     this.#onInstall = onInstall;
@@ -243,7 +254,19 @@ export class GameViews {
       return null;
     });
     answerSettings(contents, this.#settings, this.#keys);
-    const work = answerWork(contents, folder, this.#settings, this.#keys);
+    answer(contents, 'read-account', () => this.#signIn.describe());
+    answer(contents, 'sign-in', async () => {
+      const account = await this.#signIn.start();
+      // The browser is in front.
+      app.focus({ steal: true });
+      return account;
+    });
+    answer(contents, 'cancel-sign-in', () => {
+      this.#signIn.cancel();
+      return null;
+    });
+    answer(contents, 'sign-out', () => this.#signIn.signOut());
+    const work = answerWork(contents, folder, this.#settings, this.#keys, this.#signIn);
     // A reload from the menu. The page asks to stay while it has changes that are not saved.
     contents.on('will-prevent-unload', (event) => {
       const choice = dialog.showMessageBoxSync(this.#window, {
