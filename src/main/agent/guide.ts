@@ -58,7 +58,9 @@ At the end, say what the numbers mean for the game, such as a seat that wins too
 
 - Read the guides "clients" and "accessibility" first.
 - Use text and shapes, and no pictures. Show all that a player needs to decide: whose turn it is, what they can do, what just happened, and who won and why.
-- It must work on a phone, 360 pixels wide, with buttons that are large enough to tap, and with the keyboard.
+- It must work on a phone of 360 × 640 pixels and with the keyboard. Nothing goes over the side, and each button is at least 44 × 44 pixels.
+- The table gets an element of a fixed size, and what is larger is cut off. So its outermost element scrolls by itself, with \`height: 100%\` and \`overflow: auto\`, and nothing around a part that can grow hides its overflow.
+- Keep the test of the example that the table fits a phone, with \`checkPhone\`, and give it views from the start, from late in a match with the most on the table, and with the result. In a game whose packages do not have \`checkPhone\` yet, leave this test out and say so: another test of the width would not measure a phone.
 - Change the tests of the client too. They need a browser, so the checks do not run them. Read them once more instead, and say that they did not run.
 - Run the checks, and repair what fails.]`,
 };
