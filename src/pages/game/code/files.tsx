@@ -83,8 +83,8 @@ export interface FileActions {
   onPaste: (folder: string) => void;
   onNew: (folder: string) => void;
   onDelete: (path: string) => void;
-  /** Opens the agent with it in the message. */
-  onAsk: (path: string) => void;
+  /** Opens the agent with it in the message. `null` without AI. */
+  onAsk: ((path: string) => void) | null;
 }
 
 interface Props {
@@ -132,15 +132,17 @@ export function Files({
           <p className="max-w-72 truncate px-3 py-1.5 font-mono text-[13px] text-quiet">
             {at === '' ? 'The whole project' : at}
           </p>
-          <ContextItem
-            disabled={at === ''}
-            onSelect={() => {
-              actions.onAsk(at);
-            }}
-          >
-            <Sparkles aria-hidden />
-            Ask the agent
-          </ContextItem>
+          {actions.onAsk !== null && (
+            <ContextItem
+              disabled={at === ''}
+              onSelect={() => {
+                actions.onAsk?.(at);
+              }}
+            >
+              <Sparkles aria-hidden />
+              Ask the agent
+            </ContextItem>
+          )}
           <ContextItem
             disabled={!isFile}
             onSelect={() => {

@@ -2,6 +2,7 @@ import { Sparkles } from 'lucide-react';
 import { Button } from '@boardgame-studio/studio-pages/ui/button';
 import type { AgentFile } from '../../../shared/work.js';
 import { writeReference, type Reference } from '../../../shared/references.js';
+import { useHasAi } from '../platform/account.js';
 import { Store } from '../store.js';
 
 /** The message that the designer writes. It stays while another page shows. */
@@ -21,7 +22,7 @@ export function askAbout(reference: Reference, note = ''): void {
   asked.set(asked.get() + 1);
 }
 
-/** Beside something that a message can refer to. */
+/** Beside something that a message can refer to. Without AI, there is nothing. */
 export function AskButton({
   reference,
   name,
@@ -33,6 +34,7 @@ export function AskButton({
   /** Where there is room for more than an icon. */
   hasText?: boolean;
 }) {
+  if (!useHasAi()) return null;
   return (
     <Button
       size={hasText ? 'normal' : 'small'}

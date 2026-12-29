@@ -53,7 +53,7 @@ export function createReadUploads(
   };
 
   return async () => {
-    await signIn.readUsername();
+    await signIn.refresh();
     const token = await signIn.token();
     const game = await read(path.join(folder, MANIFEST), gameSchema);
     if (token === null || game === null) return null;

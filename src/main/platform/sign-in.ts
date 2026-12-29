@@ -3,9 +3,10 @@ import { existsSync, readFileSync, rmSync } from 'node:fs';
 import { createServer } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import path from 'node:path';
+import { isDeepStrictEqual } from 'node:util';
 import { z } from '@boardgame-studio/sdk';
 import { getPlatformAddress, Problem, type SettingsStore } from '@boardgame-studio/studio-project';
-import type { AccountInfo } from '../../shared/work.js';
+import type { AccountInfo } from '../../shared/account.js';
 import type { Encryption } from '../keys.js';
 import { replaceFile } from '../replace-file.js';
 
@@ -15,7 +16,12 @@ const LONGEST = { signIn: 300_000, answer: 15_000 };
 const EARLY = 600_000;
 
 const appSchema = z.object({ issuer: z.url(), clientId: z.string().min(1) });
-const accountSchema = z.object({ username: z.string().nullable() });
+const planSchema = z.object({
+  name: z.string(),
+  publish: z.boolean(),
+  ai: z.object({ own: z.boolean() }),
+});
+const accountSchema = z.object({ username: z.string().nullable(), plan: planSchema });
 const tokensSchema = z.object({
   access_token: z.string().min(1),
   refresh_token: z.string().min(1),
@@ -26,8 +32,13 @@ const savedSchema = appSchema.extend({
   /** The platform that it is for. */
   platform: z.string(),
   username: z.string().nullable(),
+  /** Missing until the platform has said it. */
+  plan: planSchema.nullable().default(null),
   tokens: z.string(),
 });
+
+/** What the sign-in knows of an account. */
+export type SignedIn = Omit<AccountInfo, 'wantsAi'>;
 
 type App = z.infer<typeof appSchema>;
 type Tokens = z.infer<typeof keptTokensSchema>;
@@ -41,9 +52,11 @@ type Kept = Omit<z.infer<typeof savedSchema>, 'tokens'> & {
  * designer, who returns to a port of this computer. The tokens are encrypted in a file, or only in
  * the memory where the system keeps no password. No page and no game gets one.
  *
- * Only an upload or the status decrypts them, as the system can ask the designer then.
+ * The system can ask the designer when the app decrypts them for the first time.
  */
 export class SignIn {
+  /** Called after somebody signed in or out, or has another username or plan. */
+  onChange: () => void = () => undefined;
   readonly #file: string;
   readonly #settings: SettingsStore;
   readonly #encryption: Encryption;
@@ -65,17 +78,18 @@ export class SignIn {
   }
 
   /** What a page may know. */
-  describe(): AccountInfo {
+  describe(): SignedIn {
     const kept = this.#read();
     return {
       platform: getPlatformAddress(this.#settings),
       isSignedIn: kept !== null,
       username: kept?.username ?? null,
+      plan: kept?.plan ?? null,
     };
   }
 
   /** Opens the browser, and resolves when the designer is back. A new call ends the one before it. */
-  async start(): Promise<AccountInfo> {
+  async start(): Promise<SignedIn> {
     this.cancel();
     const waiting = new AbortController();
     this.#waiting = waiting;
@@ -83,12 +97,12 @@ export class SignIn {
       const platform = getPlatformAddress(this.#settings);
       const app = await this.#findApp(platform);
       const tokens = await this.#askInBrowser(app, waiting.signal);
-      const { username } = await askPlatform(platform, 'me', tokens.access, accountSchema);
+      const account = await askPlatform(platform, 'me', tokens.access, accountSchema);
       if (waiting.signal.aborted) {
         await revoke(app, tokens);
         throw new Problem('The sign-in was cancelled.');
       }
-      await this.#save({ ...app, platform, username, tokens });
+      await this.#save({ ...app, platform, ...account, tokens });
       return this.describe();
     } finally {
       if (this.#waiting === waiting) this.#waiting = null;
@@ -99,7 +113,7 @@ export class SignIn {
     this.#waiting?.abort();
   }
 
-  async signOut(): Promise<AccountInfo> {
+  async signOut(): Promise<SignedIn> {
     this.cancel();
     await this.#renewing?.catch(() => null);
     const kept = this.#read();
@@ -119,16 +133,18 @@ export class SignIn {
     return this.#renewing;
   }
 
-  /** Asks for the username again, when the designer had none. They pick it on the platform. */
-  async readUsername(): Promise<void> {
+  /** Asks for the username and the plan again. The designer can have others now. */
+  async refresh(): Promise<void> {
     const kept = this.#read();
-    if (kept?.username !== null) return;
+    if (kept === null) return;
     const token = await this.token();
     if (token === null) return;
-    const { username } = await askPlatform(kept.platform, 'me', token, accountSchema);
+    const account = await askPlatform(kept.platform, 'me', token, accountSchema);
     const now = this.#read();
-    if (username === null || !now?.tokens) return;
-    await this.#save({ ...now, tokens: now.tokens, username });
+    if (!now?.tokens) return;
+    const { username, plan } = now;
+    if (isDeepStrictEqual({ username, plan }, account)) return;
+    await this.#save({ ...now, tokens: now.tokens, ...account });
   }
 
   async #findToken(): Promise<string | null> {
@@ -248,6 +264,7 @@ export class SignIn {
 
   async #save(kept: Kept & { readonly tokens: Tokens }): Promise<void> {
     this.#kept = kept;
+    this.onChange();
     if (!(await this.#encryption.isAvailable())) return;
     try {
       const encrypted = await this.#encryption.encrypt(JSON.stringify(kept.tokens));
@@ -263,6 +280,7 @@ export class SignIn {
   #forget(): void {
     this.#kept = null;
     rmSync(this.#file, { force: true });
+    this.onChange();
   }
 }
 

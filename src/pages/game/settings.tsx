@@ -3,11 +3,19 @@ import { useEffect, useState } from 'react';
 import type { InstalledPackage, SettingsAnswer } from '../../shared/bridge.js';
 import { studio } from './bridge.js';
 import { AccountCard } from './platform/account-card.js';
+import { useHasAi } from './platform/account.js';
+import { AiCard } from './platform/ai-card.js';
+import { Store, useStore } from './store.js';
+
+/** A key for Anthropic is stored. It can be removed, also without AI. */
+const hasAiKey = new Store(false);
 
 /** Reads an answer of the main process. Throws its problem. */
 async function read(answer: Promise<SettingsAnswer>) {
   const result = await answer;
   if (!result.ok) throw new Error(result.problem);
+  const { anthropic } = result.info.keys;
+  hasAiKey.set(anthropic === 'app' || anthropic === 'file');
   return result.info;
 }
 
@@ -27,11 +35,16 @@ const api: SettingsApi = {
 
 /** The settings of the designer, for all games, and the packages of this one. */
 export function AppSettings() {
+  const canAsk = useHasAi();
+  const hasKey = useStore(hasAiKey);
   return (
-    <SettingsView api={api} inApp openWebsite={(url) => void studio.openWebsite(url)}>
-      <AccountCard />
-      <Packages />
-    </SettingsView>
+    <div className={canAsk ? 'contents' : `contents no-ai ${hasKey ? '' : 'no-ai-key'}`}>
+      <SettingsView api={api} inApp openWebsite={(url) => void studio.openWebsite(url)}>
+        <AccountCard />
+        <AiCard />
+        <Packages />
+      </SettingsView>
+    </div>
   );
 }
 

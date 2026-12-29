@@ -6,6 +6,7 @@ import electron from 'electron';
 import { _electron, type ElectronApplication, type Frame, type Page } from 'playwright';
 import { onTestFinished } from 'vitest';
 import { findSandboxProblem } from '../../src/main/sandbox.js';
+import { PLANS } from '../fake-sign-in.js';
 import { createFolder } from '../folder.js';
 
 /** Why there is no sandbox on this computer, or `null`. */
@@ -55,11 +56,26 @@ export interface Studio {
 }
 
 /** Makes a home for the app, with these folders in its list, and returns its environment. */
-function createHome(folders: readonly string[]) {
+function createHome(folders: readonly string[], hasAi = false) {
   const home = createFolder();
   writeFileSync(path.join(home, 'library.json'), JSON.stringify({ folders }));
+  // The platform is not there, so the plan that was saved holds.
+  const platform = 'http://127.0.0.1:9';
+  if (hasAi) {
+    const app = { platform, issuer: platform, clientId: 'studio', tokens: '' };
+    const saved = { ...app, username: 'ana', plan: PLANS.hobby };
+    writeFileSync(path.join(home, 'sign-in.json'), JSON.stringify(saved));
+  }
   const variables = process.env as Record<string, string>;
-  return { home, env: { ...variables, BGS_HOME: home, STUDIO_APP_HOME: home } };
+  return {
+    home,
+    env: {
+      ...variables,
+      BGS_HOME: home,
+      STUDIO_APP_HOME: home,
+      ...(hasAi && { BGS_PLATFORM_URL: platform }),
+    },
+  };
 }
 
 /** Starts a program that starts the app itself. Throws when it fails. */
@@ -71,12 +87,13 @@ export async function runInApp(program: string, folders: readonly string[]): Pro
   await promisify(execFile)(electron as unknown as string, [program], { env, timeout: 110_000 });
 }
 
-/** Starts the app with these folders in its list. */
+/** Starts the app with these folders in its list. `hasAi` signs in with a plan that has AI. */
 export async function startStudio(
   folders: readonly string[],
   variables: Readonly<Record<string, string>> = {},
+  { hasAi = false } = {},
 ): Promise<Studio> {
-  const { home, env: own } = createHome(folders);
+  const { home, env: own } = createHome(folders, hasAi);
   const env = { ...own, ...variables };
   const app = await _electron.launch({
     // Without the switch, a test would add a password to the keychain of the developer.

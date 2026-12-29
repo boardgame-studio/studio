@@ -4,9 +4,9 @@ import type { ListBridge } from '../shared/bridge.js' with { 'resolution-mode': 
 const { contextBridge, ipcRenderer } = electron;
 
 /** Calls `listener` with each message, and returns how to end that. */
-function listen(channel: string, listener: (value: string) => void): () => void {
-  const receive = (_event: unknown, value: string) => {
-    listener(value);
+function listen(channel: string, listener: (value: never) => void): () => void {
+  const receive = (_event: unknown, value: unknown) => {
+    listener(value as never);
   };
   ipcRenderer.on(channel, receive);
   return () => {
@@ -20,6 +20,8 @@ const bridge: ListBridge = {
   readPlace: () => ipcRenderer.invoke('read-place'),
   choosePlace: () => ipcRenderer.invoke('choose-place'),
   createGame: (name, isGuided) => ipcRenderer.invoke('create-game', name, isGuided),
+  readAccount: () => ipcRenderer.invoke('read-account'),
+  onAccount: (listener) => listen('account-changed', listener),
   removeFolder: (folder) => ipcRenderer.invoke('remove-folder', folder),
   openGame: (folder, trust, asItIs) => ipcRenderer.invoke('open-game', folder, trust, asItIs),
   installPackages: (folder) => ipcRenderer.invoke('install-packages', folder),

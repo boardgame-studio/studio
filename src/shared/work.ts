@@ -158,15 +158,6 @@ export interface AgentState {
   readonly model: string;
 }
 
-/** Who is signed in to the platform. */
-export interface AccountInfo {
-  /** Its address. */
-  readonly platform: string;
-  readonly isSignedIn: boolean;
-  /** `null` when nobody is signed in, or has no username there yet. */
-  readonly username: string | null;
-}
-
 /** What of a game is on the platform. */
 export interface Uploads {
   /** The page of the game there, or `null` when it has none. */

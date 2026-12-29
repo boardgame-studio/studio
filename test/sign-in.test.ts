@@ -3,9 +3,11 @@ import path from 'node:path';
 import { describe, expect, it, vi } from 'vitest';
 import { SettingsStore } from '@boardgame-studio/studio-project';
 import type { Encryption } from '../src/main/keys.js';
+import { Account } from '../src/main/platform/account.js';
 import { createReadUploads } from '../src/main/platform/read-uploads.js';
 import { SignIn } from '../src/main/platform/sign-in.js';
-import { startFakeSignIn } from './fake-sign-in.js';
+import { hasAi } from '../src/shared/account.js';
+import { PLANS, startFakeSignIn } from './fake-sign-in.js';
 import { createFolder } from './folder.js';
 
 /** Turns the text around, so that a test sees that nothing is stored as it is. */
@@ -32,7 +34,12 @@ describe('the sign-in', () => {
     const { platform, open, make, file } = await create();
     const signIn = make();
     expect(await signIn.token()).toBeNull();
-    const account = { platform: platform.url, isSignedIn: true, username: 'ana' };
+    const account = {
+      platform: platform.url,
+      isSignedIn: true,
+      username: 'ana',
+      plan: PLANS.hobby,
+    };
     expect(await signIn.start()).toEqual(account);
     const token = await signIn.token();
     expect(platform.access).toContain(token);
@@ -138,7 +145,7 @@ describe('the sign-in', () => {
     const signIn = make();
     expect((await signIn.start()).username).toBeNull();
     platform.account.username = 'ana';
-    await signIn.readUsername();
+    await signIn.refresh();
     expect(signIn.describe().username).toBe('ana');
     expect(make().describe().username).toBe('ana');
   });
@@ -150,6 +157,59 @@ describe('the sign-in', () => {
     const signIn = new SignIn(home, other, works, () => Promise.resolve());
     expect(signIn.describe().isSignedIn).toBe(false);
     expect(await signIn.token()).toBeNull();
+  });
+});
+
+describe('the AI of the Studio', () => {
+  it('comes with the plan, which holds without internet and ends with the sign-in', async () => {
+    const { platform, home, make } = await create();
+    const account = new Account(home, make());
+    const told = vi.fn();
+    account.listen((info) => {
+      told(hasAi(info));
+    });
+    expect(hasAi(account.describe())).toBe(false);
+    expect(() => {
+      account.checkAi();
+    }).toThrow('needs an account');
+    await account.signIn.start();
+    expect(told).toHaveBeenLastCalledWith(true);
+    account.checkAi();
+
+    const reach = vi.spyOn(globalThis, 'fetch').mockRejectedValueOnce(new Error('offline'));
+    await expect(account.signIn.refresh()).rejects.toThrow('cannot be reached');
+    reach.mockRestore();
+    expect(hasAi(new Account(home, make()).describe())).toBe(true);
+
+    platform.account.plan = PLANS.free;
+    await account.signIn.refresh();
+    expect(told).toHaveBeenLastCalledWith(false);
+    expect(new Account(home, make()).describe().plan).toEqual(PLANS.free);
+    platform.account.plan = PLANS.hobby;
+    await account.signIn.refresh();
+    expect(told).toHaveBeenLastCalledWith(true);
+    const calls = told.mock.calls.length;
+    await account.signIn.refresh();
+    expect(told).toHaveBeenCalledTimes(calls);
+    await account.signIn.signOut();
+    expect(told).toHaveBeenLastCalledWith(false);
+  });
+
+  it('stays off when the designer switched it off', async () => {
+    const { home, make } = await create();
+    const account = new Account(home, make());
+    await account.signIn.start();
+    await account.setAi(false);
+    expect(() => {
+      account.checkAi();
+    }).toThrow('switched off');
+    const again = new Account(home, make());
+    expect(again.describe()).toMatchObject({ plan: PLANS.hobby, wantsAi: false });
+    await again.setAi(true);
+    expect(hasAi(new Account(home, make()).describe())).toBe(true);
+    // A choice that cannot be read may have been a no.
+    writeFileSync(path.join(home, 'ai.json'), '{');
+    expect(hasAi(new Account(home, make()).describe())).toBe(false);
   });
 });
 

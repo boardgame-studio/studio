@@ -11,13 +11,14 @@ import {
   type TaskRequest,
   type WorkBridge,
 } from '../shared/work.js';
+import { hasAi } from '../shared/account.js';
 import { DesignAgent } from './agent/design-agent.js';
 import { createRunInCopy } from './agent/run-in-copy.js';
 import type { Keys } from './keys.js';
 import { GameFiles } from './game-files.js';
 import { collectTypes } from './game-types.js';
 import { createReadUploads } from './platform/read-uploads.js';
-import type { SignIn } from './platform/sign-in.js';
+import type { Account } from './platform/account.js';
 import { answer } from './reply.js';
 import { Tasks } from './tasks.js';
 import { createUpload } from './upload.js';
@@ -67,7 +68,7 @@ export function answerWork(
   folder: string,
   settings: SettingsStore,
   keys: Keys,
-  signIn: SignIn,
+  account: Account,
 ): Work {
   const files = new GameFiles(folder);
   const send = (name: 'onTask' | 'onAgent', value: unknown) => {
@@ -78,7 +79,7 @@ export function answerWork(
     (task) => {
       send('onTask', task);
     },
-    createUpload(folder, settings, keys, signIn),
+    createUpload(folder, settings, keys, account.signIn),
   );
   const agent = new DesignAgent(
     folder,
@@ -89,6 +90,10 @@ export function answerWork(
       send('onAgent', state);
     },
   );
+  // What it has done stays, for when the designer has AI again.
+  const stopListening = account.listen((info) => {
+    if (!hasAi(info)) agent.stop();
+  });
   let unsaved = 0;
   const handle = (name: keyof WorkBridge, action: (...values: unknown[]) => unknown) => {
     answer(contents, `work:${name}`, action);
@@ -138,7 +143,7 @@ export function answerWork(
     return null;
   });
 
-  handle('readUploads', createReadUploads(folder, settings, signIn));
+  handle('readUploads', createReadUploads(folder, settings, account.signIn));
   handle('readTask', () => tasks.last);
   handle('startTask', (value) => {
     tasks.start(requestSchema.parse(value));
@@ -151,10 +156,12 @@ export function answerWork(
 
   handle('readAgent', () => agent.state);
   handle('sendToAgent', (words, attached) => {
+    account.checkAi();
     agent.send(text.parse(words), filesSchema.parse(attached));
     return null;
   });
   handle('startGuideStep', () => {
+    account.checkAi();
     agent.startStep();
     return null;
   });
@@ -200,6 +207,7 @@ export function answerWork(
       return unsaved;
     },
     stop: async () => {
+      stopListening();
       tasks.cancel();
       await agent.reset();
     },

@@ -4,6 +4,7 @@ import { systemEncryption } from './encryption.js';
 import { Keys } from './keys.js';
 import { APP_SCHEME, MainWindow, prepareListSession } from './main-window.js';
 import { setMenu } from './menu.js';
+import { Account } from './platform/account.js';
 import { SignIn } from './platform/sign-in.js';
 import { removeAllTemporary, removeLeftovers } from './temporary.js';
 import { TrustedFolders } from './trust.js';
@@ -31,9 +32,11 @@ if (app.requestSingleInstanceLock()) {
     shell.openExternal(url),
   );
 
+  const account = new Account(app.getPath('userData'), signIn);
+
   const show = () => {
     if (main === null || main.window.isDestroyed()) {
-      main = new MainWindow(library, trusted, settings, keys, signIn);
+      main = new MainWindow(library, trusted, settings, keys, account);
     }
     const { window } = main;
     if (window.isMinimized()) window.restore();
@@ -66,6 +69,8 @@ if (app.requestSingleInstanceLock()) {
     prepareListSession();
     setMenu(() => (main === null || main.window.isDestroyed() ? null : main.shownContents));
     show();
+    // The plan can be another one. Without internet, the last one holds.
+    signIn.refresh().catch(() => undefined);
   });
 } else {
   app.quit();
