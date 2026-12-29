@@ -100,7 +100,7 @@ export class GameCopy {
   }
 
   /** What differs between the copy and the game as the copy got it. */
-  async readChanges(): Promise<FileChange[]> {
+  async readChanges(): Promise<Omit<FileChange, 'summary'>[]> {
     const now = await this.#readTexts();
     return [...new Set([...this.#base.keys(), ...now.keys()])].sort().flatMap((file) => {
       const before = this.#base.get(file) ?? null;

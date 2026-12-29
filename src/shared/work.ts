@@ -77,6 +77,8 @@ export interface FileChange {
   readonly added: number;
   readonly removed: number;
   readonly lines: readonly DiffLine[];
+  /** What the change does, in the words of the agent. */
+  readonly summary: string | null;
 }
 
 /** What happened in the conversation, from the first to the last. */
@@ -88,7 +90,7 @@ export type AgentItem =
   | {
       readonly kind: 'accepted';
       readonly id: number;
-      readonly files: readonly string[];
+      readonly files: readonly Pick<FileChange, 'path' | 'summary'>[];
       readonly isUndone: boolean;
     }
   | { readonly kind: 'note'; readonly text: string; readonly failed: boolean };
@@ -106,11 +108,24 @@ export interface AgentFile {
 export const MOST_FILES = 5;
 export const LARGEST_FILES = 20 * 1024 * 1024;
 
-/** A question about the game, with answers to choose from. */
-export interface DesignQuestion {
-  readonly question: string;
-  readonly choices: readonly { readonly label: string; readonly detail: string }[];
+interface Choice {
+  readonly label: string;
+  readonly detail: string;
 }
+
+/** A question about the game. The designer can always answer in their own words instead. */
+export type DesignQuestion = { readonly question: string } & (
+  | { readonly kind: 'one' | 'several'; readonly choices: readonly Choice[] }
+  | {
+      readonly kind: 'number';
+      readonly min: number;
+      readonly max: number;
+      readonly step: number;
+      /** What is counted, such as `minutes`. */
+      readonly unit: string;
+    }
+  | { readonly kind: 'text' }
+);
 
 /** The conversation with the design agent. It belongs to the open game, and ends with it. */
 export interface AgentState {

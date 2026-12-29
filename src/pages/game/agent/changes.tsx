@@ -1,10 +1,11 @@
+import { ChevronRight } from 'lucide-react';
 import type { ReactNode } from 'react';
 import type { DiffLine, FileChange } from '../../../shared/work.js';
 import { Card } from '@boardgame-studio/studio-pages/ui/card';
 import { cn } from '@boardgame-studio/studio-pages/ui/cn';
 import { plural } from '../../ui/words.js';
 
-/** The exact lines that differ between the game and the copy of the agent. */
+/** What differs between the game and the copy of the agent. A click on a file shows its lines. */
 export function Changes({
   changes,
   children,
@@ -21,10 +22,10 @@ export function Changes({
       {changes.map((change) => (
         <details
           key={change.path}
-          open={changes.length <= 5}
           className="overflow-hidden rounded-lg border border-line bg-page"
         >
-          <summary className="flex cursor-pointer flex-wrap items-center gap-3 bg-raised px-3 py-2 text-sm">
+          <summary className="group flex cursor-pointer flex-wrap items-center gap-x-3 gap-y-0.5 bg-raised px-3 py-2 text-sm">
+            <ChevronRight aria-hidden className="size-4 shrink-0 text-quiet in-open:rotate-90" />
             <span className="font-mono wrap-anywhere">{change.path}</span>
             {change.kind !== 'changed' && (
               <span className="text-quiet">{change.kind === 'added' ? 'New' : 'Deleted'}</span>
@@ -33,6 +34,9 @@ export function Changes({
               <span className="text-ink">+{change.added}</span>{' '}
               <span className="text-bad-ink">−{change.removed}</span>
             </span>
+            {change.summary !== null && (
+              <span className="basis-full pl-7 text-[15px] text-ink">{change.summary}</span>
+            )}
           </summary>
           <div
             tabIndex={0}

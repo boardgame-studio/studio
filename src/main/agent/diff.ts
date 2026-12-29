@@ -12,7 +12,7 @@ export function describeChange(
   path: string,
   before: string | null,
   after: string | null,
-): FileChange {
+): Omit<FileChange, 'summary'> {
   const all = compareLines(linesOf(before ?? ''), linesOf(after ?? ''));
   const count = (kind: DiffLine['kind']) => all.filter((line) => line.kind === kind).length;
   return {

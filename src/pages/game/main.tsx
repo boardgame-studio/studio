@@ -23,6 +23,9 @@ import { Loading, Skeleton } from '@boardgame-studio/studio-pages/ui/state';
 import { Toaster } from '@boardgame-studio/studio-pages/ui/toaster';
 import { AgentPage } from './agent/agent-page.js';
 import { agent } from './agent/agent-store.js';
+import { askAbout, asked } from './agent/ask.js';
+import { splitTarget, type Reference } from '../../shared/references.js';
+import { wantedPlace } from './code/code-store.js';
 import { read, studio, work } from './bridge.js';
 import { BuildsPage } from './builds/builds-page.js';
 import { LabPage } from './lab/lab-page.js';
@@ -63,6 +66,9 @@ const host: StudioHost = {
   ),
   openWebsite: (url) => void studio.openWebsite(url),
   endGamePage: () => studio.endGamePage(),
+  askAgent: ({ kind, version, name, move }) => {
+    askAbout({ kind, target: `${version}/${name}`, at: move ?? null });
+  },
 };
 
 /** The editor is large, so it loads only when the designer opens it. */
@@ -105,13 +111,20 @@ function Game({ id }: { id: string }) {
     setShown('playtest');
   }, []);
   const watch = useCallback(
-    (info: SimulationInfo, file: unknown) => {
+    (info: SimulationInfo, file: unknown, index: number) => {
       // The page Replays shows its simulation when the match closes.
       showsSimulations.set(true);
       const { build } = watchedResult.get();
       watchedResult.set({ build: build === info.version ? build : null, key: keyOf(info) });
       setShown('replays');
-      setRecording({ version: info.version, file, onEnd: endRecording });
+      setRecording({
+        version: info.version,
+        file,
+        onAsk: (move) => {
+          askAbout({ kind: 'sim', target: keyOf(info), at: index + 1 }, ` after move ${move}`);
+        },
+        onEnd: endRecording,
+      });
     },
     [endRecording],
   );
@@ -123,6 +136,30 @@ function Game({ id }: { id: string }) {
     },
     [recording, endRecording],
   );
+  /** Opens what a message to the agent refers to. */
+  const open = useCallback(
+    ({ kind, target, at }: Reference) => {
+      if (kind === 'file') {
+        wantedPlace.set({ path: target, line: at });
+        show('code');
+      } else if (kind === 'sim') {
+        openResult.set(splitTarget(target));
+        show('simulation-lab');
+      } else if (kind === 'build') show('builds');
+      else {
+        showsSimulations.set(false);
+        show('replays');
+      }
+    },
+    [show],
+  );
+  const times = useStore(asked);
+  const answered = useRef(times);
+  useEffect(() => {
+    if (answered.current === times) return;
+    answered.current = times;
+    show('ai-design-agent');
+  }, [times, show]);
   useEffect(() => {
     // A guided start goes on where the designer left it.
     read(work.readAgent()).then((state) => {
@@ -151,7 +188,7 @@ function Game({ id }: { id: string }) {
         </div>
       ),
       'ai-design-agent': (
-        <div className="site">
+        <div className="site h-full">
           <AgentPage
             onSettings={() => {
               show('settings');
@@ -159,6 +196,7 @@ function Game({ id }: { id: string }) {
             onPlay={() => {
               show('playtest');
             }}
+            onOpen={open}
           />
         </div>
       ),
@@ -196,7 +234,7 @@ function Game({ id }: { id: string }) {
       },
       ...(page !== undefined && { page }),
     };
-  }, [shown, wanted, recording, isSimulated, codeElement, show, playtest, watch, forget]);
+  }, [shown, wanted, recording, isSimulated, codeElement, show, open, playtest, watch, forget]);
   return (
     <>
       <GameView id={id} host={withMenu} />

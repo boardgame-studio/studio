@@ -13,11 +13,13 @@ import { Button } from '@boardgame-studio/studio-pages/ui/button';
 import { Card, CardTitle } from '@boardgame-studio/studio-pages/ui/card';
 import { TextField } from '@boardgame-studio/studio-pages/ui/field';
 import { messageOf, number, plural } from '../../ui/words.js';
+import { AskButton } from '../agent/ask.js';
+import { keyOf } from './words.js';
 
 type Match = SimulationReport['matches'][number];
 
 /** Opens the file of a match on the page Replays, in the build that played it. */
-export type OnWatch = (info: SimulationInfo, file: unknown) => void;
+export type OnWatch = (info: SimulationInfo, file: unknown, index: number) => void;
 
 const REASONS = {
   quickest: 'Quickest',
@@ -40,7 +42,7 @@ export function useWatch(info: SimulationInfo, onWatch: OnWatch) {
       .playAgain(info, index)
       .then(
         (file) => {
-          onWatch(info, file);
+          onWatch(info, file, index);
         },
         (error: unknown) => {
           setProblem(messageOf(error));
@@ -50,7 +52,7 @@ export function useWatch(info: SimulationInfo, onWatch: OnWatch) {
         setLoading(null);
       });
   };
-  return { loading, problem, watch };
+  return { info, loading, problem, watch };
 }
 type Watch = ReturnType<typeof useWatch>;
 
@@ -80,7 +82,7 @@ export function KeyMatches({ report, watch }: { report: SimulationReport; watch:
                   {endOf(item.match, report)}
                 </span>
               </span>
-              <WatchButton index={item.match.index} watch={watch} />
+              <MatchButtons index={item.match.index} watch={watch} />
             </li>
           ))}
         </ul>
@@ -111,7 +113,20 @@ function endOf(
   return `, ${name} won in seat ${winner + 1}${points}`;
 }
 
-export function WatchButton({ index, watch }: { index: number; watch: Watch }) {
+/** What can be done with a match: watch it, or ask the agent about it. */
+function MatchButtons({ index, watch }: { index: number; watch: Watch }) {
+  return (
+    <span className="flex shrink-0 items-center gap-1">
+      <WatchButton index={index} watch={watch} />
+      <AskButton
+        reference={{ kind: 'sim', target: keyOf(watch.info), at: index + 1 }}
+        name={`match ${index + 1}`}
+      />
+    </span>
+  );
+}
+
+function WatchButton({ index, watch }: { index: number; watch: Watch }) {
   return (
     <Button
       size="small"
@@ -182,7 +197,7 @@ export function Failures({ report, watch }: { report: SimulationReport; watch: W
                 After {plural(commands, 'move')}. Seed: {seed}
               </span>
             </span>
-            {commands > 0 && <WatchButton index={index} watch={watch} />}
+            {commands > 0 && <MatchButtons index={index} watch={watch} />}
           </li>
         ))}
       </ul>

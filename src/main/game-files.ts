@@ -49,6 +49,11 @@ export class GameFiles {
     return files.sort((a, b) => a.path.localeCompare(b.path));
   }
 
+  /** Whether there is a file, or a folder for a path that ends with `/`. */
+  has(file: string): boolean {
+    return existsSync(this.resolve(file.replace(/\/$/, '')));
+  }
+
   async read(file: string): Promise<{ text: string; hash: string }> {
     const content = await readFile(this.resolve(file)).catch(explain(file));
     return { text: content.toString('utf8'), hash: hashOf(content) };

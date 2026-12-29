@@ -23,7 +23,7 @@ export function DesignCard({ design, canDecide }: { design: string; canDecide: b
   return (
     <Card role="region" aria-label="The design" className="grid gap-4">
       {draft === null ? (
-        <div className="design-text">
+        <div className="markdown design">
           <GuideText text={design} />
         </div>
       ) : (

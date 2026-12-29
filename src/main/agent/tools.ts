@@ -2,23 +2,20 @@ import { rm, mkdir, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import type Anthropic from '@anthropic-ai/sdk';
 import { z } from '@boardgame-studio/sdk';
-import {
-  findPackage,
-  getVersionFolder,
-  listVersions,
-  Problem,
-} from '@boardgame-studio/studio-project';
-import { existsSync, readdirSync, readFileSync, realpathSync, statSync } from 'node:fs';
+import { findPackage, Problem } from '@boardgame-studio/studio-project';
+import { existsSync, readFileSync, realpathSync } from 'node:fs';
 import { findBgs, findReport, findTests } from '../commands.js';
 import { isText } from '../game-files.js';
 import { findTypeChecks } from '../packages.js';
 import { findSandboxProblem, type GameProgram } from '../sandbox.js';
 import type { DesignQuestion } from '../../shared/work.js';
 import type { GameCopy } from './game-copy.js';
+import { listOutputs, readOutput } from './outputs.js';
 
 /** How much one answer of a tool may have, in characters. */
 const LONGEST_ANSWER = 60_000;
 const MOST_FOUND = 200;
+const MOST_LISTED = 50;
 
 /** Runs a program with the packages of the game, and gives what it said. */
 export type Run = (
@@ -37,7 +34,8 @@ export interface ToolContext {
   /** Gives the answers of the designer, in the order of the questions. */
   readonly askQuestions: (questions: readonly DesignQuestion[]) => Promise<readonly string[]>;
   readonly onChecked: (passed: boolean) => void;
-  readonly onEdit: () => void;
+  /** `summary` says what the change of the file does. */
+  readonly onEdit: (path: string, summary: string) => void;
 }
 
 interface AgentTool<T> {
@@ -60,6 +58,41 @@ async function describeRisk(): Promise<string> {
     ? 'It runs the code that the agent wrote, in a sandbox: without internet, and without your other files.'
     : `It runs the code that the agent wrote, with your permissions on this computer. You can read the changes below first. ${problem}`;
 }
+
+const summary = z
+  .string()
+  .min(1)
+  .describe(
+    'What all your changes of this file do for the game, in one short sentence for the designer, who may not be a programmer. It replaces what you said about this file before.',
+  );
+const version = z.string().regex(/^\d+\.\d+\.\d+$/);
+const outputName = z.string().regex(/^[^/\\]+$/);
+
+const question = z.string().min(1);
+const choices = z
+  .array(
+    z.object({
+      label: z.string().min(1).describe('A few words'),
+      detail: z.string().describe('What it means for the game, in one short sentence'),
+    }),
+  )
+  .min(2)
+  .max(6);
+const questionSchema: z.ZodType<DesignQuestion> = z.discriminatedUnion('kind', [
+  z.object({ kind: z.literal('one').describe('One of the choices'), question, choices }),
+  z.object({ kind: z.literal('several').describe('Any of the choices'), question, choices }),
+  z
+    .object({
+      kind: z.literal('number').describe('A slider'),
+      question,
+      min: z.number(),
+      max: z.number(),
+      step: z.number().positive(),
+      unit: z.string().describe('What is counted, such as minutes'),
+    })
+    .refine(({ min, max }) => min < max, 'max must be more than min'),
+  z.object({ kind: z.literal('text').describe('Only a box for a text'), question }),
+]);
 
 const GUIDES = {
   rules: 'GAME_SDK.md',
@@ -116,9 +149,9 @@ const TOOLS = {
   edit_file: define({
     description:
       'Replaces a text in a file. `old_text` must be in the file exactly once, with the same spaces, and without line numbers.',
-    input: z.object({ path: file, old_text: z.string().min(1), new_text: z.string() }),
+    input: z.object({ path: file, old_text: z.string().min(1), new_text: z.string(), summary }),
     title: (input) => `Changed ${input.path}`,
-    use: async ({ path: name, old_text: before, new_text: after }, context) => {
+    use: async ({ path: name, old_text: before, new_text: after, summary }, context) => {
       const text = await readText(context, name);
       const count = text.split(before).length - 1;
       if (count !== 1) {
@@ -132,28 +165,29 @@ const TOOLS = {
         context,
         name,
         text.replace(before, () => after),
+        summary,
       );
       return 'Done.';
     },
   }),
   write_file: define({
     description: 'Writes a complete text file, new or instead of the one that is there.',
-    input: z.object({ path: file, content: z.string() }),
+    input: z.object({ path: file, content: z.string(), summary }),
     title: (input) => `Wrote ${input.path}`,
-    use: async ({ path: name, content }, context) => {
-      await write(context, name, content);
+    use: async ({ path: name, content, summary }, context) => {
+      await write(context, name, content, summary);
       return 'Done.';
     },
   }),
   delete_file: define({
     description: 'Deletes a text file.',
-    input: z.object({ path: file }),
+    input: z.object({ path: file, summary }),
     title: (input) => `Deleted ${input.path}`,
-    use: async ({ path: name }, context) => {
+    use: async ({ path: name, summary }, context) => {
       // Only what can come back.
       await readText(context, name);
       await rm(context.copy.files.resolve(name));
-      context.onEdit();
+      context.onEdit(name, summary);
       return 'Done.';
     },
   }),
@@ -242,26 +276,8 @@ const TOOLS = {
   }),
   ask_designer: define({
     description:
-      'Asks the designer up to four questions about the game at once, each with two to four choices. They can also answer in their own words, or leave the decision to you. Use it when the answers lead to different games, and never for technical details.',
-    input: z.object({
-      questions: z
-        .array(
-          z.object({
-            question: z.string().min(1),
-            choices: z
-              .array(
-                z.object({
-                  label: z.string().min(1).describe('A few words'),
-                  detail: z.string().describe('What it means for the game, in one short sentence'),
-                }),
-              )
-              .min(2)
-              .max(4),
-          }),
-        )
-        .min(1)
-        .max(4),
-    }),
+      'Asks the designer up to six questions about the game at once, in one form. They can also answer each in their own words, or leave it to you. Use it when the answers lead to different games, and never for technical details.',
+    input: z.object({ questions: z.array(questionSchema).min(1).max(6) }),
     title: ({ questions }) =>
       questions.length === 1 ? 'Asked you a question' : `Asked you ${questions.length} questions`,
     use: async ({ questions }, context) => {
@@ -305,7 +321,12 @@ const TOOLS = {
       content.dependencies = Object.fromEntries(
         dependencies.sort(([one], [other]) => one.localeCompare(other)),
       );
-      await write(context, place, `${JSON.stringify(content, null, 2)}\n`);
+      await write(
+        context,
+        place,
+        `${JSON.stringify(content, null, 2)}\n`,
+        `Adds the package ${name}. ${reason}`,
+      );
       return `${place} has it now. It is not installed yet.`;
     },
   }),
@@ -315,34 +336,63 @@ const TOOLS = {
     input: z.object({}),
     title: () => 'Looked at the results of the Simulation Lab',
     use: (_input, { gameFolder }) => {
-      const results = listVersions(gameFolder).flatMap((version) => {
-        const folder = path.join(getVersionFolder(gameFolder, version), 'simulations');
-        if (!existsSync(folder)) return [];
-        return readdirSync(folder)
-          .filter((name) => name.endsWith('.json'))
-          .map((name) => ({
-            version,
-            name: name.replace(/\.json$/, ''),
-            at: statSync(path.join(folder, name)).mtime.toISOString(),
-          }));
-      });
-      results.sort((a, b) => b.at.localeCompare(a.at));
+      const results = listOutputs(gameFolder, 'simulations');
       return Promise.resolve(
-        results.length === 0 ? 'There are none.' : JSON.stringify(results.slice(0, 50)),
+        results.length === 0 ? 'There are none.' : JSON.stringify(results.slice(0, MOST_LISTED)),
       );
     },
   }),
   read_simulation: define({
-    description: 'Reads the numbers of one result from list_simulations.',
+    description:
+      'Reads the numbers of one result from list_simulations, or those of a single match in it.',
     input: z.object({
-      version: z.string().regex(/^\d+\.\d+\.\d+$/),
-      name: z.string().regex(/^[^/\\]+$/),
+      version,
+      name: outputName,
+      match: z.int().min(1).optional().describe('The number of a match, from 1'),
     }),
-    title: ({ name }) => `Read the result "${name}"`,
-    use: ({ version, name }, { gameFolder }) => {
-      const data = path.join(getVersionFolder(gameFolder, version), 'simulations', `${name}.json`);
-      if (!existsSync(data)) throw new Problem('There is no such result.');
-      return Promise.resolve(summarize(readFileSync(data, 'utf8')));
+    title: ({ name, match }) =>
+      match === undefined
+        ? `Read the result "${name}"`
+        : `Read match ${match} of the result "${name}"`,
+    use: ({ version, name, match }, { gameFolder }) => {
+      const data = readOutput(gameFolder, 'simulations', version, name);
+      if (data === null) throw new Problem('There is no such result.');
+      return Promise.resolve(match === undefined ? summarize(data) : findMatch(data, match));
+    },
+  }),
+  list_matches: define({
+    description:
+      'Lists the matches that people played in the Studio, the newest first: each playtest, and the positions that the designer saved.',
+    input: z.object({ kind: z.enum(['playtest', 'save']) }),
+    title: ({ kind }) => `Looked at the list of ${kind === 'save' ? 'saved matches' : 'playtests'}`,
+    use: ({ kind }, { gameFolder }) => {
+      const matches = listOutputs(gameFolder, kind === 'save' ? 'saves' : 'playtests');
+      return Promise.resolve(
+        matches.length === 0 ? 'There are none.' : JSON.stringify(matches.slice(0, MOST_LISTED)),
+      );
+    },
+  }),
+  read_match: define({
+    description:
+      'Reads a match from list_matches: who played, each move with what happened, and the state after the last move. Give the moves for a part of a long match.',
+    input: z.object({
+      kind: z.enum(['playtest', 'save']),
+      version,
+      name: outputName,
+      from_move: z.int().min(1).optional(),
+      to_move: z.int().min(1).optional(),
+    }),
+    title: ({ kind, name }) => `Read the ${kind === 'save' ? 'saved match' : 'playtest'} "${name}"`,
+    use: ({ kind, version, name, from_move: from = 1, to_move: to = Infinity }, { gameFolder }) => {
+      const data = readOutput(gameFolder, kind === 'save' ? 'saves' : 'playtests', version, name);
+      if (data === null) throw new Problem('There is no such match.');
+      const { seats, options, revision, winners, state, history } = JSON.parse(data) as {
+        readonly history?: readonly { readonly revision: number }[];
+      } & Readonly<Record<string, unknown>>;
+      const moves = history?.filter((entry) => entry.revision >= from && entry.revision <= to);
+      return Promise.resolve(
+        JSON.stringify({ seats, options, moves: revision, winners, state, history: moves }),
+      );
     },
   }),
 };
@@ -374,7 +424,12 @@ async function readText({ copy }: ToolContext, name: string): Promise<string> {
   return (await copy.files.read(name)).text;
 }
 
-async function write(context: ToolContext, name: string, content: string): Promise<void> {
+async function write(
+  context: ToolContext,
+  name: string,
+  content: string,
+  summary: string,
+): Promise<void> {
   const { files } = context.copy;
   const target = files.resolve(name);
   // Otherwise the designer would not see it among the changes.
@@ -387,7 +442,14 @@ async function write(context: ToolContext, name: string, content: string): Promi
     await rm(target);
     throw new Problem(`${name} can hold secrets, so it stays as it is.`);
   }
-  context.onEdit();
+  context.onEdit(name, summary);
+}
+
+function findMatch(json: string, number: number): string {
+  const { botNames, metrics, matches } = JSON.parse(json) as Record<string, unknown>;
+  const match = (matches as { readonly index: number }[]).find(({ index }) => index === number - 1);
+  if (!match) throw new Problem(`The result has no match ${number}.`);
+  return JSON.stringify({ botNames, metrics, match });
 }
 
 /** The numbers of a report, without its single matches. */

@@ -17,6 +17,7 @@ const edit = use('edit_file', {
   path: 'core/rules.ts',
   old_text: 'target = 100',
   new_text: 'target = 50',
+  summary: 'A match ends earlier.',
 });
 
 async function startAgent(
@@ -72,7 +73,9 @@ describe('the design agent', () => {
       { kind: 'step', text: 'Changed core/rules.ts', failed: false },
       { kind: 'agent', text: 'A match is shorter now.' },
     ]);
-    expect(agent.state.changes).toMatchObject([{ path: 'core/rules.ts', added: 1, removed: 1 }]);
+    expect(agent.state.changes).toMatchObject([
+      { path: 'core/rules.ts', added: 1, removed: 1, summary: 'A match ends earlier.' },
+    ]);
     expect(readRules()).toBe(RULES);
 
     await agent.accept();
@@ -196,7 +199,7 @@ describe('the design agent', () => {
     async () => {
       const { agent, send, folder, readRules } = await startAgent([
         edit,
-        use('write_file', { path: 'texts/new.md', content: 'new' }),
+        use('write_file', { path: 'texts/new.md', content: 'new', summary: 'A text' }),
         say('Done.'),
       ]);
       const texts = path.join(folder, 'texts');
@@ -227,8 +230,9 @@ describe('the design agent', () => {
   });
 
   it('leads from an idea to a table, and goes on after the app closed', async () => {
-    const design = use('write_file', { path: DESIGN, content: '# Harbor\n' });
+    const design = use('write_file', { path: DESIGN, content: '# Harbor\n', summary: 'The rules' });
     const question = {
+      kind: 'one',
       question: 'How many players?',
       choices: [
         { label: 'Two', detail: 'A duel' },
@@ -368,5 +372,61 @@ describe('the design agent', () => {
     expect(run).toHaveBeenCalledTimes(2);
     expect(lastResult(requests[4] ?? { messages: [] })).toContain('The types of core failed');
     expect(agent.state.checks).toBe('failed');
+  });
+
+  it('gets to know what a message refers to', async () => {
+    const report = {
+      botNames: ['Hard'],
+      matches: [
+        { index: 0, failure: null },
+        { index: 1, failure: null, turns: 42 },
+      ],
+    };
+    const { agent, waitFor, folder, requests } = await startAgent([
+      use('read_simulation', { version: '0.3.0', name: 'first run', match: 2 }),
+      use('read_match', { kind: 'playtest', version: '0.3.0', name: 'monday', from_move: 2 }),
+      use('read_match', { kind: 'save', version: '0.3.0', name: '../../../secret' }),
+      say('I looked at them.'),
+    ]);
+    const write = (kind: string, name: string, content: object) => {
+      const place = path.join(folder, '.bgs/0.3.0', kind);
+      mkdirSync(place, { recursive: true });
+      writeFileSync(path.join(place, `${name}.json`), JSON.stringify(content));
+    };
+    write('simulations', 'first run', report);
+    write('playtests', 'monday', {
+      seats: [{ name: 'Ana', bot: null }],
+      seed: 'hidden',
+      history: [
+        { revision: 1, command: 'one' },
+        { revision: 2, command: 'two' },
+      ],
+    });
+    for (const [words, problem] of [
+      ['@file:core/none.ts', 'There is no file core/none.ts.'],
+      ['@sim:0.3.0/none', 'There is no simulation'],
+      ['@playtest:"0.3.0/first run"', 'There is no playtest'],
+      ['@build:0.4.0', 'There is no build'],
+    ] as const) {
+      expect(() => {
+        agent.send(words);
+      }).toThrow(problem);
+    }
+    agent.send(
+      'See @file:core/rules.ts#2, @sim:"0.3.0/first run"#2 and @playtest:0.3.0/monday#1. @build:0.3.0 @file:core/',
+    );
+    await waitFor('idle');
+    const [message] = requests[0]?.messages ?? [];
+    const [, references] = message?.content as readonly { readonly text: string }[];
+    expect(references?.text).toContain('The file core/rules.ts, line 2.');
+    expect(references?.text).toContain('{"version":"0.3.0","name":"first run"}, and there match 2');
+    expect(references?.text).toContain('looks at after move 1');
+    expect(references?.text).toContain('The folder core/');
+    expect(lastResult(requests[1] ?? { messages: [] })).toContain('42');
+    const match = lastResult(requests[2] ?? { messages: [] });
+    expect(match).toContain('two');
+    expect(match).not.toContain('one');
+    expect(match).not.toContain('hidden');
+    expect(lastResult(requests[3] ?? { messages: [] })).toMatch(/is_error|name/);
   });
 });

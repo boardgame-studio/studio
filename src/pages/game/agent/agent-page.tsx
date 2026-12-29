@@ -10,6 +10,8 @@ import {
   type LucideIcon,
 } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
+import { GuideText } from '@boardgame-studio/studio-pages';
+import type { Reference } from '../../../shared/references.js';
 import type { AgentItem, AgentState } from '../../../shared/work.js';
 import { Badge } from '@boardgame-studio/studio-pages/ui/badge';
 import { Button } from '@boardgame-studio/studio-pages/ui/button';
@@ -17,15 +19,18 @@ import { Card } from '@boardgame-studio/studio-pages/ui/card';
 import { cn } from '@boardgame-studio/studio-pages/ui/cn';
 import { Confirm } from '@boardgame-studio/studio-pages/ui/dialog';
 import { Loading, Skeleton } from '@boardgame-studio/studio-pages/ui/state';
+import { plural } from '../../ui/words.js';
 import { work } from '../bridge.js';
 import { code } from '../code/code-store.js';
 import { PageHead } from '../page-head.js';
 import { useStore } from '../store.js';
 import { agent, refreshAgent } from './agent-store.js';
+import { draft } from './ask.js';
 import { Changes } from './changes.js';
 import { Composer } from './composer.js';
 import { DesignCard } from './design-card.js';
 import { GuideCard, NextStep } from './guide-card.js';
+import { Message } from './message.js';
 import { Questions } from './questions.js';
 import { run } from './run.js';
 
@@ -38,17 +43,20 @@ const IDEAS = [
 ];
 
 /** The designer says what bothers them, and an agent tries a change on a copy of the game. */
-export function AgentPage({ onSettings, onPlay }: { onSettings: () => void; onPlay: () => void }) {
+export function AgentPage({
+  onSettings,
+  onPlay,
+  onOpen,
+}: {
+  onSettings: () => void;
+  onPlay: () => void;
+  /** Opens what a message refers to, on its own page. */
+  onOpen: (reference: Reference) => void;
+}) {
   const state = useStore(agent);
   const { unsaved } = useStore(code);
-  const [text, setText] = useState('');
-  const end = useRef<HTMLDivElement>(null);
   useEffect(refreshAgent, []);
-  const count = state?.items.length ?? 0;
-  const asks = state !== null && (state.question !== null || state.questions !== null);
-  useEffect(() => {
-    if (count > 0) end.current?.scrollIntoView({ block: 'end' });
-  }, [count, asks]);
+  const { place, follow } = useFollow(state);
   if (!state)
     return (
       <Loading label="Loading the conversation…" className="grid max-w-230 gap-5 px-9 py-8">
@@ -65,7 +73,10 @@ export function AgentPage({ onSettings, onPlay }: { onSettings: () => void; onPl
   const design = guide?.step === 'design' && guide.isStarted ? guide.design : null;
   const listed = design === null ? changes : changes.filter(({ path }) => path !== DESIGN);
   return (
-    <div className="grid max-w-230 gap-5 px-9 py-8 max-md:px-5 max-md:py-6">
+    <div
+      ref={place}
+      className="flex min-h-full max-w-230 flex-col gap-5 px-9 pt-8 max-md:px-5 max-md:pt-6"
+    >
       <div className="flex flex-wrap items-start justify-between gap-4">
         <PageHead title="AI Design Agent">
           Say what bothers you about your game. The agent tries a change on a copy, and you decide
@@ -116,7 +127,7 @@ export function AgentPage({ onSettings, onPlay }: { onSettings: () => void; onPl
                   size="small"
                   className="h-auto py-1.5 text-left font-normal whitespace-normal"
                   onClick={() => {
-                    setText(idea);
+                    draft.set({ ...draft.get(), text: idea });
                   }}
                 >
                   {idea}
@@ -128,7 +139,7 @@ export function AgentPage({ onSettings, onPlay }: { onSettings: () => void; onPl
       )}
       <ol aria-label="Conversation" className="grid gap-3">
         {items.map((item, index) => (
-          <Item key={index} item={item} canUndo={isIdle && changes.length === 0} />
+          <Item key={index} item={item} canUndo={isIdle && changes.length === 0} onOpen={onOpen} />
         ))}
         {writing !== '' && <Words text={writing} />}
         {status === 'working' && (
@@ -172,32 +183,69 @@ export function AgentPage({ onSettings, onPlay }: { onSettings: () => void; onPl
       {question && <Question question={question} />}
       {questions && <Questions questions={questions} />}
       <NextStep state={state} onPlay={onPlay} />
-      {(guide?.step !== 'design' || !asks) && (
-        <Composer
-          text={text}
-          onText={setText}
-          isIdle={isIdle}
-          label={isIdea ? 'Your idea' : 'Your message'}
-          placeholder={
-            isIdea
-              ? 'A trading game for 3 to 5 people, about half an hour, where nobody knows…'
-              : 'What should be different?'
-          }
-        >
-          {isIdea && isIdle && (
-            <Button
-              onClick={() => {
-                run(work.sendToAgent('I have no idea yet. Suggest some.', []));
-              }}
-            >
-              <Lightbulb aria-hidden />I have no idea yet
-            </Button>
-          )}
-        </Composer>
+      {/* The form of the questions has buttons of its own. */}
+      {!questions && (
+        <div className="sticky bottom-0 z-2 mt-auto bg-page pt-2 pb-5">
+          <Composer
+            isIdle={isIdle}
+            label={isIdea ? 'Your idea' : 'Your message'}
+            placeholder={
+              isIdea
+                ? 'A trading game for 3 to 5 people, about half an hour, where nobody knows…'
+                : 'What should be different? Type @ to refer to a file, a simulation or a playtest.'
+            }
+            onSent={follow}
+          >
+            {isIdea && isIdle && (
+              <Button
+                size="small"
+                look="ghost"
+                onClick={() => {
+                  run(work.sendToAgent('I have no idea yet. Suggest some.', []));
+                }}
+              >
+                <Lightbulb aria-hidden />I have no idea yet
+              </Button>
+            )}
+          </Composer>
+        </div>
       )}
-      <div ref={end} />
     </div>
   );
+}
+
+/** How far from the end the designer can be, in pixels, for the page to follow the conversation. */
+const NEAR = 120;
+
+/** Keeps the end of the conversation in view, unless the designer reads something further up. */
+function useFollow(state: AgentState | null) {
+  const place = useRef<HTMLDivElement>(null);
+  const isFollowing = useRef(true);
+  const isLoaded = state !== null;
+  useEffect(() => {
+    const page = place.current?.closest('.page');
+    if (!page) return;
+    const onScroll = () => {
+      isFollowing.current = page.scrollHeight - page.scrollTop - page.clientHeight < NEAR;
+    };
+    page.addEventListener('scroll', onScroll);
+    return () => {
+      page.removeEventListener('scroll', onScroll);
+    };
+  }, [isLoaded]);
+  const { items, writing, changes, question, questions } = state ?? {};
+  useEffect(() => {
+    // The form of the questions shows its start by itself.
+    if (!isFollowing.current || !items?.length || questions) return;
+    const page = place.current?.closest('.page');
+    page?.scrollTo({ top: page.scrollHeight });
+  }, [items, writing, changes, question, questions]);
+  return {
+    place,
+    follow: () => {
+      isFollowing.current = true;
+    },
+  };
 }
 
 function Point({
@@ -220,23 +268,31 @@ function Point({
   );
 }
 
-/** Text of a model. It is shown as it is, so nothing in it can become a link or a picture. */
+/** Text of a model, with its formatting. A picture in it does not load, and a link asks no page. */
 function Words({ text }: { text: string }) {
   return (
-    <li className="whitespace-pre-wrap wrap-anywhere">
+    <li className="markdown wrap-anywhere">
       <span className="sr-only">Agent: </span>
-      {text}
+      <GuideText text={text} />
     </li>
   );
 }
 
-function Item({ item, canUndo }: { item: AgentItem; canUndo: boolean }) {
+function Item({
+  item,
+  canUndo,
+  onOpen,
+}: {
+  item: AgentItem;
+  canUndo: boolean;
+  onOpen: (reference: Reference) => void;
+}) {
   switch (item.kind) {
     case 'you':
       return (
         <li className="justify-self-end rounded-xl bg-raised px-4 py-2.5 whitespace-pre-wrap wrap-anywhere">
           <span className="sr-only">You: </span>
-          {item.text}
+          <Message text={item.text} onOpen={onOpen} />
         </li>
       );
     case 'agent':
@@ -265,13 +321,10 @@ function Item({ item, canUndo }: { item: AgentItem; canUndo: boolean }) {
       return (
         <li className="flex flex-wrap items-center gap-3 rounded-xl border border-line px-4 py-2.5 text-[15px]">
           {item.isUndone ? (
-            <span className="text-quiet">You undid the change of {item.files.join(', ')}.</span>
+            <span className="text-quiet">You undid the change of {namesOf(item.files)}.</span>
           ) : (
             <>
-              <span className="flex items-center gap-2">
-                <Check aria-hidden className="size-4.5 text-quiet" />
-                In your game now: {item.files.join(', ')}
-              </span>
+              <AcceptedFiles files={item.files} />
               <Button
                 size="small"
                 className="ml-auto"
@@ -288,6 +341,27 @@ function Item({ item, canUndo }: { item: AgentItem; canUndo: boolean }) {
         </li>
       );
   }
+}
+
+type Files = Extract<AgentItem, { kind: 'accepted' }>['files'];
+
+const namesOf = (files: Files) =>
+  files.length <= 3 ? files.map(({ path }) => path).join(', ') : plural(files.length, 'file');
+
+function AcceptedFiles({ files }: { files: Files }) {
+  return (
+    <details className="min-w-0 grow">
+      <summary className="cursor-pointer wrap-anywhere">In your game now: {namesOf(files)}</summary>
+      <ul className="grid gap-1.5 pt-2 pl-4 text-sm text-quiet">
+        {files.map(({ path, summary }) => (
+          <li key={path} className="wrap-anywhere">
+            <span className="font-mono text-ink">{path}</span>
+            {summary !== null && <span className="block">{summary}</span>}
+          </li>
+        ))}
+      </ul>
+    </details>
+  );
 }
 
 function Checks({ checks }: Pick<AgentState, 'checks'>) {

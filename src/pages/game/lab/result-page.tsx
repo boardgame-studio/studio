@@ -15,6 +15,7 @@ import { Confirm } from '@boardgame-studio/studio-pages/ui/dialog';
 import { SelectField } from '@boardgame-studio/studio-pages/ui/field';
 import { Loading, Skeleton } from '@boardgame-studio/studio-pages/ui/state';
 import { duration, messageOf, number, plural, time } from '../../ui/words.js';
+import { AskButton } from '../agent/ask.js';
 import { useStore } from '../store.js';
 import { startTask, useIsRunning } from '../tasks.js';
 import { Compared } from './compared.js';
@@ -76,6 +77,11 @@ export function ResultPage({
             </p>
           </div>
           <div className="flex flex-wrap gap-2.5">
+            <AskButton
+              hasText
+              reference={{ kind: 'sim', target: keyOf(info), at: null }}
+              name="this result"
+            />
             <Button
               tone="share"
               disabled={isRunning}
