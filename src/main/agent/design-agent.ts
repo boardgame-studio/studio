@@ -101,8 +101,12 @@ export class DesignAgent {
   }
 
   get state(): AgentState {
-    // The designer can have chosen another model in the settings.
-    return { ...this.#state, model: this.#settings.read().aiModel };
+    // The designer can have chosen another model in the settings. Claude Code also moves the guide.
+    return {
+      ...this.#state,
+      guide: this.#readGuide(),
+      model: this.#settings.read().aiModel,
+    };
   }
 
   /** Starts to work on a message of the designer. The state says how it goes on. */

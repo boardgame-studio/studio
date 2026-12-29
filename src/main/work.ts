@@ -14,6 +14,8 @@ import {
 import { hasAi } from '../shared/account.js';
 import { DesignAgent } from './agent/design-agent.js';
 import { createRunInCopy } from './agent/run-in-copy.js';
+import { CLAUDE_CODE, copyGame, isInGit, toClaudeLink } from './claude-code.js';
+import { GamesPlace } from './create-game.js';
 import type { Keys } from './keys.js';
 import { GameFiles } from './game-files.js';
 import { collectTypes } from './game-types.js';
@@ -199,6 +201,31 @@ export function answerWork(
   });
   handle('resetAgent', async () => {
     await agent.reset();
+    return null;
+  });
+
+  const hasClaudeCode = () => app.getApplicationNameForProtocol(CLAUDE_CODE) !== '';
+  let lastCopy: string | null = null;
+  handle('readClaudeCode', () => ({ isInstalled: hasClaudeCode(), isInGit: isInGit(folder) }));
+  handle('openClaudeCode', async (request, withCopy) => {
+    account.checkAi();
+    if (!hasClaudeCode()) throw new Problem('Claude Code is not set up on this computer.');
+    const { status, changes } = agent.state;
+    // The designer would have two versions of the same files.
+    if (status !== 'idle' || changes.length > 0) {
+      throw new Problem('Wait for the agent, and accept or discard its changes first.');
+    }
+    const link = toClaudeLink(files.folder, text.parse(request));
+    const copy =
+      withCopy === true
+        ? await copyGame(files.folder, new GamesPlace(app.getPath('userData')).folder)
+        : null;
+    lastCopy = copy ?? lastCopy;
+    await shell.openExternal(link);
+    return copy;
+  });
+  handle('showGameCopy', () => {
+    if (lastCopy !== null) shell.showItemInFolder(lastCopy);
     return null;
   });
 

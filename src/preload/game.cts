@@ -44,6 +44,10 @@ const work: WorkBridge = {
   resetAgent: () => ipcRenderer.invoke('work:resetAgent'),
   onTask: (listener) => listen('onTask', listener),
   onAgent: (listener) => listen('onAgent', listener),
+  readClaudeCode: () => ipcRenderer.invoke('work:readClaudeCode'),
+  openClaudeCode: (request, withCopy) =>
+    ipcRenderer.invoke('work:openClaudeCode', request, withCopy),
+  showGameCopy: () => ipcRenderer.invoke('work:showGameCopy'),
 };
 
 const bridge: GameBridge = {

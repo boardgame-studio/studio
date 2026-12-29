@@ -108,6 +108,17 @@ export interface AgentFile {
 export const MOST_FILES = 5;
 export const LARGEST_FILES = 20 * 1024 * 1024;
 
+/** How long a request for Claude Code can be, in characters. Its own limit is 5,000. */
+export const LONGEST_REQUEST = 4500;
+
+/** What the designer needs to know before they go on in Claude Code. */
+export interface ClaudeCodeInfo {
+  /** Claude Code is on this computer, and somebody has used it. */
+  readonly isInstalled: boolean;
+  /** The project of the game has git. */
+  readonly isInGit: boolean;
+}
+
 interface Choice {
   readonly label: string;
   readonly detail: string;
@@ -223,6 +234,15 @@ export interface WorkBridge {
   /** Starts a new conversation. What was accepted stays. */
   resetAgent(): Promise<Reply<null>>;
   onAgent(listener: (state: AgentState) => void): () => void;
+
+  readClaudeCode(): Promise<Reply<ClaudeCodeInfo>>;
+  /**
+   * Opens Claude Code in the folder of the game, with a request that the designer sends there. Copies
+   * the game before, if they want, and gives the folder of the copy.
+   */
+  openClaudeCode(request: string, withCopy: boolean): Promise<Reply<string | null>>;
+  /** Shows the last copy in the file manager. */
+  showGameCopy(): Promise<Reply<null>>;
 }
 
 export type Editor = 'vscode' | 'cursor';
