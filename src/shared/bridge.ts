@@ -5,7 +5,7 @@ import type {
   SettingsInfo,
 } from '@boardgame-studio/studio-protocol';
 import type { SoundChoice } from '@boardgame-studio/studio-pages';
-import type { AccountInfo } from './account.js';
+import type { AccountInfo, AiSource, Balance } from './account.js';
 import type { Reply, WorkBridge } from './work.js';
 
 // What a page can ask of the main process. The preload scripts offer it as `window.studio`.
@@ -112,6 +112,10 @@ export interface GameBridge {
   onAccount(listener: (info: AccountInfo) => void): () => void;
   /** Shows and allows the AI of the plan, or hides it in all games. */
   setAi(wantsAi: boolean): Promise<Reply<AccountInfo>>;
+  /** Uses the AI of the plan, or the designer's own key, in all games. */
+  chooseAi(source: AiSource): Promise<Reply<AccountInfo>>;
+  /** Asks the platform what is left of the AI of the plan. */
+  readBalance(): Promise<Reply<Balance>>;
   /** Opens the browser, and answers when the designer has signed in there. */
   signIn(): Promise<Reply<AccountInfo>>;
   cancelSignIn(): Promise<Reply<null>>;

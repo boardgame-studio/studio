@@ -1,20 +1,20 @@
 import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { Problem } from '@boardgame-studio/studio-project';
-import { hasAi, type AccountInfo } from '../../shared/account.js';
+import { hasAi, type AccountInfo, type AiSource } from '../../shared/account.js';
 import { replaceFile } from '../replace-file.js';
 import type { SignIn } from './sign-in.js';
 
-/** Who works with the Studio: their sign-in, the plan that belongs to it, and whether they want AI. */
+/** Who works with the Studio: their sign-in, the plan that belongs to it, and which AI they want. */
 export class Account {
   readonly signIn: SignIn;
   readonly #file: string;
   readonly #listeners = new Set<(info: AccountInfo) => void>();
-  #wantsAi: boolean;
+  #choice: Choice;
 
   constructor(home: string, signIn: SignIn) {
     this.#file = path.join(home, 'ai.json');
-    this.#wantsAi = readChoice(this.#file);
+    this.#choice = readChoice(this.#file);
     this.signIn = signIn;
     signIn.onChange = () => {
       this.#tell();
@@ -22,13 +22,24 @@ export class Account {
   }
 
   describe(): AccountInfo {
-    return { ...this.signIn.describe(), wantsAi: this.#wantsAi };
+    const known = this.signIn.describe();
+    const { wantsAi, source } = this.#choice;
+    const aiSource = source ?? (known.plan?.ai.included === true ? null : 'own');
+    return { ...known, wantsAi, aiSource };
   }
 
   /** Holds for all games, at once. */
-  async setAi(wantsAi: boolean): Promise<void> {
-    await replaceFile(this.#file, `${JSON.stringify({ wantsAi })}\n`);
-    this.#wantsAi = wantsAi;
+  setAi(wantsAi: boolean): Promise<void> {
+    return this.#choose({ ...this.#choice, wantsAi });
+  }
+
+  chooseAi(source: AiSource): Promise<void> {
+    return this.#choose({ ...this.#choice, source });
+  }
+
+  async #choose(choice: Choice): Promise<void> {
+    await replaceFile(this.#file, `${JSON.stringify(choice)}\n`);
+    this.#choice = choice;
     this.#tell();
   }
 
@@ -57,13 +68,22 @@ export class Account {
   }
 }
 
+interface Choice {
+  readonly wantsAi: boolean;
+  readonly source: AiSource | null;
+}
+
 /** AI is on until the designer switches it off. When the file is damaged, they may have done that. */
-function readChoice(file: string): boolean {
-  if (!existsSync(file)) return true;
+function readChoice(file: string): Choice {
+  if (!existsSync(file)) return { wantsAi: true, source: null };
   try {
     const found: unknown = JSON.parse(readFileSync(file, 'utf8'));
-    return (found as { wantsAi?: unknown } | null)?.wantsAi === true;
+    const { wantsAi, source } = found as { wantsAi?: unknown; source?: unknown };
+    return {
+      wantsAi: wantsAi === true,
+      source: source === 'plan' || source === 'own' ? source : null,
+    };
   } catch {
-    return false;
+    return { wantsAi: false, source: null };
   }
 }

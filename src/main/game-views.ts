@@ -14,6 +14,7 @@ import type { ListedGames } from '../shared/bridge.js';
 import { nameOfGame } from '../shared/name-of-game.js';
 import type { Keys } from './keys.js';
 import type { Account } from './platform/account.js';
+import { PlanAi } from './platform/plan-ai.js';
 import { lockContents, lockSession, PAGES_PATH, readAddress } from './lock.js';
 import { listPackages } from './packages.js';
 import { answer } from './reply.js';
@@ -270,6 +271,12 @@ export class GameViews {
       await account.setAi(wantsAi === true);
       return account.describe();
     });
+    answer(contents, 'choose-ai', async (source) => {
+      await account.chooseAi(source === 'plan' ? 'plan' : 'own');
+      return account.describe();
+    });
+    const planAi = new PlanAi(this.#settings, account.signIn);
+    answer(contents, 'read-balance', () => planAi.readBalance());
     answer(contents, 'sign-in', async () => {
       await account.signIn.start();
       // The browser is in front.

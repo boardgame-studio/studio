@@ -13,6 +13,7 @@ import {
 } from '../shared/work.js';
 import { hasAi } from '../shared/account.js';
 import { DesignAgent } from './agent/design-agent.js';
+import { connectWithKey } from './agent/connection.js';
 import { createRunInCopy } from './agent/run-in-copy.js';
 import { CLAUDE_CODE, copyGame, isInGit, toClaudeLink } from './claude-code.js';
 import { GamesPlace } from './create-game.js';
@@ -21,6 +22,7 @@ import { GameFiles } from './game-files.js';
 import { collectTypes } from './game-types.js';
 import { createReadUploads } from './platform/read-uploads.js';
 import type { Account } from './platform/account.js';
+import { PlanAi } from './platform/plan-ai.js';
 import { answer } from './reply.js';
 import { Tasks } from './tasks.js';
 import { createUpload } from './upload.js';
@@ -83,15 +85,29 @@ export function answerWork(
     },
     createUpload(folder, settings, keys, account.signIn),
   );
+  const planAi = new PlanAi(settings, account.signIn);
   const agent = new DesignAgent(
     folder,
     settings,
-    () => keys.read('anthropic'),
+    async () =>
+      account.describe().aiSource === 'plan'
+        ? planAi.connect()
+        : connectWithKey(await keys.read('anthropic')),
     createRunInCopy(folder),
     (state) => {
       send('onAgent', state);
     },
   );
+  /** Throws a `Problem` when the agent may not begin with something. */
+  const checkStart = async () => {
+    account.checkAi();
+    const { aiSource } = account.describe();
+    if (aiSource === null) throw new Problem('Choose first which AI the agent uses.');
+    if (aiSource === 'own' || (await planAi.readBalance()).canStart) return;
+    throw new Problem(
+      'The AI of your plan is used up for this month. You can use your own key in the settings.',
+    );
+  };
   // What it has done stays, for when the designer has AI again.
   const stopListening = account.listen((info) => {
     if (!hasAi(info)) agent.stop();
@@ -157,13 +173,13 @@ export function answerWork(
   });
 
   handle('readAgent', () => agent.state);
-  handle('sendToAgent', (words, attached) => {
-    account.checkAi();
+  handle('sendToAgent', async (words, attached) => {
+    await checkStart();
     agent.send(text.parse(words), filesSchema.parse(attached));
     return null;
   });
-  handle('startGuideStep', () => {
-    account.checkAi();
+  handle('startGuideStep', async () => {
+    await checkStart();
     agent.startStep();
     return null;
   });

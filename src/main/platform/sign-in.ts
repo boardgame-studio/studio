@@ -19,9 +19,11 @@ const appSchema = z.object({ issuer: z.url(), clientId: z.string().min(1) });
 const planSchema = z.object({
   name: z.string(),
   publish: z.boolean(),
-  ai: z.object({ own: z.boolean() }),
+  ai: z.object({ own: z.boolean(), included: z.boolean().default(false) }),
 });
 const accountSchema = z.object({ username: z.string().nullable(), plan: planSchema });
+/** How the platform says why there is no AI of the plan. */
+const refusedSchema = z.object({ error: z.object({ message: z.string() }) });
 const tokensSchema = z.object({
   access_token: z.string().min(1),
   refresh_token: z.string().min(1),
@@ -38,7 +40,7 @@ const savedSchema = appSchema.extend({
 });
 
 /** What the sign-in knows of an account. */
-export type SignedIn = Omit<AccountInfo, 'wantsAi'>;
+export type SignedIn = Omit<AccountInfo, 'wantsAi' | 'aiSource'>;
 
 type App = z.infer<typeof appSchema>;
 type Tokens = z.infer<typeof keptTokensSchema>;
@@ -97,7 +99,7 @@ export class SignIn {
       const platform = getPlatformAddress(this.#settings);
       const app = await this.#findApp(platform);
       const tokens = await this.#askInBrowser(app, waiting.signal);
-      const account = await askPlatform(platform, 'me', tokens.access, accountSchema);
+      const account = await askPlatform(platform, 'uploads/me', tokens.access, accountSchema);
       if (waiting.signal.aborted) {
         await revoke(app, tokens);
         throw new Problem('The sign-in was cancelled.');
@@ -120,14 +122,24 @@ export class SignIn {
     // The platform may be out of reach, or the tokens. This computer forgets them in any case.
     const tokens = kept && (await this.#decrypt(kept).catch(() => null));
     this.#forget();
-    if (kept && tokens) await revoke(kept, tokens);
+    if (kept && tokens) {
+      // An access token is good for a day otherwise, also for the AI that the plan pays.
+      await ask(`${kept.platform}/api/ai/sign-out`, {
+        method: 'POST',
+        headers: { authorization: `Bearer ${tokens.access}` },
+      }).catch(() => null);
+      await revoke(kept, tokens);
+    }
     return this.describe();
   }
 
-  /** An access token that is good for a while, or `null` when nobody is signed in. */
-  token(): Promise<string | null> {
+  /**
+   * An access token that is good for a while, or `null` when nobody is signed in. `refused` is one
+   * that the platform did not take, so another one is made.
+   */
+  token(refused?: string): Promise<string | null> {
     // Each refresh token works once, so there is one renewal at a time.
-    this.#renewing ??= this.#findToken().finally(() => {
+    this.#renewing ??= this.#findToken(refused).finally(() => {
       this.#renewing = null;
     });
     return this.#renewing;
@@ -139,7 +151,7 @@ export class SignIn {
     if (kept === null) return;
     const token = await this.token();
     if (token === null) return;
-    const account = await askPlatform(kept.platform, 'me', token, accountSchema);
+    const account = await askPlatform(kept.platform, 'uploads/me', token, accountSchema);
     const now = this.#read();
     if (!now?.tokens) return;
     const { username, plan } = now;
@@ -147,11 +159,12 @@ export class SignIn {
     await this.#save({ ...now, tokens: now.tokens, ...account });
   }
 
-  async #findToken(): Promise<string | null> {
+  async #findToken(refused?: string): Promise<string | null> {
     const kept = this.#read();
     if (kept === null) return null;
     const tokens = await this.#decrypt(kept);
-    if (tokens.endsAt - EARLY > Date.now()) return tokens.access;
+    const isGood = tokens.endsAt - EARLY > Date.now() && tokens.access !== refused;
+    if (isGood) return tokens.access;
     const next = await askTokens(kept, {
       grant_type: 'refresh_token',
       refresh_token: tokens.refresh,
@@ -165,7 +178,7 @@ export class SignIn {
   }
 
   async #findApp(platform: string): Promise<App> {
-    const app = await askPlatform(platform, 'app', null, appSchema);
+    const app = await askPlatform(platform, 'uploads/app', null, appSchema);
     if (!isSafe(app.issuer)) throw new Problem(`${platform} names no safe place to sign in.`);
     return { ...app, issuer: app.issuer.replace(/\/$/, '') };
   }
@@ -321,22 +334,25 @@ async function revoke({ issuer, clientId }: App, { refresh }: Tokens): Promise<v
   await ask(`${issuer}/oauth/token/revoke`, { method: 'POST', body }).catch(() => null);
 }
 
-/** Reads what the platform has for the Studio, under `/api/uploads`. Throws a `Problem`. */
+/** Reads what the platform has for the Studio, under `/api`. Throws a `Problem`. */
 export async function askPlatform<T>(
   platform: string,
   what: string,
   token: string | null,
   schema: z.ZodType<T>,
 ): Promise<T> {
-  const response = await ask(`${platform}/api/uploads/${what}`, {
+  const response = await ask(`${platform}/api/${what}`, {
     headers: token === null ? {} : { authorization: `Bearer ${token}` },
   });
-  const answer = schema.safeParse(await response.json().catch(() => null));
+  const body: unknown = await response.json().catch(() => null);
+  const answer = schema.safeParse(body);
   if (response.ok && answer.success) return answer.data;
   if (response.status === 401) throw new Problem('Your sign-in has ended. Sign in again.');
-  if (what === 'app' && response.status === 404) {
+  if (what === 'uploads/app' && response.status === 404) {
     throw new Problem(`The Studio cannot sign in to ${platform} yet. Use an upload key.`);
   }
+  const refused = refusedSchema.safeParse(body);
+  if (!response.ok && refused.success) throw new Problem(refused.data.error.message);
   throw new Problem(`${platform} gave an answer that does not fit (${response.status}).`);
 }
 

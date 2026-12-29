@@ -6,8 +6,9 @@ import { onTestFinished } from 'vitest';
 import type { Plan } from '../src/shared/account.js';
 
 export const PLANS = {
-  free: { name: 'Free', publish: false, ai: { own: false } },
-  hobby: { name: 'Hobby', publish: true, ai: { own: true } },
+  free: { name: 'Free', publish: false, ai: { own: false, included: false } },
+  hobby: { name: 'Hobby', publish: true, ai: { own: true, included: false } },
+  designer: { name: 'Designer', publish: true, ai: { own: true, included: true } },
 } satisfies Record<string, Plan>;
 
 /** What the platform has of the game, as `GET /api/uploads/games/<game>` says it. */
@@ -24,6 +25,16 @@ export interface There {
 export async function startFakeSignIn({ lifetime = 86_400 } = {}) {
   const there: There = { page: null, builds: [], results: [] };
   const account: { username: string | null; plan: Plan } = { username: 'ana', plan: PLANS.hobby };
+  /** What is left of the AI of the plan, and where a request to it goes, such as a `startFakeAnthropic`. */
+  const ai = {
+    balance: {
+      monthlyDollars: 10,
+      leftDollars: 7.426,
+      canStart: true,
+      renewsAt: Date.UTC(2027, 0, 1),
+    },
+    model: '',
+  };
   const uploads: { url: string; body: unknown }[] = [];
   const calls: string[] = [];
   const challenges = new Map<string, string>();
@@ -64,6 +75,18 @@ export async function startFakeSignIn({ lifetime = 86_400 } = {}) {
     }
     if (!access.has((request.headers.authorization ?? '').replace('Bearer ', ''))) return [401, {}];
     if (path === '/api/uploads/me') return [200, account];
+    if (path === '/api/ai/balance') return [200, ai.balance];
+    if (path === '/api/ai/sign-out') {
+      access.clear();
+      return [200, { ok: true }];
+    }
+    if (path.startsWith('/api/ai/v1/messages')) {
+      if (!ai.balance.canStart && ai.balance.leftDollars === 0) {
+        const error = { type: 'permission_error', code: 'AI_USED_UP', message: 'It is used up.' };
+        return [403, { type: 'error', error }];
+      }
+      return [200, await (await fetch(ai.model, { method: 'POST', body })).text()];
+    }
     if (request.method === 'GET') return [200, there];
     uploads.push({ url: path, body: JSON.parse(body) });
     return [201, { page: '/ana/dice', created: true, build: { version: '0.1.0' } }];
@@ -71,8 +94,11 @@ export async function startFakeSignIn({ lifetime = 86_400 } = {}) {
 
   const server = createServer((request, response) => {
     void respond(request).then(([status, answer]) => {
-      response.writeHead(status, { 'content-type': 'application/json' });
-      response.end(JSON.stringify(answer));
+      const isStream = typeof answer === 'string';
+      response.writeHead(status, {
+        'content-type': isStream ? 'text/event-stream' : 'application/json',
+      });
+      response.end(isStream ? answer : JSON.stringify(answer));
     });
   });
   await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
@@ -93,5 +119,5 @@ export async function startFakeSignIn({ lifetime = 86_400 } = {}) {
     change(back);
     return fetch(back);
   };
-  return { url, account, there, uploads, calls, access, refresh, allow };
+  return { url, account, ai, there, uploads, calls, access, refresh, allow };
 }

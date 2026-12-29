@@ -2,6 +2,7 @@ import { mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import type { ElectronApplication } from 'playwright';
 import { expect, it, vi } from 'vitest';
+import { startFakeAnthropic } from '../fake-anthropic.js';
 import { PLANS, startFakeSignIn } from '../fake-sign-in.js';
 import { buildGame, createGame, getGameFrame, openGame, runBgs, startStudio } from './studio.js';
 
@@ -71,6 +72,54 @@ it('signs in, uploads without a key, and shows what is on the platform', async (
   await page.getByRole('button', { name: 'Sign out' }).click();
   await page.getByRole('button', { name: 'Sign in' }).waitFor();
   expect(platform.refresh.size).toBe(0);
+});
+
+it('uses the AI of the plan, and not the key', async () => {
+  const platform = await startFakeSignIn();
+  platform.account.plan = PLANS.designer;
+  const included = await startFakeAnthropic([[{ type: 'text', text: 'With your plan.' }]]);
+  const own = await startFakeAnthropic([[{ type: 'text', text: 'With your key.' }]]);
+  platform.ai.model = included.url;
+  const studio = await startStudio([createGame()], {
+    BGS_PLATFORM_URL: platform.url,
+    ANTHROPIC_BASE_URL: own.url,
+    ANTHROPIC_API_KEY: 'test',
+  });
+  const page = await openGame(studio, '');
+  await getGameFrame(page);
+  await catchBrowser(studio.app);
+  const menu = page.getByRole('navigation', { name: 'Pages of Dice' });
+  await menu.getByRole('button', { name: 'Settings' }).click();
+  await page.getByRole('button', { name: 'Sign in' }).click();
+  await platform.allow(await vi.waitUntil(() => readOpened(studio.app)));
+  await menu.getByRole('button', { name: 'AI Design Agent' }).click();
+
+  const box = page.getByLabel('Your message');
+  await page.getByText('goes through our server to Anthropic. We').waitFor();
+  expect(await box.count()).toBe(0);
+  await page.getByRole('button', { name: 'Use the AI of my plan' }).click();
+  await page.getByText('$7.42 of $10.00 left for AI this month. It renews on January 1.').waitFor();
+  await box.fill('Hello');
+  platform.ai.balance = { ...platform.ai.balance, leftDollars: 0.3, canStart: false };
+  await page.getByRole('button', { name: 'Send' }).click();
+  await page.getByText('The AI of your plan is used up').waitFor();
+  expect(await box.inputValue()).toBe('Hello');
+
+  platform.ai.balance = { ...platform.ai.balance, leftDollars: 6, canStart: true };
+  await page.getByRole('button', { name: 'Send' }).click();
+  await page.getByText('With your plan.').waitFor();
+  await page.getByText('$6.00').waitFor();
+  expect(own.requests).toHaveLength(0);
+
+  await menu.getByRole('button', { name: 'Settings' }).click();
+  await page.getByText('$6.00').waitFor();
+  await page.getByRole('combobox', { name: 'Which AI' }).click();
+  await page.getByRole('option', { name: 'Your own key for Anthropic' }).click();
+  await menu.getByRole('button', { name: 'AI Design Agent' }).click();
+  await box.fill('And now?');
+  await page.getByRole('button', { name: 'Send' }).click();
+  await page.getByText('With your key.').waitFor();
+  expect(included.requests).toHaveLength(1);
 });
 
 it('shows AI only with a plan that has it, and when the designer wants it', async () => {

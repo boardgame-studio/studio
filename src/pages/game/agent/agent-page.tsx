@@ -24,6 +24,9 @@ import { plural } from '../../ui/words.js';
 import { work } from '../bridge.js';
 import { code } from '../code/code-store.js';
 import { PageHead } from '../page-head.js';
+import { account, loadAccount, refreshAccount } from '../platform/account.js';
+import { Balance } from '../platform/balance.js';
+import { ChooseAi } from '../platform/choose-ai.js';
 import { useStore } from '../store.js';
 import { agent, refreshAgent } from './agent-store.js';
 import { draft } from './ask.js';
@@ -57,8 +60,11 @@ export function AgentPage({
 }) {
   const state = useStore(agent);
   const { unsaved } = useStore(code);
+  const aiSource = useStore(account)?.aiSource;
   useEffect(() => {
     refreshAgent();
+    loadAccount();
+    refreshAccount();
     // The designer can come back from Claude Code, which moves the guide too.
     window.addEventListener('focus', refreshAgent);
     return () => {
@@ -111,6 +117,7 @@ export function AgentPage({
           )}
         </div>
       </div>
+      {aiSource === null && <ChooseAi />}
       <GuideCard state={state} />
       {items.length === 0 && (
         <Card className="grid gap-4">
@@ -122,12 +129,16 @@ export function AgentPage({
               Every change comes with its reason and the exact lines. The build, the tests and
               simulations run when you allow it.
             </Point>
-            <Point icon={Sparkles} title="Uses your own key">
-              What the agent reads of your game goes to Anthropic, and Anthropic bills its work to
-              you. It never reads files such as <code>.env</code>. The model is <code>{model}</code>
-              .{' '}
+            <Point
+              icon={Sparkles}
+              title={aiSource === 'own' ? 'Uses your own key' : 'Comes with your plan'}
+            >
+              {aiSource === 'own'
+                ? 'What the agent reads of your game goes to Anthropic, and Anthropic bills its work to you.'
+                : 'What the agent reads of your game goes through our server to Anthropic.'}{' '}
+              It never reads files such as <code>.env</code>. The model is <code>{model}</code>.{' '}
               <button type="button" className="underline underline-offset-3" onClick={onSettings}>
-                Key and model
+                {aiSource === 'own' ? 'Key and model' : 'AI and model'}
               </button>
             </Point>
             <Point icon={SquareTerminal} title="Or your own Claude plan">
@@ -200,7 +211,7 @@ export function AgentPage({
       {questions && <Questions questions={questions} />}
       <NextStep state={state} onPlay={onPlay} />
       {/* The form of the questions has buttons of its own. */}
-      {!questions && (
+      {!questions && aiSource !== null && (
         <div className="sticky bottom-0 z-2 mt-auto bg-page pt-2 pb-5">
           <Composer
             isIdle={isIdle}
@@ -224,6 +235,11 @@ export function AgentPage({
               </Button>
             )}
           </Composer>
+          {aiSource === 'plan' && (
+            <div className="pt-3">
+              <Balance isIdle={isIdle} />
+            </div>
+          )}
         </div>
       )}
     </div>
