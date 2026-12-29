@@ -57,8 +57,11 @@ export interface ListBridge {
   readPlace(): Promise<PlaceAnswer>;
   /** Asks where new games go. It stays as it is when the designer chooses nothing. */
   choosePlace(): Promise<PlaceAnswer>;
-  /** Makes a small game to start from, in a new folder at that place, and adds it to the list. */
-  createGame(name: string): Promise<CreateAnswer>;
+  /**
+   * Makes a small game to start from, in a new folder at that place, and adds it to the list. With
+   * `isGuided`, the AI Design Agent leads the designer to a game of their own.
+   */
+  createGame(name: string, isGuided: boolean): Promise<CreateAnswer>;
   /** Forgets a folder. Its files stay as they are. */
   removeFolder(folder: string): Promise<Answer>;
   /**

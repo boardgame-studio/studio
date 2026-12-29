@@ -90,6 +90,15 @@ export class GameCopy {
     return (await this.files.list()).filter(({ path: file }) => !SECRET.test(file));
   }
 
+  /** The text of a file of the copy, or `null` when there is none. */
+  async readText(file: string): Promise<string | null> {
+    return existsSync(this.files.resolve(file)) ? (await this.files.read(file)).text : null;
+  }
+
+  async write(file: string, text: string): Promise<void> {
+    await writeText(this.files, file, text);
+  }
+
   /** What differs between the copy and the game as the copy got it. */
   async readChanges(): Promise<FileChange[]> {
     const now = await this.#readTexts();

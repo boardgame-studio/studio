@@ -2,30 +2,34 @@ import {
   Check,
   CircleX,
   FileText,
+  Lightbulb,
   LoaderCircle,
   RotateCcw,
-  Send,
   Sparkles,
-  Square,
   Undo2,
   type LucideIcon,
 } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
-import { toast } from 'sonner';
-import type { AgentItem, AgentState, Reply } from '../../../shared/work.js';
+import type { AgentItem, AgentState } from '../../../shared/work.js';
 import { Badge } from '@boardgame-studio/studio-pages/ui/badge';
 import { Button } from '@boardgame-studio/studio-pages/ui/button';
 import { Card } from '@boardgame-studio/studio-pages/ui/card';
 import { cn } from '@boardgame-studio/studio-pages/ui/cn';
 import { Confirm } from '@boardgame-studio/studio-pages/ui/dialog';
 import { Loading, Skeleton } from '@boardgame-studio/studio-pages/ui/state';
-import { messageOf, plural } from '../../ui/words.js';
-import { read, work } from '../bridge.js';
+import { work } from '../bridge.js';
 import { code } from '../code/code-store.js';
 import { PageHead } from '../page-head.js';
 import { useStore } from '../store.js';
 import { agent, refreshAgent } from './agent-store.js';
 import { Changes } from './changes.js';
+import { Composer } from './composer.js';
+import { DesignCard } from './design-card.js';
+import { GuideCard, NextStep } from './guide-card.js';
+import { Questions } from './questions.js';
+import { run } from './run.js';
+
+const DESIGN = 'docs/DESIGN.md';
 
 const IDEAS = [
   'The game takes too long. What could make it shorter?',
@@ -33,22 +37,15 @@ const IDEAS = [
   'Explain the rules of my game as the code has them.',
 ];
 
-/** Does something, and says why when it does not work. */
-const run = (reply: Promise<Reply<null>>) => {
-  read(reply).catch((error: unknown) => {
-    toast.error(messageOf(error));
-  });
-};
-
 /** The designer says what bothers them, and an agent tries a change on a copy of the game. */
-export function AgentPage({ onSettings }: { onSettings: () => void }) {
+export function AgentPage({ onSettings, onPlay }: { onSettings: () => void; onPlay: () => void }) {
   const state = useStore(agent);
   const { unsaved } = useStore(code);
   const [text, setText] = useState('');
   const end = useRef<HTMLDivElement>(null);
   useEffect(refreshAgent, []);
   const count = state?.items.length ?? 0;
-  const asks = state?.question !== null;
+  const asks = state !== null && (state.question !== null || state.questions !== null);
   useEffect(() => {
     if (count > 0) end.current?.scrollIntoView({ block: 'end' });
   }, [count, asks]);
@@ -61,21 +58,12 @@ export function AgentPage({ onSettings }: { onSettings: () => void }) {
       </Loading>
     );
 
-  const { status, items, writing, changes, checks, question, model } = state;
+  const { status, items, writing, changes, checks, question, questions, guide, model } = state;
   const isIdle = status === 'idle';
-  const send = async () => {
-    // The copy is made of the files, so the agent would not see what is only in the editor.
-    if (!(await code.get().save())) {
-      toast.error('Your code could not be saved, so the agent would work on older files.');
-      return;
-    }
-    try {
-      await read(work.sendToAgent(text));
-      setText('');
-    } catch (error) {
-      toast.error(messageOf(error));
-    }
-  };
+  const isIdea = guide?.step === 'design' && !guide.isStarted;
+  /** The page with the design stands on its own, and not among the changes. */
+  const design = guide?.step === 'design' && guide.isStarted ? guide.design : null;
+  const listed = design === null ? changes : changes.filter(({ path }) => path !== DESIGN);
   return (
     <div className="grid max-w-230 gap-5 px-9 py-8 max-md:px-5 max-md:py-6">
       <div className="flex flex-wrap items-start justify-between gap-4">
@@ -100,6 +88,7 @@ export function AgentPage({ onSettings }: { onSettings: () => void }) {
           />
         )}
       </div>
+      <GuideCard state={state} />
       {items.length === 0 && (
         <Card className="grid gap-4">
           <ul className="grid gap-3 text-[15px]">
@@ -119,20 +108,22 @@ export function AgentPage({ onSettings }: { onSettings: () => void }) {
               </button>
             </Point>
           </ul>
-          <div className="flex flex-wrap gap-2">
-            {IDEAS.map((idea) => (
-              <Button
-                key={idea}
-                size="small"
-                className="h-auto py-1.5 text-left font-normal whitespace-normal"
-                onClick={() => {
-                  setText(idea);
-                }}
-              >
-                {idea}
-              </Button>
-            ))}
-          </div>
+          {!guide && (
+            <div className="flex flex-wrap gap-2">
+              {IDEAS.map((idea) => (
+                <Button
+                  key={idea}
+                  size="small"
+                  className="h-auto py-1.5 text-left font-normal whitespace-normal"
+                  onClick={() => {
+                    setText(idea);
+                  }}
+                >
+                  {idea}
+                </Button>
+              ))}
+            </div>
+          )}
         </Card>
       )}
       <ol aria-label="Conversation" className="grid gap-3">
@@ -147,10 +138,11 @@ export function AgentPage({ onSettings }: { onSettings: () => void }) {
           </li>
         )}
       </ol>
-      {changes.length > 0 && (
-        <Changes changes={changes}>
-          <Checks checks={checks} />
-          {isIdle && (
+      {design !== null && <DesignCard design={design} canDecide={isIdle && unsaved === 0} />}
+      {listed.length > 0 && (
+        <Changes changes={listed}>
+          {design === null && <Checks checks={checks} />}
+          {isIdle && design === null && (
             <div className="ml-auto flex flex-wrap gap-2">
               <Confirm
                 trigger={<Button size="small">Discard</Button>}
@@ -178,54 +170,31 @@ export function AgentPage({ onSettings }: { onSettings: () => void }) {
         </Changes>
       )}
       {question && <Question question={question} />}
-      <form
-        className="grid gap-2.5"
-        onSubmit={(event) => {
-          event.preventDefault();
-          if (isIdle) void send();
-        }}
-      >
-        <label className="grid gap-1.5 text-sm text-quiet">
-          Your message
-          <textarea
-            rows={3}
-            value={text}
-            placeholder="What should be different?"
-            className="w-full resize-y rounded-lg border border-quiet/60 bg-surface px-3.5 py-2.5 text-base text-ink placeholder:text-quiet"
-            onChange={({ target }) => {
-              setText(target.value);
-            }}
-            onKeyDown={(event) => {
-              if (event.key !== 'Enter' || event.shiftKey || event.nativeEvent.isComposing) return;
-              event.preventDefault();
-              if (isIdle && text.trim() !== '') void send();
-            }}
-          />
-        </label>
-        <div className="flex flex-wrap items-center gap-3">
-          {isIdle ? (
-            <Button type="submit" look="main" tone="ai" disabled={text.trim() === ''}>
-              <Send aria-hidden />
-              Send
-            </Button>
-          ) : (
+      {questions && <Questions questions={questions} />}
+      <NextStep state={state} onPlay={onPlay} />
+      {(guide?.step !== 'design' || !asks) && (
+        <Composer
+          text={text}
+          onText={setText}
+          isIdle={isIdle}
+          label={isIdea ? 'Your idea' : 'Your message'}
+          placeholder={
+            isIdea
+              ? 'A trading game for 3 to 5 people, about half an hour, where nobody knows…'
+              : 'What should be different?'
+          }
+        >
+          {isIdea && isIdle && (
             <Button
               onClick={() => {
-                run(work.stopAgent());
+                run(work.sendToAgent('I have no idea yet. Suggest some.', []));
               }}
             >
-              <Square aria-hidden />
-              Stop
+              <Lightbulb aria-hidden />I have no idea yet
             </Button>
           )}
-          {unsaved > 0 && (
-            <span className="text-sm text-quiet">
-              {plural(unsaved, 'file')} with changes in Code {unsaved === 1 ? 'is' : 'are'} saved
-              first.
-            </span>
-          )}
-        </div>
-      </form>
+        </Composer>
+      )}
       <div ref={end} />
     </div>
   );
@@ -339,24 +308,30 @@ function Checks({ checks }: Pick<AgentState, 'checks'>) {
   return <Badge>Not checked</Badge>;
 }
 
-/** The agent wants to run code that it wrote, which nothing locks in. */
-function Question({ question: { title, text } }: { question: { title: string; text: string } }) {
+/** The agent wants to run code that it wrote, or to add a package. */
+function Question({
+  question: { kind, title, text },
+}: {
+  question: NonNullable<AgentState['question']>;
+}) {
   const [always, setAlways] = useState(false);
   return (
     <Card role="alertdialog" aria-label={title} className="grid gap-3 border-edge">
       <h3 className="text-lg">{title}</h3>
-      <p className="text-quiet">{text}</p>
-      <label className="flex items-center gap-2.5 text-[15px]">
-        <input
-          type="checkbox"
-          className="size-4 accent-ink"
-          checked={always}
-          onChange={({ target }) => {
-            setAlways(target.checked);
-          }}
-        />
-        Do not ask again in this conversation
-      </label>
+      <p className="whitespace-pre-wrap text-quiet">{text}</p>
+      {kind === 'run' && (
+        <label className="flex items-center gap-2.5 text-[15px]">
+          <input
+            type="checkbox"
+            className="size-4 accent-ink"
+            checked={always}
+            onChange={({ target }) => {
+              setAlways(target.checked);
+            }}
+          />
+          Do not ask again in this conversation
+        </label>
+      )}
       <div className="flex gap-2.5">
         <Button
           onClick={() => {
@@ -371,7 +346,7 @@ function Question({ question: { title, text } }: { question: { title: string; te
             run(work.answerAgent(true, always));
           }}
         >
-          Run it
+          {kind === 'run' ? 'Run it' : 'Add it'}
         </Button>
       </div>
     </Card>

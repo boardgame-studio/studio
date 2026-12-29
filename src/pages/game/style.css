@@ -14,3 +14,41 @@
 .settings-page section.packages td {
   overflow-wrap: anywhere;
 }
+
+/* The page with the rules of a new game. */
+.design-text {
+  display: grid;
+  gap: 10px;
+
+  & :is(h2, h3, h4, h5) {
+    margin-top: 8px;
+    font-size: 18px;
+    font-weight: 650;
+  }
+
+  & h2 {
+    font-size: 24px;
+  }
+
+  & ul {
+    padding-left: 22px;
+    list-style: disc;
+  }
+
+  & ol {
+    padding-left: 22px;
+    list-style: decimal;
+  }
+
+  & table {
+    border-collapse: collapse;
+    font-size: 15px;
+  }
+
+  & :is(th, td) {
+    padding: 5px 12px 5px 0;
+    text-align: left;
+    vertical-align: top;
+    border-bottom: 1px solid var(--line);
+  }
+}

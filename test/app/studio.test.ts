@@ -83,12 +83,14 @@ describe('the app', () => {
     await list.getByRole('button', { name: 'New game…' }).click();
     await list.getByRole('button', { name: 'Choose another place' }).click();
     await list.getByLabel('Name').fill('Cave Café');
+    await list.getByLabel('With the AI Design Agent').check();
     const folder = path.join(place, 'cave-cafe');
     await list.getByText(folder).waitFor();
     await list.getByRole('button', { name: 'Create and open' }).click();
     await list.getByText('does not exist').waitFor();
     await list.getByRole('heading', { name: 'Cave Café' }).waitFor();
     expect(existsSync(path.join(folder, 'game.json'))).toBe(true);
+    expect(existsSync(path.join(folder, '.bgs/guide.json'))).toBe(true);
 
     await list.getByRole('button', { name: 'New game…' }).click();
     await list.getByLabel('Name').fill('Cave cafe');

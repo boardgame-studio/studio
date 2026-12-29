@@ -15,6 +15,7 @@ import type {
   OpenAnswer,
   PlaceAnswer,
 } from '../shared/bridge.js';
+import { writeGuide } from './agent/guide.js';
 import { createGame, GamesPlace } from './create-game.js';
 import { BACKGROUND, GameViews } from './game-views.js';
 import type { Keys } from './keys.js';
@@ -149,8 +150,9 @@ export class MainWindow {
       if (folder !== undefined) await this.#place.choose(folder);
       return { ok: true, place: this.#place.folder };
     });
-    this.#handle('create-game', async (_event, name): Promise<CreateAnswer> => {
+    this.#handle('create-game', async (_event, name, isGuided): Promise<CreateAnswer> => {
       const folder = await createGame(this.#place.folder, typeof name === 'string' ? name : '');
+      if (isGuided === true) await writeGuide(folder, 'design');
       this.#library.add(folder);
       return { ok: true, folder };
     });

@@ -1,4 +1,4 @@
-import { existsSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import type { Page } from 'playwright';
 import { describe, expect, it } from 'vitest';
@@ -292,5 +292,103 @@ describe('the page AI Design Agent', () => {
     await page.getByRole('button', { name: 'Undo' }).last().click();
     await page.getByText('You undid the change of game.json.').waitFor();
     expect(readFileSync(file, 'utf8')).toBe(original);
+  });
+
+  it('leads from an idea to a game that can be played', async () => {
+    const folder = createGame();
+    mkdirSync(path.join(folder, '.bgs'), { recursive: true });
+    writeFileSync(path.join(folder, '.bgs/guide.json'), '{"step":"design"}');
+    const design = path.join(folder, 'docs/DESIGN.md');
+    const { url, requests } = await startFakeAnthropic([
+      [
+        { type: 'text', text: 'I have two questions.' },
+        {
+          type: 'tool_use',
+          name: 'ask_designer',
+          input: {
+            questions: [
+              {
+                question: 'How many players?',
+                choices: [
+                  { label: 'Two', detail: 'A duel, with much to plan' },
+                  { label: 'Two to four', detail: 'More noise, and more waiting' },
+                ],
+              },
+              {
+                question: 'What is hidden?',
+                choices: [
+                  { label: 'The hands', detail: 'You guess what the others have' },
+                  { label: 'Nothing', detail: 'All is open' },
+                ],
+              },
+            ],
+          },
+        },
+      ],
+      [
+        {
+          type: 'tool_use',
+          name: 'write_file',
+          input: {
+            path: 'docs/DESIGN.md',
+            content:
+              '# Night Harbor\n\nShips meet **at night**.\n\n## A turn\n\n1. Choose a card.\n2. Show it.\n\n| What | Who sees it |\n| --- | --- |\n| Hand | You |\n',
+          },
+        },
+      ],
+      [{ type: 'text', text: 'This is the design.' }],
+      [
+        {
+          type: 'tool_use',
+          name: 'write_file',
+          input: { path: 'docs/notes.md', content: 'Rules\n' },
+        },
+      ],
+      [{ type: 'text', text: 'The rules are ready.' }],
+    ]);
+    const studio = await startStudio([folder], {
+      ANTHROPIC_BASE_URL: url,
+      ANTHROPIC_API_KEY: 'test',
+    });
+    const page = await openGame(studio, '');
+    const guide = page.getByRole('region', { name: 'First version' });
+    await guide.getByText('Describe your idea below').waitFor();
+    await page.getByLabel('Your idea').fill('Ships at night');
+    await page.getByLabel('Files for the agent').setInputFiles({
+      name: 'old rules.pdf',
+      mimeType: 'application/pdf',
+      buffer: Buffer.from('%PDF-1.7'),
+    });
+    await page.getByRole('button', { name: 'Remove old rules.pdf' }).waitFor();
+    await page.getByRole('button', { name: 'Send' }).click();
+
+    const questions = page.getByRole('region', { name: 'Questions of the agent' });
+    await questions.getByLabel('Two to four').check();
+    expect(await questions.getByRole('button', { name: 'Answer' }).isDisabled()).toBe(true);
+    await questions.getByLabel('Something else').last().check();
+    await questions.getByLabel('Your answer: What is hidden?').fill('One card each');
+    await questions.getByRole('button', { name: 'Answer' }).click();
+    const card = page.getByRole('region', { name: 'The design' });
+    await card.getByRole('heading', { name: 'Night Harbor' }).waitFor();
+    await page.getByText('This is the design.').waitFor();
+    expect(JSON.stringify(requests[0])).toContain('application/pdf');
+    expect(JSON.stringify(requests[1])).toContain('One card each');
+
+    await card.getByRole('button', { name: 'Change it' }).click();
+    const text = card.getByLabel('The design, as Markdown');
+    await text.fill((await text.inputValue()).replace('Night Harbor', 'Quiet Harbor'));
+    await card.getByRole('button', { name: 'Save' }).click();
+    await card.getByRole('heading', { name: 'Quiet Harbor' }).waitFor();
+    await card.getByRole('button', { name: 'Approve the design' }).click();
+    await page.getByRole('button', { name: 'Begin with this step' }).click();
+    expect(readFileSync(design, 'utf8')).toContain('# Quiet Harbor');
+    await page.getByText('The rules are ready.').waitFor();
+    await page.getByRole('button', { name: 'Accept' }).click();
+    await guide.getByText('The agent makes a simple table').waitFor();
+    // Each step can be left out, and the last one leads to the table.
+    await guide.getByRole('button', { name: 'Play it' }).click();
+    await page.getByRole('button', { name: 'Play your game' }).click();
+    await page.getByRole('button', { name: 'Start the playtest' }).waitFor();
+    expect(existsSync(path.join(folder, '.bgs/guide.json'))).toBe(false);
   });
 });

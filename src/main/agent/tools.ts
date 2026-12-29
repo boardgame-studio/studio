@@ -2,11 +2,18 @@ import { rm, mkdir, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import type Anthropic from '@anthropic-ai/sdk';
 import { z } from '@boardgame-studio/sdk';
-import { listVersions, getVersionFolder, Problem } from '@boardgame-studio/studio-project';
+import {
+  findPackage,
+  getVersionFolder,
+  listVersions,
+  Problem,
+} from '@boardgame-studio/studio-project';
 import { existsSync, readdirSync, readFileSync, realpathSync, statSync } from 'node:fs';
 import { findBgs, findReport, findTests } from '../commands.js';
 import { isText } from '../game-files.js';
+import { findTypeChecks } from '../packages.js';
 import { findSandboxProblem, type GameProgram } from '../sandbox.js';
+import type { DesignQuestion } from '../../shared/work.js';
 import type { GameCopy } from './game-copy.js';
 
 /** How much one answer of a tool may have, in characters. */
@@ -26,7 +33,9 @@ export interface ToolContext {
   readonly run: Run;
   readonly signal: AbortSignal;
   /** Asks the designer. Throws when they say no. */
-  readonly ask: (title: string, text: string) => Promise<void>;
+  readonly ask: (kind: 'run' | 'package', title: string, text: string) => Promise<void>;
+  /** Gives the answers of the designer, in the order of the questions. */
+  readonly askQuestions: (questions: readonly DesignQuestion[]) => Promise<readonly string[]>;
   readonly onChecked: (passed: boolean) => void;
   readonly onEdit: () => void;
 }
@@ -51,6 +60,15 @@ async function describeRisk(): Promise<string> {
     ? 'It runs the code that the agent wrote, in a sandbox: without internet, and without your other files.'
     : `It runs the code that the agent wrote, with your permissions on this computer. You can read the changes below first. ${problem}`;
 }
+
+const GUIDES = {
+  rules: 'GAME_SDK.md',
+  clients: 'CLIENTS.md',
+  accessibility: 'ACCESSIBILITY.md',
+  plugins: 'PLUGINS.md',
+};
+
+const PACKAGE_NAME = /^(?:@[a-z\d][\w.-]*\/)?[a-z\d][\w.-]*$/;
 
 const TOOLS = {
   list_files: define({
@@ -141,11 +159,11 @@ const TOOLS = {
   }),
   run_checks: define({
     description:
-      'Builds the copy, plays a match with it, and runs its tests. The designer is asked first. Use it when a change is complete.',
+      'Builds the copy, plays a match with it, checks its types, and runs its tests, but not those that need a browser. The designer is asked first. Use it when a change is complete.',
     input: z.object({}),
     title: () => 'Ran the build and the tests',
     use: async (_input, context) => {
-      await context.ask('Build and test the changes?', await describeRisk());
+      await context.ask('run', 'Build and test the changes?', await describeRisk());
       const { folder } = context.copy.files;
       const build = await context.run(
         { folder, args: [findBgs(folder), 'build', '--keep'], cwd: folder },
@@ -155,17 +173,18 @@ const TOOLS = {
         context.onChecked(false);
         return `The build failed.\n${build.log}`;
       }
-      let tests;
-      try {
-        tests = findTests(folder);
-      } catch (error) {
-        if (!(error instanceof Problem)) throw error;
-        context.onChecked(true);
-        return `The build works. ${error.message}`;
-      }
-      const { code, log } = await context.run({ folder, ...tests }, context.signal);
-      context.onChecked(code === 0);
-      return `The build works. The tests ${code === 0 ? 'passed' : 'failed'}.\n${log}`;
+      const run = async (name: string, program: { cwd: string; args: readonly string[] }) => {
+        const { code, log } = await context.run({ folder, ...program }, context.signal);
+        const words = `${name} ${code === 0 ? 'passed' : 'failed'}.\n${log}`;
+        return { passed: code === 0, words };
+      };
+      const results = await Promise.all([
+        runTests(folder, (tests) => run('The tests', tests)),
+        ...findTypeChecks(folder).map((check) => run(`The types of ${check.name}`, check)),
+      ]);
+      const passed = results.every((result) => result.passed);
+      context.onChecked(passed);
+      return ['The build works.', ...results.map(({ words }) => words)].join('\n').trim();
     },
   }),
   run_simulation: define({
@@ -180,7 +199,7 @@ const TOOLS = {
     }),
     title: ({ matches }) => `Played ${matches} matches with bots`,
     use: async ({ matches, bots }, context) => {
-      await context.ask(`Play ${matches} matches with bots?`, await describeRisk());
+      await context.ask('run', `Play ${matches} matches with bots?`, await describeRisk());
       const { folder } = context.copy.files;
       const { log } = await context.run(
         {
@@ -203,6 +222,91 @@ const TOOLS = {
         throw new Problem('The simulation gave no result.');
       }
       return summarize(readFileSync(report, 'utf8'));
+    },
+  }),
+  read_guide: define({
+    description:
+      'Reads a guide of Boardgame Studio, in the version that the game uses: "rules" about the rules, bots, metrics and their tests, "clients" about what the player sees, "accessibility" about keyboards and screen readers, and "plugins" about packages with parts for games, such as playing cards. Read it before you write such code for the first time.',
+    input: z.object({ guide: z.enum(['rules', 'clients', 'accessibility', 'plugins']) }),
+    title: ({ guide }) => `Read the guide about ${guide}`,
+    use: ({ guide }, { gameFolder }) => {
+      const cli = findPackage(gameFolder, '@boardgame-studio/studio-cli');
+      const place = cli && path.join(cli.folder, 'guides', GUIDES[guide]);
+      if (!place || !existsSync(place)) {
+        throw new Problem(
+          'The packages of this game are older than the guides. Learn from the code that is there.',
+        );
+      }
+      return Promise.resolve(readFileSync(place, 'utf8'));
+    },
+  }),
+  ask_designer: define({
+    description:
+      'Asks the designer up to four questions about the game at once, each with two to four choices. They can also answer in their own words, or leave the decision to you. Use it when the answers lead to different games, and never for technical details.',
+    input: z.object({
+      questions: z
+        .array(
+          z.object({
+            question: z.string().min(1),
+            choices: z
+              .array(
+                z.object({
+                  label: z.string().min(1).describe('A few words'),
+                  detail: z.string().describe('What it means for the game, in one short sentence'),
+                }),
+              )
+              .min(2)
+              .max(4),
+          }),
+        )
+        .min(1)
+        .max(4),
+    }),
+    title: ({ questions }) =>
+      questions.length === 1 ? 'Asked you a question' : `Asked you ${questions.length} questions`,
+    use: async ({ questions }, context) => {
+      const answers = await context.askQuestions(questions);
+      return questions
+        .map(({ question }, at) => `${question}\nAnswer: ${answers[at] ?? ''}`)
+        .join('\n\n');
+    },
+  }),
+  add_package: define({
+    description:
+      'Suggests another package from npm for the game, and writes it into a package.json when the designer agrees. It is there only after they accept the change and the Studio has installed it, so import it only in a later step. Suggest one only when it saves much work.',
+    input: z.object({
+      name: z.string().regex(PACKAGE_NAME),
+      version: z
+        .string()
+        .regex(/^[\^~]?\d+\.\d+\.\d+(?:-[\w.]+)?$/)
+        .optional()
+        .describe('Needed for packages that are not from @boardgame-studio'),
+      folder: z.string().describe('The folder of the package.json, such as core or client/dom'),
+      reason: z.string().min(1).describe('Why it helps this game, for the designer'),
+    }),
+    title: ({ name }) => `Suggested the package ${name}`,
+    use: async ({ name, version, folder, reason }, context) => {
+      const place = path.posix.join(folder, 'package.json');
+      const own = findPackage(context.gameFolder, '@boardgame-studio/studio-cli')?.version;
+      const range = name.startsWith('@boardgame-studio/') && own ? `^${own}` : version;
+      if (range === undefined) throw new Problem('Give a version of this package.');
+      const parse = async () =>
+        JSON.parse(await readText(context, place)) as { dependencies?: Record<string, string> };
+      if ((await parse()).dependencies?.[name] !== undefined) {
+        throw new Problem(`${place} has ${name} already.`);
+      }
+      await context.ask(
+        'package',
+        `Add the package ${name}?`,
+        `${reason}\n\nIt is code of ${name.startsWith('@boardgame-studio/') ? 'Boardgame Studio' : 'other people, so add only what you trust'}. After you accept the change, the Studio gets ${range} from registry.npmjs.org when you say so.`,
+      );
+      const content = await parse();
+      const dependencies = Object.entries({ ...content.dependencies, [name]: range });
+      content.dependencies = Object.fromEntries(
+        dependencies.sort(([one], [other]) => one.localeCompare(other)),
+      );
+      await write(context, place, `${JSON.stringify(content, null, 2)}\n`);
+      return `${place} has it now. It is not installed yet.`;
     },
   }),
   list_simulations: define({
@@ -242,6 +346,26 @@ const TOOLS = {
     },
   }),
 };
+
+interface CheckResult {
+  readonly passed: boolean;
+  readonly words: string;
+}
+
+/** A game without tests is fine, and the agent gets to know it. */
+async function runTests(
+  folder: string,
+  run: (tests: ReturnType<typeof findTests>) => Promise<CheckResult>,
+): Promise<CheckResult> {
+  let tests;
+  try {
+    tests = findTests(folder);
+  } catch (error) {
+    if (!(error instanceof Problem)) throw error;
+    return { passed: true, words: error.message };
+  }
+  return run(tests);
+}
 
 async function readText({ copy }: ToolContext, name: string): Promise<string> {
   const known = (await copy.list()).find((other) => other.path === name);

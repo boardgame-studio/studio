@@ -10,6 +10,7 @@ import {
   StrictMode,
   Suspense,
   useCallback,
+  useEffect,
   useLayoutEffect,
   useMemo,
   useRef,
@@ -21,7 +22,8 @@ import { createRoot } from 'react-dom/client';
 import { Loading, Skeleton } from '@boardgame-studio/studio-pages/ui/state';
 import { Toaster } from '@boardgame-studio/studio-pages/ui/toaster';
 import { AgentPage } from './agent/agent-page.js';
-import { read, studio } from './bridge.js';
+import { agent } from './agent/agent-store.js';
+import { read, studio, work } from './bridge.js';
 import { BuildsPage } from './builds/builds-page.js';
 import { LabPage } from './lab/lab-page.js';
 import { openResult, showsSimulations, watchedResult } from './lab/open-result.js';
@@ -121,6 +123,13 @@ function Game({ id }: { id: string }) {
     },
     [recording, endRecording],
   );
+  useEffect(() => {
+    // A guided start goes on where the designer left it.
+    read(work.readAgent()).then((state) => {
+      agent.set(state);
+      if (state.guide) setShown('ai-design-agent');
+    }, console.error);
+  }, []);
   const playtest = useCallback((version: string) => {
     setWanted({ version });
     setShown('playtest');
@@ -146,6 +155,9 @@ function Game({ id }: { id: string }) {
           <AgentPage
             onSettings={() => {
               show('settings');
+            }}
+            onPlay={() => {
+              show('playtest');
             }}
           />
         </div>

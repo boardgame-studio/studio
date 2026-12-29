@@ -13,7 +13,8 @@ export function findBgs(folder: string): string {
   return findBin(folder, CLI, 'bgs');
 }
 
-function findBin(folder: string, name: string, command: string): string {
+/** The path of a command of an installed package. Throws a `Problem`. */
+export function findBin(folder: string, name: string, command: string): string {
   const found = findPackage(folder, name);
   if (!found) {
     throw new Problem(
