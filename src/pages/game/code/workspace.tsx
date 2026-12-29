@@ -23,6 +23,7 @@ import { Menu, MenuItem } from '@boardgame-studio/studio-pages/ui/menu';
 import { Loading, Skeleton } from '@boardgame-studio/studio-pages/ui/state';
 import { messageOf, plural } from '../../ui/words.js';
 import { askAbout } from '../agent/ask.js';
+import { useHasAi } from '../platform/account.js';
 import { read, work } from '../bridge.js';
 import { BuildDialog } from '../build-dialog.js';
 import { TaskPanel } from '../task-panel.js';
@@ -77,6 +78,7 @@ export default function Workspace({
     onFiles,
   });
 
+  const canAsk = useHasAi();
   const host = useRef<HTMLDivElement>(null);
   const sidebar = useRef<HTMLDivElement>(null);
   const editor = useRef<monaco.editor.IStandaloneCodeEditor>(null);
@@ -88,7 +90,15 @@ export default function Workspace({
     if (host.current === null) return;
     const instance = monaco.editor.create(host.current, { ...LOOK, tabSize: 2, model: null });
     editor.current = instance;
-    instance.addAction({
+    return () => {
+      instance.dispose();
+      editor.current = null;
+    };
+  }, []);
+  useEffect(() => {
+    const instance = editor.current;
+    if (instance === null || !canAsk) return;
+    const action = instance.addAction({
       id: 'ask-agent',
       label: 'Ask the AI Design Agent about This Line',
       contextMenuGroupId: 'navigation',
@@ -99,10 +109,9 @@ export default function Workspace({
       },
     });
     return () => {
-      instance.dispose();
-      editor.current = null;
+      action.dispose();
     };
-  }, []);
+  }, [canAsk]);
   useEffect(() => {
     const instance = editor.current;
     if (instance === null || open === null) return;
@@ -279,17 +288,19 @@ export default function Workspace({
           onRetry={() => void (files === null ? reload() : save())}
         />
         <div className="ml-auto flex flex-wrap items-center gap-2">
-          <Button
-            tone="ai"
-            disabled={open === null}
-            title="Open the AI Design Agent with this file in the message"
-            onClick={() => {
-              if (open !== null) askAboutFile(open);
-            }}
-          >
-            <Sparkles aria-hidden />
-            Ask the agent
-          </Button>
+          {canAsk && (
+            <Button
+              tone="ai"
+              disabled={open === null}
+              title="Open the AI Design Agent with this file in the message"
+              onClick={() => {
+                if (open !== null) askAboutFile(open);
+              }}
+            >
+              <Sparkles aria-hidden />
+              Ask the agent
+            </Button>
+          )}
           <Button
             tone="test"
             disabled={files === null || files.length === 0 || isBusy || isRunning}
@@ -421,7 +432,7 @@ export default function Workspace({
                   onPaste: (folder) => void paste(folder),
                   onNew: setAdding,
                   onDelete: setDeleting,
-                  onAsk: askAboutFile,
+                  onAsk: canAsk ? askAboutFile : null,
                 }}
               />
             )}

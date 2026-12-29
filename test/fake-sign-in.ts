@@ -3,6 +3,12 @@ import { createServer, type IncomingMessage } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { text } from 'node:stream/consumers';
 import { onTestFinished } from 'vitest';
+import type { Plan } from '../src/shared/account.js';
+
+export const PLANS = {
+  free: { name: 'Free', publish: false, ai: { own: false } },
+  hobby: { name: 'Hobby', publish: true, ai: { own: true } },
+} satisfies Record<string, Plan>;
 
 /** What the platform has of the game, as `GET /api/uploads/games/<game>` says it. */
 export interface There {
@@ -17,7 +23,7 @@ export interface There {
  */
 export async function startFakeSignIn({ lifetime = 86_400 } = {}) {
   const there: There = { page: null, builds: [], results: [] };
-  const account: { username: string | null } = { username: 'ana' };
+  const account: { username: string | null; plan: Plan } = { username: 'ana', plan: PLANS.hobby };
   const uploads: { url: string; body: unknown }[] = [];
   const calls: string[] = [];
   const challenges = new Map<string, string>();
@@ -57,7 +63,7 @@ export async function startFakeSignIn({ lifetime = 86_400 } = {}) {
       return [200, {}];
     }
     if (!access.has((request.headers.authorization ?? '').replace('Bearer ', ''))) return [401, {}];
-    if (path === '/api/uploads/me') return [200, { username: account.username }];
+    if (path === '/api/uploads/me') return [200, account];
     if (request.method === 'GET') return [200, there];
     uploads.push({ url: path, body: JSON.parse(body) });
     return [201, { page: '/ana/dice', created: true, build: { version: '0.1.0' } }];

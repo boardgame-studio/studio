@@ -1,8 +1,8 @@
-import { readdirSync, readFileSync } from 'node:fs';
+import { mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import type { ElectronApplication } from 'playwright';
 import { expect, it, vi } from 'vitest';
-import { startFakeSignIn } from '../fake-sign-in.js';
+import { PLANS, startFakeSignIn } from '../fake-sign-in.js';
 import { buildGame, createGame, getGameFrame, openGame, runBgs, startStudio } from './studio.js';
 
 /** Where the app sent the browser. No browser opens in a test. */
@@ -71,4 +71,63 @@ it('signs in, uploads without a key, and shows what is on the platform', async (
   await page.getByRole('button', { name: 'Sign out' }).click();
   await page.getByRole('button', { name: 'Sign in' }).waitFor();
   expect(platform.refresh.size).toBe(0);
+});
+
+it('shows AI only with a plan that has it, and when the designer wants it', async () => {
+  const platform = await startFakeSignIn();
+  const folder = createGame();
+  buildGame(folder);
+  mkdirSync(path.join(folder, '.bgs'), { recursive: true });
+  writeFileSync(path.join(folder, '.bgs/guide.json'), '{"step":"design"}');
+  const studio = await startStudio([folder], { BGS_PLATFORM_URL: platform.url });
+  await studio.list.getByRole('button', { name: 'New game…' }).click();
+  await studio.list.getByLabel('Name').waitFor();
+  expect(await studio.list.getByText('With the AI Design Agent').count()).toBe(0);
+  await studio.list.getByRole('button', { name: 'Cancel' }).click();
+
+  // Without AI, a game in a guided start opens like any other.
+  const page = await openGame(studio, '');
+  await getGameFrame(page);
+  await catchBrowser(studio.app);
+  const menu = page.getByRole('navigation', { name: 'Pages of Dice' });
+  const agent = menu.getByRole('button', { name: 'AI Design Agent' });
+  const asks = page.getByRole('button', { name: /^Ask the agent/ });
+  const settings = page.getByRole('region', { name: 'AI' });
+  await menu.getByRole('button', { name: 'Settings' }).click();
+  await settings.getByText('Sign in above').waitFor();
+  expect(await agent.count()).toBe(0);
+  expect(await page.getByLabel('API key').isVisible()).toBe(false);
+  expect(await page.getByLabel('AI model').isVisible()).toBe(false);
+
+  platform.account.plan = PLANS.free;
+  await page.getByRole('button', { name: 'Sign in' }).click();
+  await platform.allow(await vi.waitUntil(() => readOpened(studio.app)));
+  await page.getByText('Your plan is Free').waitFor();
+  expect(await agent.count()).toBe(0);
+  await menu.getByRole('button', { name: 'Builds' }).click();
+  await page.getByText('Uploading needs the plan').waitFor();
+  expect(await asks.count()).toBe(0);
+
+  // The designer comes back with another plan.
+  platform.account.plan = PLANS.hobby;
+  await menu.getByRole('button', { name: 'Settings' }).click();
+  await page.getByText('Your plan is Hobby').waitFor();
+  await agent.waitFor();
+  expect(await page.getByLabel('API key').isVisible()).toBe(true);
+  await menu.getByRole('button', { name: 'Builds' }).click();
+  await asks.waitFor();
+  await agent.click();
+  await page.getByLabel('Your idea').waitFor();
+
+  await menu.getByRole('button', { name: 'Settings' }).click();
+  await settings.getByRole('switch', { name: 'Use AI' }).click();
+  await agent.waitFor({ state: 'detached' });
+  expect(await page.getByLabel('API key').isVisible()).toBe(false);
+  await menu.getByRole('button', { name: 'Code' }).click();
+  await page.getByRole('button', { name: 'Run tests' }).waitFor();
+  expect(await asks.count()).toBe(0);
+  await page.getByRole('button', { name: 'Your projects' }).first().click();
+  await studio.list.getByRole('button', { name: 'New game…' }).click();
+  await studio.list.getByLabel('Name').waitFor();
+  expect(await studio.list.getByText('With the AI Design Agent').count()).toBe(0);
 });

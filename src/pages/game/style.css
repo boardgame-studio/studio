@@ -1,12 +1,12 @@
 /* The rest of the style is in @boardgame-studio/studio-pages, also the one of the menu. */
 
 /* The packages, below the settings that the site of the core draws. */
-.settings-page section:is(.packages, .account) {
+.settings-page section:is(.packages, .account, .ai) {
   display: grid;
   gap: 12px;
 }
 
-.settings-page section:is(.packages, .account) h3 {
+.settings-page section:is(.packages, .account, .ai) h3 {
   margin: 0;
   font-size: 17px;
 }
@@ -96,10 +96,16 @@
   order: -2;
 }
 
-.settings-page > .account {
+.settings-page > :is(.account, .ai) {
   order: -1;
 }
 
-.settings-page section.account h3 {
+/* Without AI, its model and its key are no settings. They are the last field, and the next form. */
+.no-ai form[aria-label='Running games'] label:last-of-type,
+.no-ai-key form[aria-label='Running games'] + form {
+  display: none;
+}
+
+.settings-page section:is(.account, .ai) h3 {
   font-size: 20px;
 }

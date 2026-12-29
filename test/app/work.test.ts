@@ -274,10 +274,11 @@ describe('the page AI Design Agent', () => {
       [{ type: 'tool_use', name: 'run_checks', input: {} }],
       [{ type: 'text', text: 'It is **Thunder** now.\n\n- One\n- `two_words`' }],
     ]);
-    const studio = await startStudio([folder], {
-      ANTHROPIC_BASE_URL: url,
-      ANTHROPIC_API_KEY: 'test',
-    });
+    const studio = await startStudio(
+      [folder],
+      { ANTHROPIC_BASE_URL: url, ANTHROPIC_API_KEY: 'test' },
+      { hasAi: true },
+    );
     const page = await openGame(studio, '');
     await getGameFrame(page);
     await show(page, 'AI Design Agent');
@@ -301,6 +302,32 @@ describe('the page AI Design Agent', () => {
     await page.getByRole('button', { name: 'Undo' }).last().click();
     await page.getByText('You undid the change of game.json.').waitFor();
     expect(readFileSync(file, 'utf8')).toBe(original);
+  });
+
+  it('stops when the designer switches AI off', async () => {
+    const { url, requests } = await startFakeAnthropic([
+      [{ type: 'tool_use', name: 'run_checks', input: {} }],
+      [{ type: 'text', text: 'This must not arrive.' }],
+    ]);
+    const studio = await startStudio(
+      [createGame()],
+      { ANTHROPIC_BASE_URL: url, ANTHROPIC_API_KEY: 'test' },
+      { hasAi: true },
+    );
+    const page = await openGame(studio, '');
+    await getGameFrame(page);
+    await show(page, 'AI Design Agent');
+    await page.getByLabel('Your message').fill('Check it');
+    await page.getByRole('button', { name: 'Send' }).click();
+    await page.getByRole('button', { name: 'Run it' }).waitFor();
+    await show(page, 'Settings');
+    const settings = page.getByRole('switch', { name: 'Use AI' });
+    await settings.click();
+    await page.getByRole('button', { name: 'AI Design Agent' }).waitFor({ state: 'detached' });
+    await settings.click();
+    await show(page, 'AI Design Agent');
+    await page.getByText('You stopped it.').waitFor();
+    expect(requests).toHaveLength(1);
   });
 
   it('leads from an idea to a game that can be played', async () => {
@@ -361,10 +388,11 @@ describe('the page AI Design Agent', () => {
       ],
       [{ type: 'text', text: 'The rules are ready.' }],
     ]);
-    const studio = await startStudio([folder], {
-      ANTHROPIC_BASE_URL: url,
-      ANTHROPIC_API_KEY: 'test',
-    });
+    const studio = await startStudio(
+      [folder],
+      { ANTHROPIC_BASE_URL: url, ANTHROPIC_API_KEY: 'test' },
+      { hasAi: true },
+    );
     const page = await openGame(studio, '');
     const guide = page.getByRole('region', { name: 'First version' });
     await guide.getByText('Describe your idea below').waitFor();
@@ -424,10 +452,11 @@ describe('the page AI Design Agent', () => {
     const { url, requests } = await startFakeAnthropic([
       [{ type: 'text', text: Array.from({ length: 60 }, (_, at) => `Line ${at}\n\n`).join('') }],
     ]);
-    const studio = await startStudio([folder], {
-      ANTHROPIC_BASE_URL: url,
-      ANTHROPIC_API_KEY: 'test',
-    });
+    const studio = await startStudio(
+      [folder],
+      { ANTHROPIC_BASE_URL: url, ANTHROPIC_API_KEY: 'test' },
+      { hasAi: true },
+    );
     const page = await openGame(studio, '');
     const game = await getGameFrame(page);
     await page.getByText('Against yourself').click();

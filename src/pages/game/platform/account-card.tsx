@@ -1,15 +1,23 @@
 import { useEffect } from 'react';
 import { CircleCheck } from 'lucide-react';
 import { useStore } from '../store.js';
-import { account, loadAccount, signOut } from './account.js';
+import { account, loadAccount, refreshAccount, signOut } from './account.js';
 import { SignInButton } from './sign-in-button.js';
 
 /** The account of the designer on the platform. */
 export function AccountCard() {
   const known = useStore(account);
-  useEffect(loadAccount, []);
+  useEffect(() => {
+    loadAccount();
+    refreshAccount();
+    // The designer can be back from the platform, with another plan.
+    window.addEventListener('focus', refreshAccount);
+    return () => {
+      window.removeEventListener('focus', refreshAccount);
+    };
+  }, []);
   if (known === null) return null;
-  const { platform, isSignedIn, username } = known;
+  const { platform, isSignedIn, username, plan } = known;
   const place = platform.replace(/^https?:\/\//, '');
   return (
     <section className="card account">
@@ -24,6 +32,12 @@ export function AccountCard() {
             <CircleCheck aria-hidden size={28} />
             {username === null ? 'Signed in' : `Signed in as ${username}`}
           </p>
+          {plan !== null && (
+            <p>
+              Your plan is {plan.name}.
+              {!plan.publish && ' Uploading needs the plan Hobby or Designer.'}
+            </p>
+          )}
           <div className="actions">
             <button type="button" onClick={() => void signOut()}>
               Sign out

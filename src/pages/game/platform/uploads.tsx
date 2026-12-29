@@ -69,6 +69,13 @@ export function UploadsNote({ view: { problem }, what }: { view: UploadsView; wh
       </p>
     );
   }
+  if (known?.plan?.publish === false) {
+    return (
+      <p className="text-quiet">
+        Your plan is {known.plan.name}. Uploading needs the plan Hobby or Designer.
+      </p>
+    );
+  }
   return problem === null ? null : (
     <p role="status" className="text-quiet">
       What is on the platform is not known now: {problem}

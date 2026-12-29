@@ -12,6 +12,7 @@ import { messageOf } from '../ui/words.js';
 import { agent } from './agent/agent-store.js';
 import { read, studio } from './bridge.js';
 import { code } from './code/code-store.js';
+import { useHasAi } from './platform/account.js';
 import { useStore } from './store.js';
 import { useTask } from './tasks.js';
 
@@ -54,6 +55,7 @@ export function GameMenu({
 }) {
   useBuildsOf(wanted, onChosen);
   useBuildOfRecording(recording, buildBefore);
+  const canAsk = useHasAi();
   const notes = useNotes();
   const { name, others } = useGames();
   return (
@@ -77,7 +79,10 @@ export function GameMenu({
           All your projects
         </button>,
       ]}
-      pages={PAGES.map((page) => ({ ...page, note: notes[page.id] }))}
+      pages={PAGES.filter(({ id }) => canAsk || id !== 'ai-design-agent').map((page) => ({
+        ...page,
+        note: notes[page.id],
+      }))}
       shown={shown}
       linkTo={({ id }, content) => (
         <button

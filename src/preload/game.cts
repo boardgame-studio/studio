@@ -59,6 +59,17 @@ const bridge: GameBridge = {
   removeKey: (name) => ipcRenderer.invoke('remove-key', name),
   moveKey: (name) => ipcRenderer.invoke('move-key', name),
   readAccount: () => ipcRenderer.invoke('read-account'),
+  refreshAccount: () => ipcRenderer.invoke('refresh-account'),
+  onAccount: (listener) => {
+    const receive = (_event: unknown, info: unknown) => {
+      listener(info as never);
+    };
+    ipcRenderer.on('account-changed', receive);
+    return () => {
+      ipcRenderer.off('account-changed', receive);
+    };
+  },
+  setAi: (wantsAi) => ipcRenderer.invoke('set-ai', wantsAi),
   signIn: () => ipcRenderer.invoke('sign-in'),
   cancelSignIn: () => ipcRenderer.invoke('cancel-sign-in'),
   signOut: () => ipcRenderer.invoke('sign-out'),

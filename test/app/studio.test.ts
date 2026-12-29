@@ -75,7 +75,7 @@ describe('the app', () => {
   it.skipIf(problem !== null)('makes a new game, and installs its packages', async () => {
     // It has none of the packages, so the installation ends with a problem.
     const registry = await startFakeRegistry([]);
-    const { app, list } = await startStudio([], { STUDIO_REGISTRY: registry });
+    const { app, list } = await startStudio([], { STUDIO_REGISTRY: registry }, { hasAi: true });
     const place = createFolder();
     await app.evaluate(({ dialog }, folder) => {
       dialog.showOpenDialog = () => Promise.resolve({ canceled: false, filePaths: [folder] });
@@ -223,7 +223,7 @@ describe('the app', () => {
   });
 
   it('shows the other pages of the menu, and keeps the match behind them', async () => {
-    const studio = await startStudio([createGame()]);
+    const studio = await startStudio([createGame()], {}, { hasAi: true });
     const page = await openGame(studio, '');
     const game = await getGameFrame(page);
     await page.getByRole('button', { name: 'Start the playtest' }).click();

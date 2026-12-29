@@ -13,7 +13,7 @@ import type { GameEntry } from '@boardgame-studio/studio-protocol';
 import type { ListedGames } from '../shared/bridge.js';
 import { nameOfGame } from '../shared/name-of-game.js';
 import type { Keys } from './keys.js';
-import type { SignIn } from './platform/sign-in.js';
+import type { Account } from './platform/account.js';
 import { lockContents, lockSession, PAGES_PATH, readAddress } from './lock.js';
 import { listPackages } from './packages.js';
 import { answer } from './reply.js';
@@ -42,7 +42,7 @@ export class GameViews {
   readonly #window: BrowserWindow;
   readonly #settings: SettingsStore;
   readonly #keys: Keys;
-  readonly #signIn: SignIn;
+  readonly #account: Account;
   readonly #sound: SoundFile;
   readonly #onList: () => void;
   readonly #onInstall: (folder: string) => void;
@@ -61,7 +61,7 @@ export class GameViews {
     window: BrowserWindow,
     settings: SettingsStore,
     keys: Keys,
-    signIn: SignIn,
+    account: Account,
     sound: SoundFile,
     {
       onList,
@@ -78,7 +78,7 @@ export class GameViews {
     this.#window = window;
     this.#settings = settings;
     this.#keys = keys;
-    this.#signIn = signIn;
+    this.#account = account;
     this.#sound = sound;
     this.#onList = onList;
     this.#onInstall = onInstall;
@@ -254,19 +254,37 @@ export class GameViews {
       return null;
     });
     answerSettings(contents, this.#settings, this.#keys);
-    answer(contents, 'read-account', () => this.#signIn.describe());
+    const account = this.#account;
+    contents.once(
+      'destroyed',
+      account.listen((info) => {
+        if (!contents.isDestroyed()) contents.send('account-changed', info);
+      }),
+    );
+    answer(contents, 'read-account', () => account.describe());
+    answer(contents, 'refresh-account', async () => {
+      await account.signIn.refresh();
+      return account.describe();
+    });
+    answer(contents, 'set-ai', async (wantsAi) => {
+      await account.setAi(wantsAi === true);
+      return account.describe();
+    });
     answer(contents, 'sign-in', async () => {
-      const account = await this.#signIn.start();
+      await account.signIn.start();
       // The browser is in front.
       app.focus({ steal: true });
-      return account;
+      return account.describe();
     });
     answer(contents, 'cancel-sign-in', () => {
-      this.#signIn.cancel();
+      account.signIn.cancel();
       return null;
     });
-    answer(contents, 'sign-out', () => this.#signIn.signOut());
-    const work = answerWork(contents, folder, this.#settings, this.#keys, this.#signIn);
+    answer(contents, 'sign-out', async () => {
+      await account.signIn.signOut();
+      return account.describe();
+    });
+    const work = answerWork(contents, folder, this.#settings, this.#keys, account);
     // A reload from the menu. The page asks to stay while it has changes that are not saved.
     contents.on('will-prevent-unload', (event) => {
       const choice = dialog.showMessageBoxSync(this.#window, {

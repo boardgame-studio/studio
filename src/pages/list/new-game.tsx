@@ -2,7 +2,8 @@ import { Button } from '@boardgame-studio/studio-pages/ui/button';
 import { Dialog } from '@boardgame-studio/studio-pages/ui/dialog';
 import { TextField } from '@boardgame-studio/studio-pages/ui/field';
 import { Plus } from 'lucide-react';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
+import { hasAi, type AccountInfo } from '../../shared/account.js';
 import type { ListBridge, PlaceAnswer } from '../../shared/bridge.js';
 import { LONGEST_NAME, toFolderName } from '../../shared/new-game.js';
 import type { GamesState } from './use-games.js';
@@ -14,7 +15,9 @@ export function NewGame({ studio, create }: { studio: ListBridge; create: GamesS
   const [place, setPlace] = useState<string | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
   const [isBusy, setBusy] = useState(false);
-  const [isGuided, setGuided] = useState(false);
+  const [wantsGuide, setGuided] = useState(false);
+  const canAsk = useHasAi(studio);
+  const isGuided = wantsGuide && canAsk;
 
   const showPlace = async (reading: Promise<PlaceAnswer>) => {
     const answer = await reading;
@@ -66,25 +69,27 @@ export function NewGame({ studio, create }: { studio: ListBridge; create: GamesS
             setName(event.target.value);
           }}
         />
-        <fieldset className="grid gap-2">
-          <legend className="mb-2 text-sm text-quiet">How do you want to start?</legend>
-          <Start
-            title="From an example"
-            text="Pig, a small dice game with rules, a page and tests, for you to change."
-            isChosen={!isGuided}
-            onChoose={() => {
-              setGuided(false);
-            }}
-          />
-          <Start
-            title="With the AI Design Agent"
-            text="It asks about your idea and makes a first version that you can play. It uses your own key for Anthropic, which bills its work to you."
-            isChosen={isGuided}
-            onChoose={() => {
-              setGuided(true);
-            }}
-          />
-        </fieldset>
+        {canAsk && (
+          <fieldset className="grid gap-2">
+            <legend className="mb-2 text-sm text-quiet">How do you want to start?</legend>
+            <Start
+              title="From an example"
+              text="Pig, a small dice game with rules, a page and tests, for you to change."
+              isChosen={!isGuided}
+              onChoose={() => {
+                setGuided(false);
+              }}
+            />
+            <Start
+              title="With the AI Design Agent"
+              text="It asks about your idea and makes a first version that you can play. It uses your own key for Anthropic, which bills its work to you."
+              isChosen={isGuided}
+              onChoose={() => {
+                setGuided(true);
+              }}
+            />
+          </fieldset>
+        )}
         <p className="text-sm text-quiet">
           The Studio gets the packages of the game from registry.npmjs.org, and opens it.
         </p>
@@ -120,6 +125,21 @@ export function NewGame({ studio, create }: { studio: ListBridge; create: GamesS
       </form>
     </Dialog>
   );
+}
+
+/** Whether the plan of the designer has AI, and they want it. */
+function useHasAi(studio: ListBridge): boolean {
+  const [has, setHas] = useState(false);
+  useEffect(() => {
+    const set = (info: AccountInfo) => {
+      setHas(hasAi(info));
+    };
+    void studio.readAccount().then((answer) => {
+      if (answer.ok) set(answer.value);
+    });
+    return studio.onAccount(set);
+  }, [studio]);
+  return has;
 }
 
 function Start({

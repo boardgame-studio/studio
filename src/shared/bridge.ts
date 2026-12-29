@@ -5,7 +5,8 @@ import type {
   SettingsInfo,
 } from '@boardgame-studio/studio-protocol';
 import type { SoundChoice } from '@boardgame-studio/studio-pages';
-import type { AccountInfo, Reply, WorkBridge } from './work.js';
+import type { AccountInfo } from './account.js';
+import type { Reply, WorkBridge } from './work.js';
 
 // What a page can ask of the main process. The preload scripts offer it as `window.studio`.
 
@@ -62,6 +63,9 @@ export interface ListBridge {
    * `isGuided`, the AI Design Agent leads the designer to a game of their own.
    */
   createGame(name: string, isGuided: boolean): Promise<CreateAnswer>;
+  readAccount(): Promise<Reply<AccountInfo>>;
+  /** Calls `listener` when somebody signed in or out, or the plan or the choice of AI is another. */
+  onAccount(listener: (info: AccountInfo) => void): () => void;
   /** Forgets a folder. Its files stay as they are. */
   removeFolder(folder: string): Promise<Answer>;
   /**
@@ -102,6 +106,12 @@ export interface GameBridge {
   /** Encrypts a key of the plain file, and takes it out of there. */
   moveKey(name: KeyName): Promise<SettingsAnswer>;
   readAccount(): Promise<Reply<AccountInfo>>;
+  /** Asks the platform again, such as for another plan. */
+  refreshAccount(): Promise<Reply<AccountInfo>>;
+  /** Calls `listener` when somebody signed in or out, or the plan or the choice of AI is another. */
+  onAccount(listener: (info: AccountInfo) => void): () => void;
+  /** Shows and allows the AI of the plan, or hides it in all games. */
+  setAi(wantsAi: boolean): Promise<Reply<AccountInfo>>;
   /** Opens the browser, and answers when the designer has signed in there. */
   signIn(): Promise<Reply<AccountInfo>>;
   cancelSignIn(): Promise<Reply<null>>;

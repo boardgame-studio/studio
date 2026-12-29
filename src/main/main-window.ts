@@ -19,12 +19,13 @@ import { writeGuide } from './agent/guide.js';
 import { createGame, GamesPlace } from './create-game.js';
 import { BACKGROUND, GameViews } from './game-views.js';
 import type { Keys } from './keys.js';
-import type { SignIn } from './platform/sign-in.js';
+import type { Account } from './platform/account.js';
 import { checkPackages, installPackages } from './packages.js';
 import { answerWithPage } from './pages.js';
 import { readList } from './read-list.js';
 import { findRoot } from './repository.js';
 import { findSandboxProblem } from './sandbox.js';
+import { answer } from './reply.js';
 import { SoundFile } from './sound-file.js';
 import type { TrustedFolders } from './trust.js';
 
@@ -51,6 +52,7 @@ export class MainWindow {
   readonly window: BrowserWindow;
   readonly #library: Library;
   readonly #trusted: TrustedFolders;
+  readonly #account: Account;
   readonly #games: GameViews;
   readonly #place = new GamesPlace(app.getPath('userData'));
   /** Cancels the installation that runs, or `null`. */
@@ -61,10 +63,11 @@ export class MainWindow {
     trusted: TrustedFolders,
     settings: SettingsStore,
     keys: Keys,
-    signIn: SignIn,
+    account: Account,
   ) {
     this.#library = library;
     this.#trusted = trusted;
+    this.#account = account;
     this.window = new BrowserWindow({
       width: 1360,
       height: 860,
@@ -84,7 +87,7 @@ export class MainWindow {
       this.window,
       settings,
       keys,
-      signIn,
+      account,
       new SoundFile(app.getPath('userData')),
       {
         onList: () => {
@@ -105,7 +108,13 @@ export class MainWindow {
         readGames: () => readList(this.#library).flatMap(({ games }) => games),
       },
     );
-    this.window.on('closed', () => this.#installing?.abort());
+    const stopListening = account.listen((info) => {
+      if (!contents.isDestroyed()) contents.send('account-changed', info);
+    });
+    this.window.on('closed', () => {
+      stopListening();
+      this.#installing?.abort();
+    });
     contents.setWindowOpenHandler(() => ({ action: 'deny' }));
     contents.on('will-navigate', (event) => {
       event.preventDefault();
@@ -159,11 +168,13 @@ export class MainWindow {
       return { ok: true, place: this.#place.folder };
     });
     this.#handle('create-game', async (_event, name, isGuided): Promise<CreateAnswer> => {
+      if (isGuided === true) this.#account.checkAi();
       const folder = await createGame(this.#place.folder, typeof name === 'string' ? name : '');
       if (isGuided === true) await writeGuide(folder, 'design');
       this.#library.add(folder);
       return { ok: true, folder };
     });
+    answer(this.window.webContents, 'read-account', () => this.#account.describe());
     this.#handle('remove-folder', (_event, folder): Answer => {
       if (typeof folder === 'string') this.#library.remove(folder);
       return { ok: true };

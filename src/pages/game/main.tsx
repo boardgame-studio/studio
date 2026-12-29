@@ -24,6 +24,7 @@ import { Toaster } from '@boardgame-studio/studio-pages/ui/toaster';
 import { AgentPage } from './agent/agent-page.js';
 import { agent } from './agent/agent-store.js';
 import { askAbout, asked } from './agent/ask.js';
+import { hasAi } from '../../shared/account.js';
 import { splitTarget, type Reference } from '../../shared/references.js';
 import { wantedPlace } from './code/code-store.js';
 import { read, studio, work } from './bridge.js';
@@ -34,6 +35,7 @@ import { SimulatedMatches } from './lab/simulated-matches.js';
 import { keyOf } from './lab/words.js';
 import { GameMenu, type BuildBefore, type PageId, type WantedBuild } from './pages.js';
 import { AppSettings } from './settings.js';
+import { account, useHasAi } from './platform/account.js';
 import { useStore } from './store.js';
 import '../ui/style.css';
 import './style.css';
@@ -66,9 +68,10 @@ const host: StudioHost = {
   ),
   openWebsite: (url) => void studio.openWebsite(url),
   endGamePage: () => studio.endGamePage(),
-  askAgent: ({ kind, version, name, move }) => {
-    askAbout({ kind, target: `${version}/${name}`, at: move ?? null });
-  },
+};
+
+const askAgent: NonNullable<StudioHost['askAgent']> = ({ kind, version, name, move }) => {
+  askAbout({ kind, target: `${version}/${name}`, at: move ?? null });
 };
 
 /** The editor is large, so it loads only when the designer opens it. */
@@ -91,7 +94,10 @@ function Kept({ element }: { element: HTMLElement }) {
 
 /** The game stays loaded behind the other pages, so that a match goes on. */
 function Game({ id }: { id: string }) {
-  const [shown, setShown] = useState<PageId>('playtest');
+  const [chosen, setShown] = useState<PageId>('playtest');
+  const canAsk = useHasAi();
+  /** The page of the agent is gone when the AI is. */
+  const shown = chosen === 'ai-design-agent' && !canAsk ? 'playtest' : chosen;
   const [wanted, setWanted] = useState<WantedBuild | null>(null);
   const [codeElement] = useState(() => {
     const element = document.createElement('div');
@@ -120,13 +126,15 @@ function Game({ id }: { id: string }) {
       setRecording({
         version: info.version,
         file,
-        onAsk: (move) => {
-          askAbout({ kind: 'sim', target: keyOf(info), at: index + 1 }, ` after move ${move}`);
-        },
+        ...(canAsk && {
+          onAsk: (move: number) => {
+            askAbout({ kind: 'sim', target: keyOf(info), at: index + 1 }, ` after move ${move}`);
+          },
+        }),
         onEnd: endRecording,
       });
     },
-    [endRecording],
+    [endRecording, canAsk],
   );
   const show = useCallback(
     (page: PageId) => {
@@ -162,9 +170,10 @@ function Game({ id }: { id: string }) {
   }, [times, show]);
   useEffect(() => {
     // A guided start goes on where the designer left it.
-    read(work.readAgent()).then((state) => {
+    Promise.all([read(work.readAgent()), read(studio.readAccount())]).then(([state, known]) => {
       agent.set(state);
-      if (state.guide) setShown('ai-design-agent');
+      account.set(known);
+      if (state.guide && hasAi(known)) setShown('ai-design-agent');
     }, console.error);
   }, []);
   const playtest = useCallback((version: string) => {
@@ -205,6 +214,7 @@ function Game({ id }: { id: string }) {
     const page = recording ? undefined : pages[shown];
     return {
       ...host,
+      ...(canAsk && { askAgent }),
       section: shown === 'replays' ? 'replays' : 'playtest',
       menu: (
         <GameMenu
@@ -234,7 +244,19 @@ function Game({ id }: { id: string }) {
       },
       ...(page !== undefined && { page }),
     };
-  }, [shown, wanted, recording, isSimulated, codeElement, show, open, playtest, watch, forget]);
+  }, [
+    canAsk,
+    shown,
+    wanted,
+    recording,
+    isSimulated,
+    codeElement,
+    show,
+    open,
+    playtest,
+    watch,
+    forget,
+  ]);
   return (
     <>
       <GameView id={id} host={withMenu} />
