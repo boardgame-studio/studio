@@ -6,6 +6,7 @@ import {
   LoaderCircle,
   RotateCcw,
   Sparkles,
+  SquareTerminal,
   Undo2,
   type LucideIcon,
 } from 'lucide-react';
@@ -27,6 +28,7 @@ import { useStore } from '../store.js';
 import { agent, refreshAgent } from './agent-store.js';
 import { draft } from './ask.js';
 import { Changes } from './changes.js';
+import { ClaudeCode } from './claude-code.js';
 import { Composer } from './composer.js';
 import { DesignCard } from './design-card.js';
 import { GuideCard, NextStep } from './guide-card.js';
@@ -55,7 +57,14 @@ export function AgentPage({
 }) {
   const state = useStore(agent);
   const { unsaved } = useStore(code);
-  useEffect(refreshAgent, []);
+  useEffect(() => {
+    refreshAgent();
+    // The designer can come back from Claude Code, which moves the guide too.
+    window.addEventListener('focus', refreshAgent);
+    return () => {
+      window.removeEventListener('focus', refreshAgent);
+    };
+  }, []);
   const { place, follow } = useFollow(state);
   if (!state)
     return (
@@ -82,22 +91,25 @@ export function AgentPage({
           Say what bothers you about your game. The agent tries a change on a copy, and you decide
           what stays.
         </PageHead>
-        {items.length > 0 && (
-          <Confirm
-            trigger={
-              <Button size="small">
-                <RotateCcw aria-hidden />
-                New conversation
-              </Button>
-            }
-            title="Start a new conversation?"
-            text="This one goes, with changes that you did not accept, and accepted ones cannot be undone here anymore. What you accepted stays in your game."
-            action="Start a new one"
-            onConfirm={() => {
-              run(work.resetAgent());
-            }}
-          />
-        )}
+        <div className="flex flex-wrap gap-2">
+          <ClaudeCode state={state} />
+          {items.length > 0 && (
+            <Confirm
+              trigger={
+                <Button size="small">
+                  <RotateCcw aria-hidden />
+                  New conversation
+                </Button>
+              }
+              title="Start a new conversation?"
+              text="This one goes, with changes that you did not accept, and accepted ones cannot be undone here anymore. What you accepted stays in your game."
+              action="Start a new one"
+              onConfirm={() => {
+                run(work.resetAgent());
+              }}
+            />
+          )}
+        </div>
       </div>
       <GuideCard state={state} />
       {items.length === 0 && (
@@ -117,6 +129,10 @@ export function AgentPage({
               <button type="button" className="underline underline-offset-3" onClick={onSettings}>
                 Key and model
               </button>
+            </Point>
+            <Point icon={SquareTerminal} title="Or your own Claude plan">
+              With <strong>Continue in Claude Code</strong>, you go on in the program of Anthropic,
+              and need no key here.
             </Point>
           </ul>
           {!guide && (

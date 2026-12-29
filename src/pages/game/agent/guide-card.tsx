@@ -9,24 +9,25 @@ import { messageOf } from '../../ui/words.js';
 import { read, studio, work } from '../bridge.js';
 import { run } from './run.js';
 
-const STEPS: Readonly<Record<GuideStep, { readonly title: string; readonly text: string }>> = {
-  design: {
-    title: 'The design',
-    text: 'Describe your idea below. The agent asks a few questions, and then writes one page with the rules for you to change and approve.',
-  },
-  rules: {
-    title: 'The rules and a bot',
-    text: 'The agent turns your design into rules that work, with tests, and a bot that plays against you.',
-  },
-  table: {
-    title: 'A table to play on',
-    text: 'The agent makes a simple table out of text and shapes, so that you can play your game.',
-  },
-  play: {
-    title: 'Play it',
-    text: 'Your first version is ready. Play it, and come back to the agent with what bothers you.',
-  },
-};
+export const STEPS: Readonly<Record<GuideStep, { readonly title: string; readonly text: string }>> =
+  {
+    design: {
+      title: 'The design',
+      text: 'Describe your idea below. The agent asks a few questions, and then writes one page with the rules for you to change and approve.',
+    },
+    rules: {
+      title: 'The rules and a bot',
+      text: 'The agent turns your design into rules that work, with tests, and a bot that plays against you.',
+    },
+    table: {
+      title: 'A table to play on',
+      text: 'The agent makes a simple table out of text and shapes, so that you can play your game.',
+    },
+    play: {
+      title: 'Play it',
+      text: 'Your first version is ready. Play it, and come back to the agent with what bothers you.',
+    },
+  };
 
 /** The steps of a guided start, and where the designer is. */
 export function GuideCard({ state: { guide, status, changes } }: { state: AgentState }) {
