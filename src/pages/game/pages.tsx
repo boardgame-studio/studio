@@ -144,7 +144,7 @@ export function GameMenu({
       )}
       pages={PAGES.filter(({ id }) => isThere(id)).map((page) => ({
         ...page,
-        note: notes[page.id],
+        ...notes[page.id],
       }))}
       shown={shown}
       linkTo={({ id }, content) => (
@@ -189,18 +189,20 @@ function useGames(): ListedGames {
   return games;
 }
 
-/** What goes on in a page that may not be on the screen. */
-function useNotes(): Partial<Record<PageId, string>> {
+const RUNS = { note: 'Something runs here', isRunning: true };
+
+/** What goes on in a page that may not be on the screen. What runs has a light, and the rest a dot. */
+function useNotes(): Partial<Record<PageId, Pick<MenuPage, 'note' | 'isRunning'>>> {
   const { unsaved } = useStore(code);
   const state = useStore(agent);
   const build = useTask('build', 'upload-build');
   const simulation = useTask('simulate', 'upload-result');
   return {
-    ...(unsaved > 0 && { code: 'It has changes that are not saved' }),
-    ...(build?.status === 'running' && { builds: 'Something runs here' }),
-    ...(simulation?.status === 'running' && { 'simulation-lab': 'Something runs here' }),
-    ...(state?.status === 'working' && { aida: 'AIDA works' }),
-    ...(state?.status === 'asking' && { aida: 'AIDA asks you something' }),
+    ...(unsaved > 0 && { code: { note: 'It has changes that are not saved' } }),
+    ...(build?.status === 'running' && { builds: RUNS }),
+    ...(simulation?.status === 'running' && { 'simulation-lab': RUNS }),
+    ...(state?.status === 'working' && { aida: { note: 'AIDA works', isRunning: true } }),
+    ...(state?.status === 'asking' && { aida: { note: 'AIDA asks you something' } }),
   };
 }
 
