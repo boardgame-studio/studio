@@ -1,4 +1,4 @@
-// What the pages Code, Builds, Simulation Lab and AI Design Agent ask of the main process.
+// What the pages Code, Builds, Simulation Lab and AIDA ask of the main process.
 
 import type { SimulationProgress } from '@boardgame-studio/studio-protocol';
 
@@ -138,8 +138,19 @@ export type DesignQuestion = { readonly question: string } & (
   | { readonly kind: 'text' }
 );
 
-/** The conversation with the design agent. It belongs to the open game, and ends with it. */
+/** An earlier conversation about the game. */
+export interface ConversationInfo {
+  readonly id: string;
+  /** The first words of the designer. */
+  readonly title: string;
+  /** In milliseconds. */
+  readonly savedAt: number;
+}
+
+/** The conversation with AIDA. It is kept on this computer. */
 export interface AgentState {
+  /** The `id` of the conversation, or `null` before its first message. */
+  readonly conversation: string | null;
   readonly status: 'idle' | 'working' | 'asking';
   readonly items: readonly AgentItem[];
   /** What the agent says now, before the message is complete. */
@@ -231,8 +242,12 @@ export interface WorkBridge {
   acceptChanges(): Promise<Reply<null>>;
   discardChanges(): Promise<Reply<null>>;
   undoChanges(id: number): Promise<Reply<null>>;
-  /** Starts a new conversation. What was accepted stays. */
+  /** Starts a new conversation. The old one stays in the list, also with its open changes. */
   resetAgent(): Promise<Reply<null>>;
+  /** The kept conversations about the game, the newest first. */
+  listConversations(): Promise<Reply<readonly ConversationInfo[]>>;
+  openConversation(id: string): Promise<Reply<null>>;
+  removeConversation(id: string): Promise<Reply<null>>;
   onAgent(listener: (state: AgentState) => void): () => void;
 
   readClaudeCode(): Promise<Reply<ClaudeCodeInfo>>;

@@ -137,14 +137,32 @@ export class GameCopy {
     return changed;
   }
 
-  /** Puts the changes into the game. Throws a `Conflict` when one of the files is another one now. */
-  async accept(): Promise<Accepted> {
+  /** The changes with the whole texts, to keep them for another day. */
+  async readOpen(): Promise<Accepted['files']> {
     const now = await this.#readTexts();
-    const files = (await this.readChanges()).map(({ path: file }) => ({
+    return (await this.readChanges()).map(({ path: file }) => ({
       path: file,
       before: this.#base.get(file) ?? null,
       after: now.get(file) ?? null,
     }));
+  }
+
+  /**
+   * Makes kept changes again. Returns the files that are another one in the game now, whose changes
+   * are left out: they would take back what the designer did there.
+   */
+  async restore(files: Accepted['files']): Promise<string[]> {
+    const lost: string[] = [];
+    for (const { path: file, before, after } of files) {
+      if ((this.#base.get(file) ?? null) !== before) lost.push(file);
+      else await writeOrRemove(this.files, file, after);
+    }
+    return lost;
+  }
+
+  /** Puts the changes into the game. Throws a `Conflict` when one of the files is another one now. */
+  async accept(): Promise<Accepted> {
+    const files = await this.readOpen();
     await apply(this.#game, files);
     for (const { path: file, after } of files) {
       if (after === null) this.#base.delete(file);
@@ -207,7 +225,7 @@ async function apply(game: GameFiles, files: Accepted['files']): Promise<void> {
   for (const { path: file, before } of files) {
     if ((await game.readHash(file)) !== (before === null ? null : hashOf(before))) {
       throw new Conflict(
-        `${file} has changed in your game in the meantime, so nothing was changed. Tell the agent to look at it again.`,
+        `${file} has changed in your game in the meantime, so nothing was changed. Tell AIDA to look at it again.`,
       );
     }
   }

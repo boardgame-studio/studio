@@ -55,8 +55,8 @@ const file = z
 async function describeRisk(): Promise<string> {
   const problem = await findSandboxProblem();
   return problem === null
-    ? 'It runs the code that the agent wrote, in a sandbox: without internet, and without your other files.'
-    : `It runs the code that the agent wrote, with your permissions on this computer. You can read the changes below first. ${problem}`;
+    ? 'It runs the code that AIDA wrote, in a sandbox: without internet, and without your other files.'
+    : `It runs the code that AIDA wrote, with your permissions on this computer. You can read the changes below first. ${problem}`;
 }
 
 const summary = z

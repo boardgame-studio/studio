@@ -3,6 +3,7 @@ import path from 'node:path';
 import Anthropic from '@anthropic-ai/sdk';
 import { SettingsStore } from '@boardgame-studio/studio-project';
 import { describe, expect, it, onTestFinished, vi } from 'vitest';
+import { Conversations } from '../src/main/agent/conversations.js';
 import { DesignAgent } from '../src/main/agent/design-agent.js';
 import { DESIGN } from '../src/main/agent/guide.js';
 import type { Run } from '../src/main/agent/tools.js';
@@ -34,18 +35,22 @@ async function startAgent(
   );
   writeFileSync(path.join(folder, 'core/rules.ts'), RULES);
   writeFileSync(path.join(folder, '.env'), 'KEY=very-secret');
+  const home = createFolder();
   const { url, requests } = await startFakeAnthropic(answers);
-  const agent = new DesignAgent(
-    folder,
-    new SettingsStore(createFolder(), {}),
-    () =>
-      Promise.resolve({
-        client: new Anthropic({ apiKey: 'test', baseURL: url, maxRetries: 0 }),
-        isLow: () => Promise.resolve(isLow),
-      }),
-    run,
-    () => undefined,
-  );
+  const create = () =>
+    new DesignAgent(
+      folder,
+      new SettingsStore(createFolder(), {}),
+      () =>
+        Promise.resolve({
+          client: new Anthropic({ apiKey: 'test', baseURL: url, maxRetries: 0 }),
+          isLow: () => Promise.resolve(isLow),
+        }),
+      run,
+      () => undefined,
+      new Conversations(home, folder),
+    );
+  const agent = create();
   onTestFinished(() => agent.reset());
   const waitFor = (status: string) =>
     vi.waitFor(() => {
@@ -53,7 +58,14 @@ async function startAgent(
     }, 5000);
   return {
     folder,
+    home,
     agent,
+    /** The game opens again, after `agent.close()`. */
+    openAgain: () => {
+      const next = create();
+      onTestFinished(() => next.reset());
+      return next;
+    },
     requests,
     waitFor,
     readRules: () => readFileSync(path.join(folder, 'core/rules.ts'), 'utf8'),
@@ -68,7 +80,7 @@ async function startAgent(
 const lastResult = (request: { readonly messages: readonly { readonly content: unknown }[] }) =>
   JSON.stringify(request.messages.at(-1)?.content);
 
-describe('the design agent', () => {
+describe('AIDA', () => {
   it('changes a copy, and the game only when the designer accepts', async () => {
     const { agent, send, readRules } = await startAgent([edit, say('A match is shorter now.')]);
     await send('Make it shorter');
@@ -99,6 +111,78 @@ describe('the design agent', () => {
     await agent.discard();
     expect(agent.state.changes).toEqual([]);
     expect(readRules()).toBe('mine');
+  });
+
+  it('goes on with a conversation when the game opens again', async () => {
+    const { agent, send, openAgain, requests, readRules, folder } = await startAgent([
+      edit,
+      say('Shorter.'),
+      say('Hello again.'),
+    ]);
+    await send('Make it shorter');
+    const { items, conversation } = agent.state;
+    await agent.close();
+    expect(existsSync(path.join(folder, '.bgs/conversations'))).toBe(false);
+
+    const next = openAgain();
+    expect(next.state).toMatchObject({ items, conversation });
+    await vi.waitFor(() => {
+      expect(next.state.changes).toMatchObject([
+        { path: 'core/rules.ts', summary: 'A match ends earlier.' },
+      ]);
+    }, 5000);
+    next.send('Is it good?');
+    await vi.waitFor(() => {
+      expect(next.state.items.at(-1)).toEqual({ kind: 'agent', text: 'Hello again.' });
+      expect(next.state.status).toBe('idle');
+    }, 5000);
+    expect(JSON.stringify(requests.at(-1)?.messages)).toContain('Make it shorter');
+    expect(JSON.stringify(requests.at(-1)?.messages.at(-1))).toContain('may have changed');
+    await next.accept();
+    expect(readRules()).toContain('target = 50');
+    await next.close();
+    const last = openAgain();
+    await last.undo(0);
+    expect(readRules()).toBe(RULES);
+  });
+
+  it('leaves out an open change of a file that is another one now', async () => {
+    const { agent, send, openAgain, folder, readRules } = await startAgent([edit, say('Done.')]);
+    await send('Make it shorter');
+    await agent.close();
+    writeFileSync(path.join(folder, 'core/rules.ts'), 'mine');
+    const next = openAgain();
+    await vi.waitFor(() => {
+      expect(next.state.items.at(-1)).toMatchObject({ kind: 'note', failed: true });
+    }, 5000);
+    expect(next.state.changes).toEqual([]);
+    expect(readRules()).toBe('mine');
+  });
+
+  it('keeps earlier conversations, and changes between them', async () => {
+    const { agent, send, home, folder } = await startAgent([edit, say('Shorter.'), say('Longer.')]);
+    await send('Make it shorter');
+    const first = agent.state.conversation ?? '';
+    await agent.reset();
+    expect(agent.state).toMatchObject({ conversation: null, items: [], changes: [] });
+    await send('Make it longer');
+    const second = agent.state.conversation ?? '';
+    await agent.open(first);
+    expect(agent.state.items[0]).toEqual({ kind: 'you', text: 'Make it shorter' });
+    await vi.waitFor(() => {
+      expect(agent.state.changes).toHaveLength(1);
+    }, 5000);
+    await expect(agent.removeConversation(first)).rejects.toThrow('Start a new conversation');
+    await agent.close();
+    expect(agent.listConversations().map(({ title }) => title)).toEqual([
+      'Make it shorter',
+      'Make it longer',
+    ]);
+    await agent.removeConversation(second);
+    expect(agent.listConversations().map(({ id }) => id)).toEqual([first]);
+    // Another game has its own, and an `id` is no path.
+    expect(new Conversations(home, `${folder}-2`).list()).toEqual([]);
+    expect(() => new Conversations(home, folder).read('../../keys')).toThrow('not there');
   });
 
   it('sees no secrets, and nothing outside of the copy', async () => {
@@ -200,6 +284,7 @@ describe('the design agent', () => {
         }),
       () => Promise.reject(new Error()),
       () => undefined,
+      new Conversations(createFolder(), folder),
     );
     onTestFinished(() => agent.reset());
     agent.send('Hello');

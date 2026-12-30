@@ -5,11 +5,11 @@ import { Card } from '@boardgame-studio/studio-pages/ui/card';
 import { SelectField } from '@boardgame-studio/studio-pages/ui/field';
 import { Loading, Skeleton, State } from '@boardgame-studio/studio-pages/ui/state';
 import { plural, time } from '../../ui/words.js';
-import { useStore } from '../store.js';
+import { useStore } from '../../ui/store.js';
 import { Failures, KeyMatches, useWatch, type OnWatch } from './key-matches.js';
 import { watchedResult } from './open-result.js';
 import { useResult, useResults } from './use-result.js';
-import { botsText, keyOf } from './words.js';
+import { keyOf, nameOf, versionsOf } from './words.js';
 
 const ALL = 'all';
 
@@ -24,9 +24,7 @@ export function SimulatedMatches({
 }) {
   const { results, problem } = useResults();
   const { build, key } = useStore(watchedResult);
-  const versions = [...new Set(results?.map(({ version }) => version))].sort((a, b) =>
-    b.localeCompare(a, 'en', { numeric: true }),
-  );
+  const versions = versionsOf(results ?? []);
   // The last result of a version can be gone.
   const filter = build !== null && versions.includes(build) ? build : ALL;
   const listed = (results ?? []).filter(({ version }) => filter === ALL || version === filter);
@@ -88,7 +86,7 @@ export function SimulatedMatches({
             }}
             options={listed.map((item) => ({
               value: keyOf(item),
-              label: `Version ${item.version}: ${botsText(item.bots)}, ${plural(item.matches, 'match', 'matches')}, ${time(item.savedAt)}`,
+              label: `Version ${item.version}: ${nameOf(item)}, ${plural(item.matches, 'match', 'matches')}, ${time(item.savedAt)}`,
             }))}
           />
         </div>

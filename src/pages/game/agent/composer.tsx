@@ -15,7 +15,7 @@ import { MOST_FILES } from '../../../shared/work.js';
 import { messageOf, plural } from '../../ui/words.js';
 import { read, work } from '../bridge.js';
 import { code } from '../code/code-store.js';
-import { useStore } from '../store.js';
+import { useStore } from '../../ui/store.js';
 import { draft } from './ask.js';
 import { REFERENCE_ICONS } from './message.js';
 import { run } from './run.js';
@@ -85,9 +85,9 @@ export function Composer({
     if (word) insert(word.start, cursor, item.text.endsWith(':') ? item.text : `${item.text} `);
   };
   const send = async () => {
-    // The copy is made of the files, so the agent would not see what is only in the editor.
+    // The copy is made of the files, so AIDA would not see what is only in the editor.
     if (!(await code.get().save())) {
-      toast.error('Your code could not be saved, so the agent would work on older files.');
+      toast.error('Your code could not be saved, so AIDA would work on older files.');
       return;
     }
     try {
@@ -195,7 +195,7 @@ export function Composer({
             type="file"
             multiple
             hidden
-            aria-label="Files for the agent"
+            aria-label="Files for AIDA"
             accept=".pdf,.txt,.md,application/pdf,text/plain,text/markdown"
             onChange={({ target }) => {
               void add([...(target.files ?? [])]);
@@ -235,7 +235,13 @@ export function Composer({
           )}
           <span className="ml-auto">
             {isIdle ? (
-              <Button type="submit" size="small" look="main" tone="ai" disabled={!canSend}>
+              <Button
+                type="submit"
+                size="small"
+                look="main"
+                tone="ai"
+                blocked={canSend ? null : 'Write a message first'}
+              >
                 <Send aria-hidden />
                 Send
               </Button>

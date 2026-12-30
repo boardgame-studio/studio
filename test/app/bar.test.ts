@@ -17,6 +17,8 @@ it('keeps the bar above a match at one row, at every width of the window', async
   await getGameFrame(page);
   await page.getByRole('button', { name: 'Start the playtest' }).click();
   const bar = page.getByRole('banner');
+  // A window manager can have made the window narrow, where the players are folded.
+  await page.setViewportSize({ width: 1360, height: 700 });
   await bar.getByText('Your turn').first().waitFor();
   // The last one is the smallest that the window can have. This sets the size of the page, as some
   // window managers put the window back at once.

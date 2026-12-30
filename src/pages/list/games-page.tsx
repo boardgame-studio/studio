@@ -5,10 +5,23 @@ import { Card, CardTitle } from '@boardgame-studio/studio-pages/ui/card';
 import { Confirm, Dialog } from '@boardgame-studio/studio-pages/ui/dialog';
 import { Running } from '@boardgame-studio/studio-pages/ui/running';
 import { Loading, Skeleton, State } from '@boardgame-studio/studio-pages/ui/state';
-import { Dices, FolderPlus } from 'lucide-react';
+import { Badge, Tag } from '@boardgame-studio/studio-pages/ui/badge';
+import { cn } from '@boardgame-studio/studio-pages/ui/cn';
+import {
+  arrange,
+  playersText,
+  type ListedProject,
+} from '@boardgame-studio/studio-pages/ui/project-list';
+import { ProjectTools, useListChoice } from '@boardgame-studio/studio-pages/ui/project-tools';
+import { Toaster } from '@boardgame-studio/studio-pages/ui/toaster';
+import { TINT, toneOf, type Tone } from '@boardgame-studio/studio-pages/ui/tone';
+import { Dices, FolderPlus, SearchX } from 'lucide-react';
 import type { ReactNode } from 'react';
 import type { ListBridge } from '../../shared/bridge.js';
 import { nameOfGame } from '../../shared/name-of-game.js';
+import { ProfileBar } from '../profile/profile-bar.js';
+import { SettingsDialog } from '../profile/settings-dialog.js';
+import { plural } from '../ui/words.js';
 import { NewGame } from './new-game.js';
 import { useGames, type GamesState } from './use-games.js';
 
@@ -23,11 +36,15 @@ export function GamesPage({ studio }: { studio: ListBridge }) {
   const asked = find(asking);
   const waiting = find(unready?.folder);
   const changing = find(installing?.folder);
-  /** A folder that is a game itself stands with the others like it. */
-  const single = folders?.flatMap(({ folder, games }) =>
-    games[0]?.folder === folder ? [games[0]] : [],
+  const [choice, change] = useListChoice();
+  const games = folders?.flatMap(({ games }) => games) ?? [];
+  const describe = (game: GameEntry) => describeProject(game, state.running.includes(game.folder));
+  const shown = arrange(games, describe, choice);
+  /** The game itself was added, and can go. Of a folder with several, only the folder. */
+  const singles = new Set(
+    folders?.flatMap(({ folder, games }) => (games[0]?.folder === folder ? [folder] : [])),
   );
-  const groups = folders?.filter(({ folder, games }) => games[0]?.folder !== folder);
+  const several = folders?.filter(({ folder }) => !singles.has(folder)) ?? [];
   return (
     <>
       <TopBar
@@ -36,7 +53,9 @@ export function GamesPage({ studio }: { studio: ListBridge }) {
             Your projects
           </button>
         }
-      />
+      >
+        <ProfileBar />
+      </TopBar>
       <main className="site mx-auto grid w-full max-w-[1240px] gap-6 px-6 py-10">
         <div className="flex flex-wrap items-center justify-between gap-4">
           <h1 className="text-[32px] leading-tight">Your projects</h1>
@@ -81,23 +100,36 @@ export function GamesPage({ studio }: { studio: ListBridge }) {
             Make a new one, or add the folder of a game.
           </State>
         )}
-        {single && single.length > 0 && (
-          <div className={GRID}>
-            {single.map((game) => (
-              <Game
-                key={game.folder}
-                game={game}
-                state={state}
-                remove={<Remove folder={game.folder} state={state} />}
-              />
-            ))}
-          </div>
+        {games.length > 1 && (
+          <ProjectTools
+            projects={games.map(describe)}
+            shown={shown.length}
+            choice={choice}
+            onChange={change}
+            newest="Last build"
+          />
         )}
-        {groups?.map((group) => (
-          <Folder key={group.folder} folder={group} state={state} />
-        ))}
+        {games.length > 0 && shown.length === 0 && (
+          <State icon={SearchX} title="No project fits">
+            Change the search or a filter.
+          </State>
+        )}
+        <div className={choice.view === 'board' ? GRID : 'grid gap-2.5'}>
+          {shown.map((game) => (
+            <Game
+              key={game.folder}
+              game={game}
+              state={state}
+              isRow={choice.view === 'list'}
+              remove={singles.has(game.folder) && <Remove folder={game.folder} state={state} />}
+            />
+          ))}
+        </div>
+        {several.length > 0 && <Folders folders={several} state={state} />}
         {asked && <TrustDialog game={asked} state={state} />}
         {waiting && <PackagesDialog game={waiting} state={state} />}
+        <SettingsDialog />
+        <Toaster />
       </main>
     </>
   );
@@ -119,56 +151,107 @@ function Remove({ folder, state }: { folder: string; state: GamesState }) {
   );
 }
 
-function Folder({
-  folder: { folder, games },
-  state,
-}: {
-  folder: LibraryFolder;
-  state: GamesState;
-}) {
+/** The folders with several games. The Studio finds new games in them by itself. */
+function Folders({ folders, state }: { folders: readonly LibraryFolder[]; state: GamesState }) {
   return (
-    <section aria-label={folder} className="grid gap-3">
-      <div className="flex items-center justify-between gap-4">
-        <h2 className="font-mono text-[13px] font-medium wrap-anywhere text-quiet">{folder}</h2>
-        <Remove folder={folder} state={state} />
-      </div>
-      {games.length === 0 && (
-        <p className="text-quiet">There are no games in this folder anymore.</p>
-      )}
-      <div className={GRID}>
-        {games.map((game) => (
-          <Game key={game.folder} game={game} state={state} />
+    <section aria-label="Folders" className="grid gap-2 border-t border-line pt-5">
+      <h2 className="text-lg">Folders with several games</h2>
+      <ul>
+        {folders.map(({ folder, games }) => (
+          <li key={folder} className="flex items-center justify-between gap-4">
+            <span className="text-sm text-quiet">
+              <span className="font-mono text-[13px] wrap-anywhere text-ink">{folder}</span>
+              {', '}
+              {games.length === 0
+                ? 'there are no games in it anymore'
+                : plural(games.length, 'game')}
+            </span>
+            <Remove folder={folder} state={state} />
+          </li>
         ))}
-      </div>
+      </ul>
     </section>
   );
+}
+
+const STATUS_TONES: Readonly<Record<string, Tone>> = {
+  'Runs now': 'play',
+  Built: 'make',
+};
+
+function describeProject(game: GameEntry, isRunning: boolean): ListedProject {
+  const { description, tags, players, builtAt, problem } = game;
+  return {
+    name: nameOfGame(game),
+    description,
+    tags,
+    players,
+    status: isRunning
+      ? 'Runs now'
+      : problem !== null
+        ? 'Has a problem'
+        : builtAt === null
+          ? 'No build yet'
+          : 'Built',
+    changedAt: builtAt === null ? null : Date.parse(builtAt),
+  };
 }
 
 function Game({
   game,
   state,
+  isRow,
   remove,
 }: {
   game: GameEntry;
   state: GamesState;
+  /** A line of a list, and not a card of the board. */
+  isRow: boolean;
   /** The button that removes the game, when the game itself was added. */
-  remove?: ReactNode;
+  remove: ReactNode;
 }) {
-  const { folder, description, problem } = game;
+  const { folder, description, problem, version, tags, players } = game;
   const title = nameOfGame(game);
   const isRunning = state.running.includes(folder);
+  const { status } = describeProject(game, isRunning);
   const action = isRunning ? 'Continue' : 'Open';
+  const facts = [version, playersText(players)].filter((fact) => fact !== null).join(', ');
   return (
-    <Card role="article" className="flex flex-col gap-4">
-      <div className="grid grow content-start gap-2">
-        <h2 className="text-xl">{title}</h2>
-        {description !== null && <p className="text-[15px] text-quiet">{description}</p>}
-        <p className="font-mono text-xs wrap-anywhere text-quiet">{folder}</p>
+    <Card
+      role="article"
+      className={cn('flex gap-4', isRow ? 'flex-wrap items-center px-4 py-3' : 'flex-col')}
+    >
+      <div className={cn('flex min-w-0 items-start gap-3.5', isRow && 'grow basis-72')}>
+        <span
+          aria-hidden
+          className={cn(
+            'grid size-11 shrink-0 place-items-center rounded-lg font-display text-xl font-bold',
+            TINT[toneOf(title)],
+          )}
+        >
+          {title.charAt(0).toUpperCase()}
+        </span>
+        <div className="grid min-w-0 grow content-start gap-1.5">
+          <h2 className={cn('wrap-anywhere', isRow ? 'text-base' : 'text-xl')}>{title}</h2>
+          {description !== null && !isRow && (
+            <p className="text-[15px] text-quiet">{description}</p>
+          )}
+          {facts !== '' && <p className="text-sm text-quiet">{facts}</p>}
+          <p className="font-mono text-xs wrap-anywhere text-quiet">{folder}</p>
+        </div>
+      </div>
+      <div className="flex flex-wrap gap-1.5">
+        <Badge tone={STATUS_TONES[status]} isBad={status === 'Has a problem'}>
+          {status}
+        </Badge>
+        {tags.map((tag) => (
+          <Tag key={tag}>{tag}</Tag>
+        ))}
       </div>
       {problem !== null && (
-        <pre className="wrap-anywhere whitespace-pre-wrap text-bad-ink">{problem}</pre>
+        <pre className="basis-full wrap-anywhere whitespace-pre-wrap text-bad-ink">{problem}</pre>
       )}
-      <div className="flex flex-wrap items-center justify-end gap-2">
+      <div className={cn('flex flex-wrap items-center justify-end gap-2', !isRow && 'mt-auto')}>
         {remove}
         {isRunning && (
           <Button
@@ -184,10 +267,16 @@ function Game({
         )}
         <Button
           size="small"
+          tone={isRunning ? 'play' : 'make'}
           aria-label={`${action} ${title}`}
-          disabled={
-            (problem !== null && !isRunning) || state.opening !== null || state.installing !== null
+          blocked={
+            problem !== null && !isRunning
+              ? 'The game has a problem. Its text is on the card.'
+              : state.installing !== null
+                ? 'Wait until the packages are installed'
+                : null
           }
+          disabled={state.opening !== null}
           onClick={() => {
             state.open(folder);
           }}

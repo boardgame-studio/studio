@@ -25,9 +25,10 @@ it('goes on in Claude Code, with a copy of the game before', async () => {
   const page = await openGame(studio, '');
   const steps = page.getByRole('region', { name: 'First version' });
   await steps.waitFor();
-  await page.getByRole('button', { name: 'Continue in Claude Code' }).click();
+  await page.getByRole('button', { name: 'Continue in your own agent' }).click();
   const dialog = page.getByRole('dialog');
   await dialog.getByText('does not find Claude Code').waitFor();
+  await dialog.getByText('Claude Code for the first time').click();
   await dialog.getByText('claude plugin marketplace add').waitFor();
   const open = dialog.getByRole('button', { name: 'Open Claude Code' });
   expect(await open.isDisabled()).toBe(true);
@@ -38,7 +39,7 @@ it('goes on in Claude Code, with a copy of the game before', async () => {
   });
   await page.evaluate(() => window.dispatchEvent(new Event('focus')));
   await dialog.getByText('does not find Claude Code').waitFor({ state: 'detached' });
-  const request = dialog.getByLabel('What should Claude do?');
+  const request = dialog.getByLabel('What should the agent do?');
   expect(await request.inputValue()).toBe(
     'Continue my game. The next step is: The rules and a bot.',
   );
@@ -61,5 +62,5 @@ it('goes on in Claude Code, with a copy of the game before', async () => {
   // Claude Code goes to the next step, and the Studio is there too.
   writeFileSync(guide, '{"step":"table"}');
   await page.evaluate(() => window.dispatchEvent(new Event('focus')));
-  await steps.getByText('The agent makes a simple table').waitFor();
+  await steps.getByText('AIDA makes a simple table').waitFor();
 });

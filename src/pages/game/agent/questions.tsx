@@ -33,7 +33,7 @@ export function Questions({ questions }: { questions: readonly DesignQuestion[] 
   }, []);
   return (
     <div ref={form} className="scroll-mt-5">
-      <Card aria-label="Questions of the agent" role="region" className="border-edge">
+      <Card aria-label="Questions of AIDA" role="region" className="border-edge">
         <form
           className="grid gap-7"
           onSubmit={(event) => {
@@ -41,7 +41,7 @@ export function Questions({ questions }: { questions: readonly DesignQuestion[] 
             run(work.answerQuestions(answers.map(writeAnswer)));
           }}
         >
-          <p className="text-quiet">Skip what you want to leave to the agent.</p>
+          <p className="text-quiet">Skip what you want to leave to AIDA.</p>
           {questions.map((question, at) => (
             <Question
               key={at}

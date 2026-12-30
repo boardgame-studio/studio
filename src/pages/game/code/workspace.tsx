@@ -7,10 +7,10 @@ import {
   LoaderCircle,
   Play,
   Save,
-  Sparkles,
   Search,
   TestTubeDiagonal,
 } from 'lucide-react';
+import { AidaIcon } from '@boardgame-studio/studio-pages/ui/aida';
 import { getGameApi, API_PATH, type BuildInfo } from '@boardgame-studio/studio-protocol';
 import { request } from '@boardgame-studio/studio-pages';
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
@@ -21,9 +21,9 @@ import { cn } from '@boardgame-studio/studio-pages/ui/cn';
 import { Confirm } from '@boardgame-studio/studio-pages/ui/dialog';
 import { Menu, MenuItem } from '@boardgame-studio/studio-pages/ui/menu';
 import { Loading, Skeleton } from '@boardgame-studio/studio-pages/ui/state';
-import { messageOf, plural } from '../../ui/words.js';
+import { BUSY, messageOf, plural } from '../../ui/words.js';
 import { askAbout } from '../agent/ask.js';
-import { useHasAi } from '../platform/account.js';
+import { useHasAi } from '../../profile/account.js';
 import { read, work } from '../bridge.js';
 import { BuildDialog } from '../build-dialog.js';
 import { TaskPanel } from '../task-panel.js';
@@ -100,7 +100,7 @@ export default function Workspace({
     if (instance === null || !canAsk) return;
     const action = instance.addAction({
       id: 'ask-agent',
-      label: 'Ask the AI Design Agent about This Line',
+      label: 'Ask AIDA about This Line',
       contextMenuGroupId: 'navigation',
       run: () => {
         const target = instance.getModel()?.uri.path.slice(1);
@@ -291,19 +291,20 @@ export default function Workspace({
           {canAsk && (
             <Button
               tone="ai"
-              disabled={open === null}
-              title="Open the AI Design Agent with this file in the message"
+              blocked={open === null ? 'Open a file first' : null}
+              title="Open AIDA with this file in the message"
               onClick={() => {
                 if (open !== null) askAboutFile(open);
               }}
             >
-              <Sparkles aria-hidden />
-              Ask the agent
+              <AidaIcon aria-hidden />
+              Ask AIDA
             </Button>
           )}
           <Button
             tone="test"
-            disabled={files === null || files.length === 0 || isBusy || isRunning}
+            disabled={files === null || files.length === 0 || isBusy}
+            blocked={isRunning ? BUSY : null}
             title="Save, and run the tests that need no browser"
             onClick={() =>
               void startTask({ kind: 'test' }).then((wrong) => {
@@ -320,7 +321,8 @@ export default function Workspace({
           </Button>
           <Button
             tone="make"
-            disabled={files === null || files.length === 0 || isBusy || isRunning}
+            disabled={files === null || files.length === 0 || isBusy}
+            blocked={isRunning ? BUSY : null}
             onClick={() => {
               setIsAsking(true);
             }}
@@ -346,7 +348,8 @@ export default function Workspace({
           <Button
             look="main"
             tone="make"
-            disabled={unsaved === 0 || isBusy}
+            disabled={isBusy}
+            blocked={unsaved === 0 ? 'Everything is saved' : null}
             title="Save every file (Cmd+S or Ctrl+S)"
             onClick={() => void save()}
           >

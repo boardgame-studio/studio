@@ -49,7 +49,7 @@ export class Account {
     if (hasAi(info)) return;
     throw new Problem(
       info.wantsAi
-        ? 'The AI Design Agent needs an account with the plan Hobby or Designer.'
+        ? 'AIDA needs an account with the plan Hobby or Designer.'
         : 'AI is switched off in the settings.',
     );
   }

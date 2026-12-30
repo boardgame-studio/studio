@@ -2,7 +2,7 @@ import type { Task, TaskRequest } from '../../shared/work.js';
 import { messageOf } from '../ui/words.js';
 import { read, work } from './bridge.js';
 import { code } from './code/code-store.js';
-import { Store, useStore } from './store.js';
+import { Store, useStore } from '../ui/store.js';
 
 /** What runs for the game, or ran last. It goes on while another page shows. */
 export const task = new Store<Task | null>(null);

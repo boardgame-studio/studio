@@ -8,6 +8,9 @@ import { messageOf } from '../../ui/words.js';
 import { read, work } from '../bridge.js';
 import { run } from './run.js';
 
+/** Why the designer cannot decide now. */
+const LATER = 'Wait for AIDA, and save your changes in Code first';
+
 /** The page with the rules, for the designer to read, change and approve. */
 export function DesignCard({ design, canDecide }: { design: string; canDecide: boolean }) {
   /** The text while the designer changes it, or `null`. */
@@ -43,7 +46,7 @@ export function DesignCard({ design, canDecide }: { design: string; canDecide: b
         {draft === null ? (
           <>
             <Button
-              disabled={!canDecide}
+              blocked={canDecide ? null : LATER}
               onClick={() => {
                 setDraft(design);
               }}
@@ -54,7 +57,7 @@ export function DesignCard({ design, canDecide }: { design: string; canDecide: b
             <Button
               look="main"
               tone="make"
-              disabled={!canDecide}
+              blocked={canDecide ? null : LATER}
               onClick={() => {
                 run(work.acceptChanges());
               }}
@@ -75,7 +78,7 @@ export function DesignCard({ design, canDecide }: { design: string; canDecide: b
             <Button
               look="main"
               tone="make"
-              disabled={!canDecide || draft.trim() === ''}
+              blocked={canDecide ? (draft.trim() === '' ? 'The design is empty' : null) : LATER}
               onClick={() => void save(draft)}
             >
               Save

@@ -1,0 +1,37 @@
+/* The cards of the Studio beside those of the core, in the settings. */
+.settings-page section:is(.packages, .account, .ai) {
+  display: grid;
+  gap: 12px;
+}
+
+.settings-page section:is(.packages, .account, .ai) h3 {
+  margin: 0;
+  font-size: 17px;
+}
+
+/* The account stands first: with it, nobody needs the key below. */
+.settings-page > :is(.account, .ai) {
+  order: -1;
+}
+
+/* Without AI, its model and its key are no settings. They are the last field, and the next form. */
+.no-ai form[aria-label='Running games'] label:last-of-type,
+.no-ai-key form[aria-label='Running games'] + form {
+  display: none;
+}
+
+.settings-page section:is(.account, .ai) h3 {
+  font-size: 20px;
+}
+
+/* A link among words, where the style of the core gives every button a box. */
+.text-button {
+  min-height: 0;
+  padding: 0;
+  font-weight: 500;
+  color: var(--make-ink);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  background: none;
+  border: 0;
+}

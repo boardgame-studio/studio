@@ -1,9 +1,9 @@
-import { Sparkles } from 'lucide-react';
+import { AidaIcon } from '@boardgame-studio/studio-pages/ui/aida';
 import { Button } from '@boardgame-studio/studio-pages/ui/button';
 import type { AgentFile } from '../../../shared/work.js';
 import { writeReference, type Reference } from '../../../shared/references.js';
-import { useHasAi } from '../platform/account.js';
-import { Store } from '../store.js';
+import { useHasAi } from '../../profile/account.js';
+import { Store } from '../../ui/store.js';
 
 /** The message that the designer writes. It stays while another page shows. */
 export const draft = new Store<{ readonly text: string; readonly files: readonly AgentFile[] }>({
@@ -41,14 +41,14 @@ export function AskButton({
       tone="ai"
       look={hasText ? 'plain' : 'ghost'}
       {...(!hasText && { className: 'px-2' })}
-      aria-label={`Ask the agent about ${name}`}
-      title="Open the AI Design Agent with this in the message"
+      aria-label={`Ask AIDA about ${name}`}
+      title="Open AIDA with this in the message"
       onClick={() => {
         askAbout(reference);
       }}
     >
-      <Sparkles aria-hidden />
-      {hasText && 'Ask the agent'}
+      <AidaIcon aria-hidden />
+      {hasText && 'Ask AIDA'}
     </Button>
   );
 }

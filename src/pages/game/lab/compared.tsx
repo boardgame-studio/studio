@@ -24,7 +24,10 @@ export function Compared({
 }) {
   const groups = useMemo(() => compare(comparableOf(first), comparableOf(second)), [first, second]);
   const matches = [first.summary.matches, second.summary.matches];
-  const names = ['This result', `Version ${secondInfo.version}, ${botsText(second.botNames)}`];
+  const names = [
+    'This result',
+    `Version ${secondInfo.version}, ${secondInfo.title ?? botsText(second.botNames)}`,
+  ];
   const settings = differences(first, second);
   return (
     <div className="grid gap-4">

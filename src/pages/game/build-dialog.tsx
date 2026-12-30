@@ -6,7 +6,7 @@ import { Dialog } from '@boardgame-studio/studio-pages/ui/dialog';
 import { Loading, Skeleton } from '@boardgame-studio/studio-pages/ui/state';
 import { read, work } from './bridge.js';
 import { code } from './code/code-store.js';
-import { useStore } from './store.js';
+import { useStore } from '../ui/store.js';
 import { startTask } from './tasks.js';
 
 const CHANGES: { change: Change; name: string; meaning: string }[] = [

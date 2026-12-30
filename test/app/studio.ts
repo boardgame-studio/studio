@@ -135,6 +135,17 @@ export const openGame = (
     if (problem !== null) await list.getByRole('button', { name: 'Trust and open' }).click();
   });
 
+/** Opens the settings of the designer, at the right of the top bar. */
+export async function openSettings(page: Page): Promise<void> {
+  await page.getByRole('banner').getByRole('button', { name: 'Settings' }).click();
+  await page.getByRole('dialog', { name: 'Settings' }).waitFor();
+}
+
+export async function closeSettings(page: Page): Promise<void> {
+  await page.keyboard.press('Escape');
+  await page.getByRole('dialog', { name: 'Settings' }).waitFor({ state: 'detached' });
+}
+
 /** The page of the game itself, when it has loaded. */
 export async function getGameFrame(page: Page): Promise<Frame> {
   await page.getByRole('button', { name: 'Start the playtest' }).waitFor();

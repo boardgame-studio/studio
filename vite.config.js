@@ -10,6 +10,8 @@ export default defineConfig({
   // Two addresses serve the same files, so the links between them are relative.
   base: './',
   plugins: [tailwindcss()],
+  // A linked core brings its own copies, and two of them do not work in one page.
+  resolve: { dedupe: ['react', 'react-dom', 'sonner'] },
   // The workers of the editor.
   worker: { format: 'es' },
   build: {

@@ -1,6 +1,6 @@
 import { useEffect } from 'react';
 import { CircleCheck } from 'lucide-react';
-import { useStore } from '../store.js';
+import { useStore } from '../ui/store.js';
 import { account, loadAccount, refreshAccount, signOut } from './account.js';
 import { SignInButton } from './sign-in-button.js';
 

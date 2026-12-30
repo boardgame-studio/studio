@@ -28,7 +28,7 @@ function readPlatformError(error: unknown): string | null {
   const body = error.error as { error?: { code?: unknown; message?: unknown } } | undefined;
   const { code, message } = body?.error ?? {};
   if (typeof code !== 'string' || typeof message !== 'string') return null;
-  return code === 'AI_USED_UP' ? `${message} What the agent changed until then is here.` : message;
+  return code === 'AI_USED_UP' ? `${message} What AIDA changed until then is here.` : message;
 }
 
 /** Turns an error into words for the designer, without the key. */
@@ -63,7 +63,7 @@ export function explain(error: unknown): string {
   if (error instanceof Anthropic.CredentialsError) return noKey().message;
   if (error instanceof Anthropic.AnthropicError) {
     console.error(error);
-    return 'The answer of Anthropic broke off. What the agent changed until then is still here. Say "go on" to try again.';
+    return 'The answer of Anthropic broke off. What AIDA changed until then is still here. Say "go on" to try again.';
   }
   console.error(error);
   return error instanceof Error ? error.message : String(error);

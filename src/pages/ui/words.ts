@@ -22,3 +22,6 @@ export function duration(ms: number): string {
 
 export const messageOf = (error: unknown) =>
   error instanceof Error ? error.message : String(error);
+
+/** Why something cannot start now. */
+export const BUSY = 'Something runs here. Wait for it, or cancel it.';

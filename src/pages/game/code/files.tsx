@@ -18,10 +18,10 @@ import {
   NotebookText,
   Scale,
   Settings2,
-  Sparkles,
   Trash2,
   type LucideIcon,
 } from 'lucide-react';
+import { AidaIcon } from '@boardgame-studio/studio-pages/ui/aida';
 import { useMemo, useState } from 'react';
 import { isText, type GameFile } from './game-file.js';
 import { cn } from '@boardgame-studio/studio-pages/ui/cn';
@@ -139,7 +139,7 @@ export function Files({
                 actions.onAsk?.(at);
               }}
             >
-              <Sparkles aria-hidden />
+              <AidaIcon aria-hidden />
               Ask the agent
             </ContextItem>
           )}

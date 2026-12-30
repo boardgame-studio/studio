@@ -4,10 +4,10 @@ import { useEffect, useState } from 'react';
 import type { Uploads } from '../../../shared/work.js';
 import { messageOf } from '../../ui/words.js';
 import { read, work } from '../bridge.js';
-import { useStore } from '../store.js';
+import { useStore } from '../../ui/store.js';
 import { useIsRunning } from '../tasks.js';
-import { account, loadAccount } from './account.js';
-import { SignInButton } from './sign-in-button.js';
+import { account, loadAccount } from '../../profile/account.js';
+import { SignInButton } from '../../profile/sign-in-button.js';
 
 export interface UploadsView {
   /** `null` until it is known, and when nobody is signed in. */

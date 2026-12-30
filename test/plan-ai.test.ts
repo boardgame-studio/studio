@@ -74,7 +74,7 @@ it('says what the platform says when the AI is used up, and what is left', async
   platform.ai.balance = { ...platform.ai.balance, leftDollars: 0, canStart: false };
   expect(await planAi.connect().isLow()).toBe(true);
   const error: unknown = await ask().catch((reason: unknown) => reason);
-  expect(explain(error)).toMatch(/^It is used up\. What the agent changed/);
+  expect(explain(error)).toMatch(/^It is used up\. What AIDA changed/);
 });
 
 it('ends the access at the platform with a sign-out', async () => {

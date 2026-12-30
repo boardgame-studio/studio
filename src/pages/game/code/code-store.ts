@@ -1,4 +1,4 @@
-import { Store } from '../store.js';
+import { Store } from '../../ui/store.js';
 
 /** What the other pages know about the editor. */
 export interface CodeInfo {
