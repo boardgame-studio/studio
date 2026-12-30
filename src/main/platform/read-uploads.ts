@@ -90,6 +90,11 @@ export function createReadUploads(
         ),
       };
     }
-    return { page: there.page === null ? null : `${platform}${there.page}`, builds, results };
+    return {
+      page: there.page === null ? null : `${platform}${there.page}`,
+      isReleased: there.builds.some(({ isRelease }) => isRelease),
+      builds,
+      results,
+    };
   };
 }

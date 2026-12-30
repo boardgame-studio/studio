@@ -23,6 +23,7 @@ import { Loading, Skeleton } from '@boardgame-studio/studio-pages/ui/state';
 import { Toaster } from '@boardgame-studio/studio-pages/ui/toaster';
 import { AgentPage } from './agent/agent-page.js';
 import { agent, refreshAgent } from './agent/agent-store.js';
+import { AnalyticsPage } from './analytics-page.js';
 import { askAbout, asked } from './agent/ask.js';
 import { hasAi } from '../../shared/account.js';
 import { splitTarget, type Reference } from '../../shared/references.js';
@@ -221,6 +222,11 @@ function Game({ id }: { id: string }) {
       'simulation-lab': (
         <div className="site">
           <LabPage onWatch={watch} />
+        </div>
+      ),
+      analytics: (
+        <div className="site">
+          <AnalyticsPage />
         </div>
       ),
       aida: (

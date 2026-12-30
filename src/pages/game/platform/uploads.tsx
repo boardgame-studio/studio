@@ -4,10 +4,13 @@ import { useEffect, useState } from 'react';
 import type { Uploads } from '../../../shared/work.js';
 import { messageOf } from '../../ui/words.js';
 import { read, work } from '../bridge.js';
-import { useStore } from '../../ui/store.js';
+import { Store, useStore } from '../../ui/store.js';
 import { useIsRunning } from '../tasks.js';
 import { account, loadAccount } from '../../profile/account.js';
 import { SignInButton } from '../../profile/sign-in-button.js';
+
+/** Whether the game has a release on the platform, as it was known last. `null` until it is known. */
+export const isReleased = new Store<boolean | null>(null);
 
 export interface UploadsView {
   /** `null` until it is known, and when nobody is signed in. */
@@ -33,6 +36,7 @@ export function useUploads(): UploadsView {
         .then(
           (uploads) => {
             set({ uploads, problem: null });
+            isReleased.set(uploads?.isReleased ?? false);
           },
           (error: unknown) => {
             set({ uploads: null, problem: messageOf(error) });

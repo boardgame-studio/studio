@@ -1,5 +1,7 @@
 // What the pages Code, Builds, Simulation Lab and AIDA ask of the main process.
 
+import type { BuildNames, Chosen } from '@boardgame-studio/studio-pages/ui/analytics';
+import type { GameReports } from '@boardgame-studio/studio-pages/ui/reports';
 import type { SimulationProgress } from '@boardgame-studio/studio-protocol';
 
 /** The most matches of one simulation. The core allows no more. */
@@ -184,6 +186,8 @@ export interface AgentState {
 export interface Uploads {
   /** The page of the game there, or `null` when it has none. */
   readonly page: string | null;
+  /** The game has a current release there. */
+  readonly isReleased: boolean;
   /** By version. `other` means that another build has this version there. The others are not there. */
   readonly builds: Readonly<Record<string, 'uploaded' | 'released' | 'other'>>;
   /** By version and name, `0.1.0/2026-12-29 13-00-00`. */
@@ -199,6 +203,9 @@ export interface Uploads {
     >
   >;
 }
+
+/** The numbers of a game on the platform, with the names of its builds by their numbers there. */
+export type PlatformReports = GameReports & { readonly names: BuildNames };
 
 export interface WorkBridge {
   listFiles(): Promise<Reply<readonly GameFile[]>>;
@@ -220,6 +227,8 @@ export interface WorkBridge {
 
   /** What of the game is on the platform, or `null` when nobody is signed in. */
   readUploads(): Promise<Reply<Uploads | null>>;
+  /** How the matches on the platform went, or `null` when nobody is signed in. */
+  readReports(chosen: Pick<Chosen, 'build' | 'who'>): Promise<Reply<PlatformReports | null>>;
 
   readTask(): Promise<Reply<Task | null>>;
   startTask(request: TaskRequest): Promise<Reply<null>>;

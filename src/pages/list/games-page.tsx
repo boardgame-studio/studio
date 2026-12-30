@@ -1,22 +1,29 @@
 import type { GameEntry, LibraryFolder } from '@boardgame-studio/studio-protocol';
 import { TopBar } from '@boardgame-studio/studio-pages';
 import { Button } from '@boardgame-studio/studio-pages/ui/button';
-import { Card, CardTitle } from '@boardgame-studio/studio-pages/ui/card';
+import { CardTitle } from '@boardgame-studio/studio-pages/ui/card';
 import { Confirm, Dialog } from '@boardgame-studio/studio-pages/ui/dialog';
 import { Running } from '@boardgame-studio/studio-pages/ui/running';
-import { Loading, Skeleton, State } from '@boardgame-studio/studio-pages/ui/state';
-import { Badge, Tag } from '@boardgame-studio/studio-pages/ui/badge';
-import { cn } from '@boardgame-studio/studio-pages/ui/cn';
+import { State } from '@boardgame-studio/studio-pages/ui/state';
+import { Badge } from '@boardgame-studio/studio-pages/ui/badge';
+import { SwitchField } from '@boardgame-studio/studio-pages/ui/field';
+import {
+  ProjectCard,
+  ProjectGrid,
+  ProjectShapes,
+} from '@boardgame-studio/studio-pages/ui/project-card';
 import {
   arrange,
   playersText,
+  type ListChoice,
   type ListedProject,
 } from '@boardgame-studio/studio-pages/ui/project-list';
 import { ProjectTools, useListChoice } from '@boardgame-studio/studio-pages/ui/project-tools';
 import { Toaster } from '@boardgame-studio/studio-pages/ui/toaster';
-import { TINT, toneOf, type Tone } from '@boardgame-studio/studio-pages/ui/tone';
-import { Dices, FolderPlus, SearchX } from 'lucide-react';
-import type { ReactNode } from 'react';
+import type { Tone } from '@boardgame-studio/studio-pages/ui/tone';
+import { Dices, FolderPlus, SearchX, Trash2 } from 'lucide-react';
+import { useState } from 'react';
+import { toast } from 'sonner';
 import type { ListBridge } from '../../shared/bridge.js';
 import { nameOfGame } from '../../shared/name-of-game.js';
 import { ProfileBar } from '../profile/profile-bar.js';
@@ -24,8 +31,6 @@ import { SettingsDialog } from '../profile/settings-dialog.js';
 import { plural } from '../ui/words.js';
 import { NewGame } from './new-game.js';
 import { useGames, type GamesState } from './use-games.js';
-
-const GRID = 'grid grid-cols-[repeat(auto-fill,minmax(min(300px,100%),1fr))] gap-5';
 
 /** The list of all games of the designer. */
 export function GamesPage({ studio }: { studio: ListBridge }) {
@@ -56,9 +61,9 @@ export function GamesPage({ studio }: { studio: ListBridge }) {
       >
         <ProfileBar />
       </TopBar>
-      <main className="site mx-auto grid w-full max-w-[1240px] gap-6 px-6 py-10">
+      <main className="site mx-auto grid w-full max-w-[1240px] gap-7 px-4 pt-11 pb-10 sm:px-6 lg:px-10">
         <div className="flex flex-wrap items-center justify-between gap-4">
-          <h1 className="text-[32px] leading-tight">Your projects</h1>
+          <h1 className="text-4xl leading-tight font-extrabold tracking-tight">Your projects</h1>
           <div className="flex flex-wrap gap-2.5">
             <Button onClick={state.add}>
               <FolderPlus aria-hidden />
@@ -88,19 +93,13 @@ export function GamesPage({ studio }: { studio: ListBridge }) {
             <Button onClick={state.cancelInstall}>Cancel</Button>
           </Running>
         )}
-        {folders === null && error === null && (
-          <Loading label="Looking for games…" className={GRID}>
-            {[0, 1, 2].map((place) => (
-              <Skeleton key={place} className="h-44 rounded-xl" />
-            ))}
-          </Loading>
-        )}
+        {folders === null && error === null && <ProjectShapes label="Looking for games…" />}
         {folders?.length === 0 && (
           <State icon={Dices} title="No games yet">
             Make a new one, or add the folder of a game.
           </State>
         )}
-        {games.length > 1 && (
+        {games.length > 0 && (
           <ProjectTools
             projects={games.map(describe)}
             shown={shown.length}
@@ -114,17 +113,17 @@ export function GamesPage({ studio }: { studio: ListBridge }) {
             Change the search or a filter.
           </State>
         )}
-        <div className={choice.view === 'board' ? GRID : 'grid gap-2.5'}>
+        <ProjectGrid view={choice.view}>
           {shown.map((game) => (
             <Game
               key={game.folder}
               game={game}
               state={state}
-              isRow={choice.view === 'list'}
-              remove={singles.has(game.folder) && <Remove folder={game.folder} state={state} />}
+              view={choice.view}
+              isSingle={singles.has(game.folder)}
             />
           ))}
-        </div>
+        </ProjectGrid>
         {several.length > 0 && <Folders folders={several} state={state} />}
         {asked && <TrustDialog game={asked} state={state} />}
         {waiting && <PackagesDialog game={waiting} state={state} />}
@@ -135,19 +134,58 @@ export function GamesPage({ studio }: { studio: ListBridge }) {
   );
 }
 
-function Remove({ folder, state }: { folder: string; state: GamesState }) {
+/**
+ * Asks before a game goes. A game that was added itself can leave the list alone. One in a folder with
+ * several games would be found again, so it can only go with its files.
+ */
+function RemoveGame({
+  game,
+  isSingle,
+  state,
+}: {
+  game: GameEntry;
+  isSingle: boolean;
+  state: GamesState;
+}) {
+  const [withFiles, setWithFiles] = useState(false);
+  const title = nameOfGame(game);
+  const isTrash = withFiles || !isSingle;
   return (
-    <Button
-      size="small"
-      look="ghost"
-      aria-label={`Remove ${folder} from the list`}
-      title="The files stay as they are"
-      onClick={() => {
-        state.remove(folder);
+    <Confirm
+      trigger={
+        <Button look="ghost" size="icon" aria-label={`Remove ${title}`} title="Remove it">
+          <Trash2 aria-hidden />
+        </Button>
+      }
+      onOpenChange={() => {
+        setWithFiles(false);
       }}
-    >
-      Remove
-    </Button>
+      title={`Remove ${title}?`}
+      text={
+        <>
+          <p className="font-mono text-[13px] wrap-anywhere">{game.folder}</p>
+          <p>
+            {isTrash
+              ? 'The folder moves to the Trash with everything in it: the code, the builds, the saved matches and the results. You can take it back from there.'
+              : 'It leaves this list. Its files stay on your computer, and you can add the folder again.'}
+          </p>
+          {isSingle && (
+            <SwitchField
+              label="Also move its files to the Trash"
+              checked={withFiles}
+              onChange={setWithFiles}
+            />
+          )}
+          <p>What you uploaded stays on the platform.</p>
+        </>
+      }
+      action={isTrash ? 'Move it to the Trash' : 'Remove it'}
+      cancel="Keep it"
+      onConfirm={() => {
+        if (isTrash) state.trash(game.folder);
+        else state.remove(game.folder);
+      }}
+    />
   );
 }
 
@@ -166,7 +204,25 @@ function Folders({ folders, state }: { folders: readonly LibraryFolder[]; state:
                 ? 'there are no games in it anymore'
                 : plural(games.length, 'game')}
             </span>
-            <Remove folder={folder} state={state} />
+            <Confirm
+              trigger={
+                <Button size="small" look="ghost" aria-label={`Remove ${folder} from the list`}>
+                  Remove
+                </Button>
+              }
+              title="Remove this folder from the list?"
+              text={
+                <>
+                  <p className="font-mono text-[13px] wrap-anywhere">{folder}</p>
+                  <p>Its games leave the list too. All files stay on your computer.</p>
+                </>
+              }
+              action="Remove it"
+              cancel="Keep it"
+              onConfirm={() => {
+                state.remove(folder);
+              }}
+            />
           </li>
         ))}
       </ul>
@@ -200,91 +256,76 @@ function describeProject(game: GameEntry, isRunning: boolean): ListedProject {
 function Game({
   game,
   state,
-  isRow,
-  remove,
+  view,
+  isSingle,
 }: {
   game: GameEntry;
   state: GamesState;
-  /** A line of a list, and not a card of the board. */
-  isRow: boolean;
-  /** The button that removes the game, when the game itself was added. */
-  remove: ReactNode;
+  view: ListChoice['view'];
+  /** The game itself was added, and not a folder around it. */
+  isSingle: boolean;
 }) {
   const { folder, description, problem, version, tags, players } = game;
   const title = nameOfGame(game);
   const isRunning = state.running.includes(folder);
   const { status } = describeProject(game, isRunning);
-  const action = isRunning ? 'Continue' : 'Open';
-  const facts = [version, playersText(players)].filter((fact) => fact !== null).join(', ');
+  const blocked =
+    problem !== null && !isRunning
+      ? 'The game has a problem. Its text is on the card.'
+      : state.installing !== null
+        ? 'Wait until the packages are installed.'
+        : null;
+  const open = () => {
+    if (blocked !== null) toast(blocked);
+    else if (state.opening === null) state.open(folder);
+  };
   return (
-    <Card
-      role="article"
-      className={cn('flex gap-4', isRow ? 'flex-wrap items-center px-4 py-3' : 'flex-col')}
-    >
-      <div className={cn('flex min-w-0 items-start gap-3.5', isRow && 'grow basis-72')}>
-        <span
-          aria-hidden
-          className={cn(
-            'grid size-11 shrink-0 place-items-center rounded-lg font-display text-xl font-bold',
-            TINT[toneOf(title)],
-          )}
+    <ProjectCard
+      view={view}
+      title={title}
+      link={(content, className) => (
+        <button
+          type="button"
+          aria-label={`${isRunning ? 'Continue' : 'Open'} ${title}`}
+          aria-disabled={blocked !== null || state.opening !== null}
+          title={blocked ?? undefined}
+          className={className}
+          onClick={open}
         >
-          {title.charAt(0).toUpperCase()}
-        </span>
-        <div className="grid min-w-0 grow content-start gap-1.5">
-          <h2 className={cn('wrap-anywhere', isRow ? 'text-base' : 'text-xl')}>{title}</h2>
-          {description !== null && !isRow && (
-            <p className="text-[15px] text-quiet">{description}</p>
-          )}
-          {facts !== '' && <p className="text-sm text-quiet">{facts}</p>}
-          <p className="font-mono text-xs wrap-anywhere text-quiet">{folder}</p>
-        </div>
-      </div>
-      <div className="flex flex-wrap gap-1.5">
-        <Badge tone={STATUS_TONES[status]} isBad={status === 'Has a problem'}>
-          {status}
-        </Badge>
-        {tags.map((tag) => (
-          <Tag key={tag}>{tag}</Tag>
-        ))}
-      </div>
-      {problem !== null && (
-        <pre className="basis-full wrap-anywhere whitespace-pre-wrap text-bad-ink">{problem}</pre>
+          {content}
+        </button>
       )}
-      <div className={cn('flex flex-wrap items-center justify-end gap-2', !isRow && 'mt-auto')}>
-        {remove}
-        {isRunning && (
-          <Button
-            size="small"
-            aria-label={`Stop ${title}`}
-            title="A match that is not saved is lost"
-            onClick={() => {
-              state.stop(folder);
-            }}
-          >
-            Stop
-          </Button>
-        )}
-        <Button
-          size="small"
-          tone={isRunning ? 'play' : 'make'}
-          aria-label={`${action} ${title}`}
-          blocked={
-            problem !== null && !isRunning
-              ? 'The game has a problem. Its text is on the card.'
-              : state.installing !== null
-                ? 'Wait until the packages are installed'
-                : null
-          }
-          disabled={state.opening !== null}
-          onClick={() => {
-            state.open(folder);
-          }}
-        >
-          {state.opening === folder ? 'Opening…' : action}
-        </Button>
-      </div>
-    </Card>
+      cover={state.covers[folder] ?? null}
+      description={description}
+      facts={[playersText(players), version !== null && `version ${version}`]
+        .filter(Boolean)
+        .join(', ')}
+      detail={<span title={folder}>{folder}</span>}
+      problem={problem}
+      badges={
+        <Badge tone={STATUS_TONES[status]} isBad={status === 'Has a problem'}>
+          {state.opening === folder ? 'Opening…' : status}
+        </Badge>
+      }
+      tags={tags}
+      actions={
+        <>
+          {isRunning && (
+            <Button
+              size="small"
+              aria-label={`Stop ${title}`}
+              title="A match that is not saved is lost"
+              onClick={() => {
+                state.stop(folder);
+              }}
+            >
+              Stop
+            </Button>
+          )}
+          <RemoveGame game={game} isSingle={isSingle} state={state} />
+        </>
+      }
+    />
   );
 }
 

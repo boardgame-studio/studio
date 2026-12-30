@@ -11,6 +11,47 @@ export const PLANS = {
   designer: { name: 'Designer', publish: true, ai: { own: true, included: true } },
 } satisfies Record<string, Plan>;
 
+/** One gray dot. */
+const PICTURE = Buffer.from(
+  'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mOor6//DwAFgAKAjhD3kQAAAABJRU5ErkJggg==',
+  'base64',
+);
+
+const SUMMARY = {
+  matches: 1,
+  endings: { finished: 1, abandoned: 0, stopped: 0 },
+  timeouts: 0,
+  turns: { count: 2, medianMs: 1500, p90Ms: 2000, longestMs: 2000 },
+  bots: [],
+  problems: [],
+};
+/** The numbers of one match, as the page Analytics of the platform has them. */
+const REPORTS = {
+  count: 1,
+  total: SUMMARY,
+  selected: SUMMARY,
+  builds: [{ ...SUMMARY, build: 1 }],
+  reports: [
+    {
+      matchId: 'a'.repeat(64),
+      build: 1,
+      playtest: false,
+      ending: 'finished',
+      startedAt: 0,
+      endedAt: 60_000,
+      kept: true,
+      moves: 2,
+      timeouts: 0,
+      problems: [],
+      players: [],
+      match: null,
+    },
+  ],
+  charts: { own: false, problem: null, matches: 1, sections: [] },
+  metrics: [],
+  names: { 1: '0.1.0' },
+};
+
 /** What the platform has of the game, as `GET /api/uploads/games/<game>` says it. */
 export interface There {
   page: string | null;
@@ -64,6 +105,7 @@ export async function startFakeSignIn({ lifetime = 86_400 } = {}) {
     calls.push(path);
     const body = await text(request);
     const form = new URLSearchParams(body);
+    if (path === '/picture.png') return [200, PICTURE];
     if (path === '/api/uploads/app') return [200, { issuer: url, clientId: 'studio' }];
     if (path === '/oauth/token') {
       const tokens = exchange(form);
@@ -75,6 +117,8 @@ export async function startFakeSignIn({ lifetime = 86_400 } = {}) {
     }
     if (!access.has((request.headers.authorization ?? '').replace('Bearer ', ''))) return [401, {}];
     if (path === '/api/uploads/me') return [200, account];
+    if (path === '/oauth/userinfo') return [200, { picture: `${url}/picture.png` }];
+    if (path.includes('/reports')) return [200, REPORTS];
     if (path === '/api/ai/balance') return [200, ai.balance];
     if (path === '/api/ai/sign-out') {
       access.clear();
@@ -94,6 +138,10 @@ export async function startFakeSignIn({ lifetime = 86_400 } = {}) {
 
   const server = createServer((request, response) => {
     void respond(request).then(([status, answer]) => {
+      if (answer instanceof Uint8Array) {
+        response.writeHead(status, { 'content-type': 'image/png' }).end(answer);
+        return;
+      }
       const isStream = typeof answer === 'string';
       response.writeHead(status, {
         'content-type': isStream ? 'text/event-stream' : 'application/json',

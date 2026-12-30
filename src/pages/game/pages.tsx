@@ -1,4 +1,5 @@
-import { Code, FlaskConical, History, Package, Play, Settings } from 'lucide-react';
+import { ChartColumn, Code, FlaskConical, History, Package, Play, Settings } from 'lucide-react';
+import { Cover } from '@boardgame-studio/studio-pages/ui/cover';
 import { AIDA, AidaIcon } from '@boardgame-studio/studio-pages/ui/aida';
 import {
   ProjectMenu,
@@ -14,17 +15,19 @@ import { messageOf } from '../ui/words.js';
 import { agent } from './agent/agent-store.js';
 import { read, studio } from './bridge.js';
 import { code } from './code/code-store.js';
-import { useHasAi } from '../profile/account.js';
+import { account, useHasAi } from '../profile/account.js';
+import { isReleased, useUploads } from './platform/uploads.js';
 import { Store, useStore } from '../ui/store.js';
 import { useTask } from './tasks.js';
 
 /** The pages of a game, in the order and with the names and icons of the platform's site. */
 export const PAGES = [
   { id: 'code', title: 'Code', icon: Code, tone: 'make' },
-  { id: 'playtest', title: 'Playtest', icon: Play, tone: 'play' },
-  { id: 'replays', title: 'Replays', icon: History },
   { id: 'builds', title: 'Builds', icon: Package, tone: 'make' },
   { id: 'simulation-lab', title: 'Simulation Lab', icon: FlaskConical, tone: 'test' },
+  { id: 'playtest', title: 'Playtest', icon: Play, tone: 'play' },
+  { id: 'replays', title: 'Replays', icon: History },
+  { id: 'analytics', title: 'Analytics', icon: ChartColumn, tone: 'learn' },
   { id: 'aida', title: AIDA.name, icon: AidaIcon, tone: 'ai' },
   { id: 'settings', title: 'Settings', icon: Settings },
 ] as const satisfies readonly MenuPage[];
@@ -91,7 +94,13 @@ export function GameMenu({
   useBuildOfRecording(recording, buildBefore);
   const canAsk = useHasAi();
   const notes = useNotes();
-  const { name, others } = useGames();
+  const { name, cover, others } = useGames();
+  // Only a game that others can play has numbers.
+  useUploads();
+  const isSignedIn = useStore(account)?.isSignedIn === true;
+  const hasNumbers = useStore(isReleased) === true && isSignedIn;
+  const isThere = (id: PageId) =>
+    id === 'aida' ? canAsk : id === 'analytics' ? hasNumbers || shown === id : true;
   const { menu, round } = useStore(menuState);
   useEffect(() => {
     // The designer can have folded it in another game.
@@ -104,11 +113,17 @@ export function GameMenu({
   return (
     <ProjectMenu
       title={name}
+      {...(cover !== null && {
+        cover: <Cover src={cover} title={name} className="aspect-square" />,
+      })}
       key={round}
       kept={{ start: menu, save: saveMenu }}
       others={others.map((game) => ({
         id: game.folder,
         title: game.name,
+        ...(game.cover !== null && {
+          cover: <Cover src={game.cover} title={game.name} className="aspect-square" />,
+        }),
         link: (content) => (
           <button
             type="button"
@@ -127,7 +142,7 @@ export function GameMenu({
           {content}
         </button>
       )}
-      pages={PAGES.filter(({ id }) => canAsk || id !== 'aida').map((page) => ({
+      pages={PAGES.filter(({ id }) => isThere(id)).map((page) => ({
         ...page,
         note: notes[page.id],
       }))}
@@ -147,7 +162,7 @@ export function GameMenu({
 }
 
 /** The last answer, because another build makes the menu anew, which must not show no name for a moment. */
-let lastGames: ListedGames = { name: '', others: [] };
+let lastGames: ListedGames = { name: '', cover: null, others: [] };
 
 /** The name of the game, and the other games of the list. */
 function useGames(): ListedGames {

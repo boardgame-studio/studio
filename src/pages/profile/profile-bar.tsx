@@ -34,9 +34,13 @@ export function ProfileBar() {
                 type="button"
                 aria-label={`Your account${known.username === null ? '' : `, ${known.username}`}`}
                 title={known.username ?? 'Signed in'}
-                className="grid size-9 place-items-center rounded-full bg-share font-bold text-on-fill uppercase hover:brightness-110"
+                className="grid size-9 place-items-center overflow-hidden rounded-full bg-share font-bold text-on-fill uppercase hover:brightness-110"
               >
-                {known.username?.charAt(0) ?? '?'}
+                {known.picture === null ? (
+                  (known.username?.charAt(0) ?? '?')
+                ) : (
+                  <img src={known.picture} alt="" className="size-full object-cover" />
+                )}
               </button>
             }
           >
