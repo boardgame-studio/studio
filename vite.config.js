@@ -18,6 +18,8 @@ export default defineConfig({
     outDir: path.join(import.meta.dirname, 'dist/pages'),
     emptyOutDir: true,
     target: 'es2024',
+    // The code editor is one large file. It comes from the disk, when the code is opened.
+    chunkSizeWarningLimit: 3000,
     rolldownOptions: {
       input: [path.join(root, 'list.html'), path.join(root, 'game.html')],
       onLog(level, log, handle) {
