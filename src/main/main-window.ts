@@ -23,7 +23,7 @@ import type { Keys } from './keys.js';
 import type { Account } from './platform/account.js';
 import { MenuFile } from './menu-file.js';
 import { checkPackages, installPackages } from './packages.js';
-import { answerWithPage } from './pages.js';
+import { answerWithPage, ICON } from './pages.js';
 import { answerProfile } from './profile.js';
 import { readCover } from './covers.js';
 import { readList } from './read-list.js';
@@ -77,6 +77,7 @@ export class MainWindow {
       minWidth: 640,
       minHeight: 480,
       title: TITLE,
+      icon: ICON,
       backgroundColor: BACKGROUND,
       webPreferences: {
         preload: path.join(import.meta.dirname, '../preload/list.cjs'),

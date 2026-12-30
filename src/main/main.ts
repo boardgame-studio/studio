@@ -4,6 +4,7 @@ import { systemEncryption } from './encryption.js';
 import { Keys } from './keys.js';
 import { APP_SCHEME, MainWindow, prepareListSession } from './main-window.js';
 import { setMenu } from './menu.js';
+import { ICON } from './pages.js';
 import { Account } from './platform/account.js';
 import { SignIn } from './platform/sign-in.js';
 import { removeAllTemporary, removeLeftovers } from './temporary.js';
@@ -67,6 +68,8 @@ if (app.requestSingleInstanceLock()) {
   // Electron is ready only after this file has ended, so an `await` here would never return.
   void app.whenReady().then(() => {
     prepareListSession();
+    // Until the app is packaged, macOS would show the icon of Electron.
+    if (!app.isPackaged) app.dock?.setIcon(ICON);
     setMenu(() => (main === null || main.window.isDestroyed() ? null : main.shownContents));
     show();
     // The plan can be another one. Without internet, the last one holds.
