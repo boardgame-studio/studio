@@ -45,6 +45,21 @@ function install(folder: string, registry: string, home = createFolder()): Promi
   return installPackages(folder, { home, signal, registry, onProgress: () => undefined });
 }
 
+describe('checkPackages', () => {
+  it('leaves a core alone that is linked from a folder beside the game', () => {
+    const [folder, core] = [createGame({}), createFolder()];
+    writeFileSync(path.join(core, 'package.json'), JSON.stringify(CLI));
+    mkdirSync(path.join(folder, 'node_modules/@boardgame-studio'), { recursive: true });
+    mkdirSync(path.join(folder, 'node_modules/.pnpm'));
+    symlinkSync(core, path.join(folder, 'node_modules', CLI.name), 'dir');
+    mkdirSync(path.join(folder, 'client/node_modules'));
+    symlinkSync(path.join(folder, 'core'), path.join(folder, 'client/node_modules/dice'), 'dir');
+    writeFileSync(path.join(folder, 'pnpm-lock.yaml'), 'from: npm');
+    writeFileSync(path.join(folder, 'node_modules/.pnpm/lock.yaml'), 'from: link');
+    expect(checkPackages(folder)).toBe('ready');
+  });
+});
+
 describe('installPackages', { timeout: 60_000 }, () => {
   it('installs what a new game asks for, and writes its lockfile', async () => {
     const registry = await startFakeRegistry([CLI, { name: 'cards', version: '2.0.0' }]);

@@ -34,11 +34,25 @@ export function checkPackages(folder: string): PackagesState {
     const file = path.join(root, name);
     return existsSync(file) ? readFileSync(file, 'utf8') : null;
   });
-  if (wanted !== null && installed !== null && wanted !== installed) return 'changed';
+  if (wanted !== null && installed !== null && wanted !== installed && !hasLinkedCore(root)) {
+    return 'changed';
+  }
   const isComplete = [...new Set([root, ...findPackageFolders(folder)])].every((at) =>
     readDependencies(at).every((name) => findPackage(at, name) !== null),
   );
   return isComplete ? 'ready' : 'changed';
+}
+
+/**
+ * Whether the game uses a core from a folder beside it, as `pnpm core:link` does. That is not in the
+ * lockfile, and installing the packages would undo it.
+ */
+function hasLinkedCore(root: string): boolean {
+  const link = path.join(root, 'node_modules/@boardgame-studio/studio-cli');
+  return (
+    existsSync(link) &&
+    path.relative(realpathSync(root), realpathSync(link)).startsWith(`..${path.sep}`)
+  );
 }
 
 /** The packages that the game asks for, with the version that is installed, but not its own parts. */
