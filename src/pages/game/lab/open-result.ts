@@ -1,8 +1,11 @@
 import type { SimulationInfo } from '@boardgame-studio/studio-protocol';
-import { Store } from '../store.js';
+import { Store } from '../../ui/store.js';
 
 /** The result on the page Simulation Lab. It stays open while other pages are shown. */
 export const openResult = new Store<Pick<SimulationInfo, 'version' | 'name'> | null>(null);
+
+/** The build that the list of results is filtered by, or `null`. */
+export const labBuild = new Store<string | null>(null);
 
 /** What the page Replays shows: the matches of people, or those of simulations. */
 export const showsSimulations = new Store(false);

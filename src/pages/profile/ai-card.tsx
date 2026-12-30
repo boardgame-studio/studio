@@ -1,8 +1,8 @@
 import { SelectField, SwitchField } from '@boardgame-studio/studio-pages/ui/field';
 import { toast } from 'sonner';
-import { messageOf } from '../../ui/words.js';
-import { read, studio } from '../bridge.js';
-import { useStore } from '../store.js';
+import { messageOf } from '../ui/words.js';
+import { profile, read } from './bridge.js';
+import { useStore } from '../ui/store.js';
 import { account } from './account.js';
 import { Balance } from './balance.js';
 import { chooseAi } from './choose-ai.js';
@@ -21,10 +21,10 @@ export function AiCard() {
         <>
           <SwitchField
             label="Use AI"
-            hint="The AI Design Agent. When it is off, the Studio shows no AI, and sends nothing to Anthropic."
+            hint="AIDA, the AI Design Assistant. When it is off, the Studio shows no AI, and sends nothing to Anthropic."
             checked={wantsAi}
             onChange={(next) => {
-              read(studio.setAi(next)).then(account.set, (error: unknown) => {
+              read(profile.setAi(next)).then(account.set, (error: unknown) => {
                 toast.error(messageOf(error));
               });
             }}
@@ -40,7 +40,7 @@ export function AiCard() {
               ]}
               hint={
                 aiSource === 'own'
-                  ? 'Anthropic bills the work of the agent to you.'
+                  ? 'Anthropic bills the work of AIDA to you.'
                   : 'The texts of your game go through our server to Anthropic. We store what they cost, and no texts.'
               }
               onValueChange={(source) => {
@@ -52,7 +52,7 @@ export function AiCard() {
         </>
       ) : (
         <p>
-          The AI Design Agent comes with the plans Hobby and Designer.{' '}
+          AIDA, the AI Design Assistant, comes with the plans Hobby and Designer.{' '}
           {!isSignedIn && 'Sign in above if you have one of them. '}
           Everything else in the Studio works without it.
         </p>

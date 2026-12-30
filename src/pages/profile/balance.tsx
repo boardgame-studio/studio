@@ -1,12 +1,12 @@
 import { useEffect } from 'react';
-import { read, studio } from '../bridge.js';
-import { Store, useStore } from '../store.js';
-import type { Balance as Left } from '../../../shared/account.js';
+import { profile, read } from './bridge.js';
+import { Store, useStore } from '../ui/store.js';
+import type { Balance as Left } from '../../shared/account.js';
 
 const balance = new Store<Left | null>(null);
 
 /** Without internet, the last answer stays. */
-const refreshBalance = () => void read(studio.readBalance()).then(balance.set, () => undefined);
+const refreshBalance = () => void read(profile.readBalance()).then(balance.set, () => undefined);
 
 /** Rounded down, so that the last cent is really there. */
 const dollars = (value: number) => `$${(Math.floor(value * 100) / 100).toFixed(2)}`;
@@ -41,7 +41,7 @@ export function Balance({ isIdle = true }: { isIdle?: boolean }) {
         <strong className="text-ink">{dollars(leftDollars)}</strong> of {dollars(monthlyDollars)}{' '}
         left for AI this month. It renews on {day(renewsAt)}.
         {!canStart &&
-          ' The agent begins nothing new until then. You can use your own key in the settings.'}
+          ' AIDA begins nothing new until then. You can use your own key in the settings.'}
       </p>
     </div>
   );

@@ -1,4 +1,5 @@
-import { Check, Download, Play, Sparkles } from 'lucide-react';
+import { Check, Download, Play } from 'lucide-react';
+import { AidaIcon } from '@boardgame-studio/studio-pages/ui/aida';
 import { toast } from 'sonner';
 import { Button } from '@boardgame-studio/studio-pages/ui/button';
 import { Card } from '@boardgame-studio/studio-pages/ui/card';
@@ -13,19 +14,19 @@ export const STEPS: Readonly<Record<GuideStep, { readonly title: string; readonl
   {
     design: {
       title: 'The design',
-      text: 'Describe your idea below. The agent asks a few questions, and then writes one page with the rules for you to change and approve.',
+      text: 'Describe your idea below. AIDA asks a few questions, and then writes one page with the rules for you to change and approve.',
     },
     rules: {
       title: 'The rules and a bot',
-      text: 'The agent turns your design into rules that work, with tests, and a bot that plays against you.',
+      text: 'AIDA turns your design into rules that work, with tests, and a bot that plays against you.',
     },
     table: {
       title: 'A table to play on',
-      text: 'The agent makes a simple table out of text and shapes, so that you can play your game.',
+      text: 'AIDA makes a simple table out of text and shapes, so that you can play your game.',
     },
     play: {
       title: 'Play it',
-      text: 'Your first version is ready. Play it, and come back to the agent with what bothers you.',
+      text: 'Your first version is ready. Play it, and come back to AIDA with what bothers you.',
     },
   };
 
@@ -66,7 +67,11 @@ export function GuideCard({ state: { guide, status, changes } }: { state: AgentS
         </ol>
         <Confirm
           trigger={
-            <Button size="small" look="ghost" disabled={!isIdle}>
+            <Button
+              size="small"
+              look="ghost"
+              blocked={isIdle ? null : 'Wait for AIDA, or stop it first'}
+            >
               Leave the guide
             </Button>
           }
@@ -130,7 +135,7 @@ export function NextStep({ state, onPlay }: { state: AgentState; onPlay: () => v
               run(work.startGuideStep());
             }}
           >
-            <Sparkles aria-hidden />
+            <AidaIcon aria-hidden />
             Begin with this step
           </Button>,
           `Next: ${STEPS[step].title}`,

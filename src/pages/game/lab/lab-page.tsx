@@ -4,20 +4,23 @@ import { FlaskConical } from 'lucide-react';
 import { Badge } from '@boardgame-studio/studio-pages/ui/badge';
 import { Button } from '@boardgame-studio/studio-pages/ui/button';
 import { Card, CardTitle } from '@boardgame-studio/studio-pages/ui/card';
+import { SelectField } from '@boardgame-studio/studio-pages/ui/field';
 import { Loading, State } from '@boardgame-studio/studio-pages/ui/state';
 import { number, plural, time } from '../../ui/words.js';
 import { PageHead } from '../page-head.js';
 import { AskButton } from '../agent/ask.js';
 import { ResultBadge, UploadsNote, useUploads } from '../platform/uploads.js';
-import { useStore } from '../store.js';
+import { useStore } from '../../ui/store.js';
 import { TaskPanel } from '../task-panel.js';
 import { useTask } from '../tasks.js';
 import type { OnWatch } from './key-matches.js';
 import { NewRun } from './new-run.js';
-import { openResult } from './open-result.js';
+import { labBuild, openResult } from './open-result.js';
 import { ResultPage } from './result-page.js';
 import { useResults } from './use-result.js';
-import { botsText, keyOf } from './words.js';
+import { botsText, keyOf, nameOf, versionsOf } from './words.js';
+
+const ALL = 'all';
 
 /** What many matches between bots say. They run on this computer. */
 export function LabPage({ onWatch }: { onWatch: OnWatch }) {
@@ -26,6 +29,11 @@ export function LabPage({ onWatch }: { onWatch: OnWatch }) {
   const setOpen = openResult.set;
   const task = useTask('simulate', 'upload-result');
   const view = useUploads();
+  const build = useStore(labBuild);
+  const versions = versionsOf(results ?? []);
+  // The last result of a version can be gone.
+  const filter = build !== null && versions.includes(build) ? build : ALL;
+  const listed = (results ?? []).filter(({ version }) => filter === ALL || version === filter);
 
   const shown = results?.find((item) => open !== null && keyOf(item) === keyOf(open));
   const panel = task && (
@@ -54,6 +62,7 @@ export function LabPage({ onWatch }: { onWatch: OnWatch }) {
         onClose={() => {
           setOpen(null);
         }}
+        onRenamed={() => void load()}
         onDeleted={() => {
           setOpen(null);
           void load();
@@ -72,7 +81,23 @@ export function LabPage({ onWatch }: { onWatch: OnWatch }) {
       <NewRun />
       {panel}
       <Card className="grid gap-3">
-        <CardTitle>Results</CardTitle>
+        <div className="flex flex-wrap items-end justify-between gap-3">
+          <CardTitle>Results</CardTitle>
+          {versions.length > 1 && (
+            <SelectField
+              label="Filter by build"
+              className="w-52"
+              value={filter}
+              onValueChange={(next) => {
+                labBuild.set(next === ALL ? null : next);
+              }}
+              options={[
+                { value: ALL, label: 'All builds' },
+                ...versions.map((version) => ({ value: version, label: version })),
+              ]}
+            />
+          )}
+        </div>
         <UploadsNote view={view} what="results" />
         {problem !== null ? (
           <p role="alert" className="text-bad-ink">
@@ -88,7 +113,7 @@ export function LabPage({ onWatch }: { onWatch: OnWatch }) {
           </State>
         ) : (
           <ul>
-            {results.map((item) => (
+            {listed.map((item) => (
               <li key={keyOf(item)} className="flex items-center gap-1 border-t border-line">
                 <button
                   type="button"
@@ -97,17 +122,18 @@ export function LabPage({ onWatch }: { onWatch: OnWatch }) {
                     setOpen(item);
                   }}
                 >
-                  <span className="font-semibold">{botsText(item.bots)}</span>
+                  <span className="font-semibold wrap-anywhere">{nameOf(item)}</span>
                   <Stopped info={item} />
                   <ResultBadge result={view.uploads?.results[keyOf(item)]} />
                   <span className="basis-full text-[15px] text-quiet">
+                    {item.title !== null && `${botsText(item.bots)}, `}
                     Version {item.version}, {matchesText(item)}
                     {item.failed > 0 && `, ${plural(item.failed, 'failure')}`}, {time(item.savedAt)}
                   </span>
                 </button>
                 <AskButton
                   reference={{ kind: 'sim', target: keyOf(item), at: null }}
-                  name={`${botsText(item.bots)}, ${time(item.savedAt)}`}
+                  name={`${nameOf(item)}, ${time(item.savedAt)}`}
                 />
               </li>
             ))}
@@ -124,5 +150,5 @@ const matchesText = ({ matches, planned }: SimulationInfo) =>
     : `${number(matches)} of ${plural(planned, 'match', 'matches')}`;
 
 export function Stopped({ info: { matches, planned } }: { info: SimulationInfo }) {
-  return matches < planned ? <Badge>Stopped early</Badge> : null;
+  return matches < planned ? <Badge tone="learn">Stopped early</Badge> : null;
 }

@@ -20,12 +20,13 @@ import { createGame, GamesPlace } from './create-game.js';
 import { BACKGROUND, GameViews } from './game-views.js';
 import type { Keys } from './keys.js';
 import type { Account } from './platform/account.js';
+import { MenuFile } from './menu-file.js';
 import { checkPackages, installPackages } from './packages.js';
 import { answerWithPage } from './pages.js';
+import { answerProfile } from './profile.js';
 import { readList } from './read-list.js';
 import { findRoot } from './repository.js';
 import { findSandboxProblem } from './sandbox.js';
-import { answer } from './reply.js';
 import { SoundFile } from './sound-file.js';
 import type { TrustedFolders } from './trust.js';
 
@@ -89,6 +90,7 @@ export class MainWindow {
       keys,
       account,
       new SoundFile(app.getPath('userData')),
+      new MenuFile(app.getPath('userData')),
       {
         onList: () => {
           this.#showList();
@@ -108,11 +110,7 @@ export class MainWindow {
         readGames: () => readList(this.#library).flatMap(({ games }) => games),
       },
     );
-    const stopListening = account.listen((info) => {
-      if (!contents.isDestroyed()) contents.send('account-changed', info);
-    });
     this.window.on('closed', () => {
-      stopListening();
       this.#installing?.abort();
     });
     contents.setWindowOpenHandler(() => ({ action: 'deny' }));
@@ -120,6 +118,7 @@ export class MainWindow {
       event.preventDefault();
     });
     this.#answerList();
+    answerProfile(contents, settings, keys, account);
     void contents.loadURL(`${ORIGIN}/list.html`);
   }
 
@@ -174,7 +173,6 @@ export class MainWindow {
       this.#library.add(folder);
       return { ok: true, folder };
     });
-    answer(this.window.webContents, 'read-account', () => this.#account.describe());
     this.#handle('remove-folder', (_event, folder): Answer => {
       if (typeof folder === 'string') this.#library.remove(folder);
       return { ok: true };

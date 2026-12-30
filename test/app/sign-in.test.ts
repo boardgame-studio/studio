@@ -4,7 +4,16 @@ import type { ElectronApplication } from 'playwright';
 import { expect, it, vi } from 'vitest';
 import { startFakeAnthropic } from '../fake-anthropic.js';
 import { PLANS, startFakeSignIn } from '../fake-sign-in.js';
-import { buildGame, createGame, getGameFrame, openGame, runBgs, startStudio } from './studio.js';
+import {
+  buildGame,
+  closeSettings,
+  createGame,
+  getGameFrame,
+  openGame,
+  openSettings,
+  runBgs,
+  startStudio,
+} from './studio.js';
 
 /** Where the app sent the browser. No browser opens in a test. */
 const catchBrowser = (app: ElectronApplication) =>
@@ -34,8 +43,8 @@ it('signs in, uploads without a key, and shows what is on the platform', async (
   const menu = page.getByRole('navigation', { name: 'Pages of Dice' });
   await menu.getByRole('button', { name: 'Builds' }).click();
 
-  await page.getByRole('button', { name: 'Sign in' }).click();
-  await page.getByText('Go on in your browser…').waitFor();
+  await page.locator('.page').getByRole('button', { name: 'Sign in' }).click();
+  await page.getByText('Go on in your browser…').first().waitFor();
   const address = await vi.waitUntil(() => readOpened(studio.app));
   expect((await platform.allow(address)).status).toBe(200);
   await page.getByText('You are signed in.').waitFor();
@@ -67,7 +76,8 @@ it('signs in, uploads without a key, and shows what is on the platform', async (
     expect(await readOpened(studio.app)).toBe(`${platform.url}${link}`);
   });
 
-  await menu.getByRole('button', { name: 'Settings' }).click();
+  await page.getByRole('button', { name: 'Your account, ana' }).waitFor();
+  await openSettings(page);
   await page.getByText('Signed in as ana').waitFor();
   await page.getByRole('button', { name: 'Sign out' }).click();
   await page.getByRole('button', { name: 'Sign in' }).waitFor();
@@ -89,10 +99,12 @@ it('uses the AI of the plan, and not the key', async () => {
   await getGameFrame(page);
   await catchBrowser(studio.app);
   const menu = page.getByRole('navigation', { name: 'Pages of Dice' });
-  await menu.getByRole('button', { name: 'Settings' }).click();
+  await openSettings(page);
   await page.getByRole('button', { name: 'Sign in' }).click();
   await platform.allow(await vi.waitUntil(() => readOpened(studio.app)));
-  await menu.getByRole('button', { name: 'AI Design Agent' }).click();
+  await page.getByText('Signed in as ana').waitFor();
+  await closeSettings(page);
+  await menu.getByRole('button', { name: 'AIDA' }).click();
 
   const box = page.getByLabel('Your message');
   await page.getByText('goes through our server to Anthropic. We').waitFor();
@@ -111,11 +123,12 @@ it('uses the AI of the plan, and not the key', async () => {
   await page.getByText('$6.00').waitFor();
   expect(own.requests).toHaveLength(0);
 
-  await menu.getByRole('button', { name: 'Settings' }).click();
-  await page.getByText('$6.00').waitFor();
+  await openSettings(page);
+  await page.getByRole('dialog').getByText('$6.00').waitFor();
   await page.getByRole('combobox', { name: 'Which AI' }).click();
   await page.getByRole('option', { name: 'Your own key for Anthropic' }).click();
-  await menu.getByRole('button', { name: 'AI Design Agent' }).click();
+  await closeSettings(page);
+  await menu.getByRole('button', { name: 'AIDA' }).click();
   await box.fill('And now?');
   await page.getByRole('button', { name: 'Send' }).click();
   await page.getByText('With your key.').waitFor();
@@ -131,7 +144,7 @@ it('shows AI only with a plan that has it, and when the designer wants it', asyn
   const studio = await startStudio([folder], { BGS_PLATFORM_URL: platform.url });
   await studio.list.getByRole('button', { name: 'New game…' }).click();
   await studio.list.getByLabel('Name').waitFor();
-  expect(await studio.list.getByText('With the AI Design Agent').count()).toBe(0);
+  expect(await studio.list.getByText('With AIDA, the AI Design Assistant').count()).toBe(0);
   await studio.list.getByRole('button', { name: 'Cancel' }).click();
 
   // Without AI, a game in a guided start opens like any other.
@@ -139,10 +152,10 @@ it('shows AI only with a plan that has it, and when the designer wants it', asyn
   await getGameFrame(page);
   await catchBrowser(studio.app);
   const menu = page.getByRole('navigation', { name: 'Pages of Dice' });
-  const agent = menu.getByRole('button', { name: 'AI Design Agent' });
-  const asks = page.getByRole('button', { name: /^Ask the agent/ });
+  const agent = menu.getByRole('button', { name: 'AIDA' });
+  const asks = page.getByRole('button', { name: /^Ask AIDA/ });
   const settings = page.getByRole('region', { name: 'AI' });
-  await menu.getByRole('button', { name: 'Settings' }).click();
+  await openSettings(page);
   await settings.getByText('Sign in above').waitFor();
   expect(await agent.count()).toBe(0);
   expect(await page.getByLabel('API key').isVisible()).toBe(false);
@@ -152,6 +165,7 @@ it('shows AI only with a plan that has it, and when the designer wants it', asyn
   await page.getByRole('button', { name: 'Sign in' }).click();
   await platform.allow(await vi.waitUntil(() => readOpened(studio.app)));
   await page.getByText('Your plan is Free').waitFor();
+  await closeSettings(page);
   expect(await agent.count()).toBe(0);
   await menu.getByRole('button', { name: 'Builds' }).click();
   await page.getByText('Uploading needs the plan').waitFor();
@@ -159,24 +173,26 @@ it('shows AI only with a plan that has it, and when the designer wants it', asyn
 
   // The designer comes back with another plan.
   platform.account.plan = PLANS.hobby;
-  await menu.getByRole('button', { name: 'Settings' }).click();
+  await openSettings(page);
   await page.getByText('Your plan is Hobby').waitFor();
+  await page.getByLabel('API key').waitFor();
+  await closeSettings(page);
   await agent.waitFor();
-  expect(await page.getByLabel('API key').isVisible()).toBe(true);
   await menu.getByRole('button', { name: 'Builds' }).click();
   await asks.waitFor();
   await agent.click();
   await page.getByLabel('Your idea').waitFor();
 
-  await menu.getByRole('button', { name: 'Settings' }).click();
+  await openSettings(page);
   await settings.getByRole('switch', { name: 'Use AI' }).click();
+  await page.getByLabel('API key').waitFor({ state: 'hidden' });
+  await closeSettings(page);
   await agent.waitFor({ state: 'detached' });
-  expect(await page.getByLabel('API key').isVisible()).toBe(false);
   await menu.getByRole('button', { name: 'Code' }).click();
   await page.getByRole('button', { name: 'Run tests' }).waitFor();
   expect(await asks.count()).toBe(0);
   await page.getByRole('button', { name: 'Your projects' }).first().click();
   await studio.list.getByRole('button', { name: 'New game…' }).click();
   await studio.list.getByLabel('Name').waitFor();
-  expect(await studio.list.getByText('With the AI Design Agent').count()).toBe(0);
+  expect(await studio.list.getByText('With AIDA, the AI Design Assistant').count()).toBe(0);
 });

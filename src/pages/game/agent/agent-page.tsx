@@ -4,12 +4,12 @@ import {
   FileText,
   Lightbulb,
   LoaderCircle,
-  RotateCcw,
-  Sparkles,
+  MessageSquarePlus,
   SquareTerminal,
   Undo2,
   type LucideIcon,
 } from 'lucide-react';
+import { AIDA, AidaIcon } from '@boardgame-studio/studio-pages/ui/aida';
 import { useEffect, useRef, useState } from 'react';
 import { GuideText } from '@boardgame-studio/studio-pages';
 import type { Reference } from '../../../shared/references.js';
@@ -24,14 +24,15 @@ import { plural } from '../../ui/words.js';
 import { work } from '../bridge.js';
 import { code } from '../code/code-store.js';
 import { PageHead } from '../page-head.js';
-import { account, loadAccount, refreshAccount } from '../platform/account.js';
-import { Balance } from '../platform/balance.js';
-import { ChooseAi } from '../platform/choose-ai.js';
-import { useStore } from '../store.js';
+import { account, loadAccount, refreshAccount } from '../../profile/account.js';
+import { Balance } from '../../profile/balance.js';
+import { ChooseAi } from '../../profile/choose-ai.js';
+import { useStore } from '../../ui/store.js';
 import { agent, refreshAgent } from './agent-store.js';
 import { draft } from './ask.js';
 import { Changes } from './changes.js';
 import { ClaudeCode } from './claude-code.js';
+import { Conversations } from './conversations.js';
 import { Composer } from './composer.js';
 import { DesignCard } from './design-card.js';
 import { GuideCard, NextStep } from './guide-card.js';
@@ -93,27 +94,34 @@ export function AgentPage({
       className="flex min-h-full max-w-230 flex-col gap-5 px-9 pt-8 max-md:px-5 max-md:pt-6"
     >
       <div className="flex flex-wrap items-start justify-between gap-4">
-        <PageHead title="AI Design Agent">
-          Say what bothers you about your game. The agent tries a change on a copy, and you decide
-          what stays.
+        <PageHead
+          title={
+            <span className="flex flex-wrap items-center gap-x-3 gap-y-1">
+              <AidaIcon aria-hidden className="size-8 text-ai-ink" />
+              {AIDA.name}
+              <span className="text-base font-medium text-ai-ink">{AIDA.title}</span>
+            </span>
+          }
+        >
+          Say what bothers you about your game. AIDA tries a change on a copy, and you decide what
+          stays.
         </PageHead>
         <div className="flex flex-wrap gap-2">
+          <Conversations current={state.conversation} isIdle={status === 'idle'} />
           <ClaudeCode state={state} />
           {items.length > 0 && (
-            <Confirm
-              trigger={
-                <Button size="small">
-                  <RotateCcw aria-hidden />
-                  New conversation
-                </Button>
-              }
-              title="Start a new conversation?"
-              text="This one goes, with changes that you did not accept, and accepted ones cannot be undone here anymore. What you accepted stays in your game."
-              action="Start a new one"
-              onConfirm={() => {
+            <Button
+              size="small"
+              tone="ai"
+              title="This one stays in the list, also with its open changes"
+              blocked={status === 'idle' ? null : 'Wait for AIDA, or stop it first'}
+              onClick={() => {
                 run(work.resetAgent());
               }}
-            />
+            >
+              <MessageSquarePlus aria-hidden />
+              New conversation
+            </Button>
           )}
         </div>
       </div>
@@ -130,20 +138,20 @@ export function AgentPage({
               simulations run when you allow it.
             </Point>
             <Point
-              icon={Sparkles}
+              icon={AidaIcon}
               title={aiSource === 'own' ? 'Uses your own key' : 'Comes with your plan'}
             >
               {aiSource === 'own'
-                ? 'What the agent reads of your game goes to Anthropic, and Anthropic bills its work to you.'
-                : 'What the agent reads of your game goes through our server to Anthropic.'}{' '}
+                ? 'What AIDA reads of your game goes to Anthropic, and Anthropic bills its work to you.'
+                : 'What AIDA reads of your game goes through our server to Anthropic.'}{' '}
               It never reads files such as <code>.env</code>. The model is <code>{model}</code>.{' '}
               <button type="button" className="underline underline-offset-3" onClick={onSettings}>
                 {aiSource === 'own' ? 'Key and model' : 'AI and model'}
               </button>
             </Point>
-            <Point icon={SquareTerminal} title="Or your own Claude plan">
-              With <strong>Continue in Claude Code</strong>, you go on in the program of Anthropic,
-              and need no key here.
+            <Point icon={SquareTerminal} title="Or your own agent">
+              With <strong>Continue in your own agent</strong>, you go on in Claude Code, Codex,
+              Cursor or another one, and need no key here.
             </Point>
           </ul>
           {!guide && (
@@ -194,8 +202,7 @@ export function AgentPage({
               <Button
                 size="small"
                 tone="make"
-                disabled={unsaved > 0}
-                title={unsaved > 0 ? 'Save your changes in Code first' : undefined}
+                blocked={unsaved > 0 ? 'Save your changes in Code first' : null}
                 onClick={() => {
                   run(work.acceptChanges());
                 }}
@@ -304,7 +311,7 @@ function Point({
 function Words({ text }: { text: string }) {
   return (
     <li className="markdown wrap-anywhere">
-      <span className="sr-only">Agent: </span>
+      <span className="sr-only">AIDA: </span>
       <GuideText text={text} />
     </li>
   );
@@ -360,7 +367,7 @@ function Item({
               <Button
                 size="small"
                 className="ml-auto"
-                disabled={!canUndo}
+                blocked={canUndo ? null : 'Accept or discard the open changes first'}
                 onClick={() => {
                   run(work.undoChanges(item.id));
                 }}
@@ -399,7 +406,7 @@ function AcceptedFiles({ files }: { files: Files }) {
 function Checks({ checks }: Pick<AgentState, 'checks'>) {
   if (checks === 'passed')
     return (
-      <Badge>
+      <Badge tone="play">
         <Check aria-hidden />
         Build and tests passed
       </Badge>

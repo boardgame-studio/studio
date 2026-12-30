@@ -12,6 +12,7 @@ import {
   type WorkBridge,
 } from '../shared/work.js';
 import { hasAi } from '../shared/account.js';
+import { Conversations } from './agent/conversations.js';
 import { DesignAgent } from './agent/design-agent.js';
 import { connectWithKey } from './agent/connection.js';
 import { createRunInCopy } from './agent/run-in-copy.js';
@@ -66,7 +67,7 @@ export interface Work {
   stop(): Promise<void>;
 }
 
-/** Answers the pages Code, Builds, Simulation Lab and AI Design Agent of a game. */
+/** Answers the pages Code, Builds, Simulation Lab and AIDA of a game. */
 export function answerWork(
   contents: WebContents,
   folder: string,
@@ -97,12 +98,13 @@ export function answerWork(
     (state) => {
       send('onAgent', state);
     },
+    new Conversations(app.getPath('userData'), folder),
   );
   /** Throws a `Problem` when the agent may not begin with something. */
   const checkStart = async () => {
     account.checkAi();
     const { aiSource } = account.describe();
-    if (aiSource === null) throw new Problem('Choose first which AI the agent uses.');
+    if (aiSource === null) throw new Problem('Choose first which AI AIDA uses.');
     if (aiSource === 'own' || (await planAi.readBalance()).canStart) return;
     throw new Problem(
       'The AI of your plan is used up for this month. You can use your own key in the settings.',
@@ -219,6 +221,15 @@ export function answerWork(
     await agent.reset();
     return null;
   });
+  handle('listConversations', () => agent.listConversations());
+  handle('openConversation', async (id) => {
+    await agent.open(text.parse(id));
+    return null;
+  });
+  handle('removeConversation', async (id) => {
+    await agent.removeConversation(text.parse(id));
+    return null;
+  });
 
   const hasClaudeCode = () => app.getApplicationNameForProtocol(CLAUDE_CODE) !== '';
   let lastCopy: string | null = null;
@@ -229,7 +240,7 @@ export function answerWork(
     const { status, changes } = agent.state;
     // The designer would have two versions of the same files.
     if (status !== 'idle' || changes.length > 0) {
-      throw new Problem('Wait for the agent, and accept or discard its changes first.');
+      throw new Problem('Wait for AIDA, and accept or discard its changes first.');
     }
     const link = toClaudeLink(files.folder, text.parse(request));
     const copy =
@@ -252,7 +263,7 @@ export function answerWork(
     stop: async () => {
       stopListening();
       tasks.cancel();
-      await agent.reset();
+      await agent.close();
     },
   };
 }

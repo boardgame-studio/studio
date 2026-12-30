@@ -2,10 +2,10 @@ import { Button } from '@boardgame-studio/studio-pages/ui/button';
 import { Dialog } from '@boardgame-studio/studio-pages/ui/dialog';
 import { TextField } from '@boardgame-studio/studio-pages/ui/field';
 import { Plus } from 'lucide-react';
-import { useEffect, useState } from 'react';
-import { hasAi, type AccountInfo } from '../../shared/account.js';
+import { useState } from 'react';
 import type { ListBridge, PlaceAnswer } from '../../shared/bridge.js';
 import { LONGEST_NAME, toFolderName } from '../../shared/new-game.js';
+import { useHasAi } from '../profile/account.js';
 import type { GamesState } from './use-games.js';
 
 /** The button and the dialog for a new game. */
@@ -16,7 +16,7 @@ export function NewGame({ studio, create }: { studio: ListBridge; create: GamesS
   const [problem, setProblem] = useState<string | null>(null);
   const [isBusy, setBusy] = useState(false);
   const [wantsGuide, setGuided] = useState(false);
-  const canAsk = useHasAi(studio);
+  const canAsk = useHasAi();
   const isGuided = wantsGuide && canAsk;
 
   const showPlace = async (reading: Promise<PlaceAnswer>) => {
@@ -81,7 +81,7 @@ export function NewGame({ studio, create }: { studio: ListBridge; create: GamesS
               }}
             />
             <Start
-              title="With the AI Design Agent"
+              title="With AIDA, the AI Design Assistant"
               text="It asks about your idea and makes a first version that you can play. It uses your own key for Anthropic, which bills its work to you."
               isChosen={isGuided}
               onChoose={() => {
@@ -118,28 +118,19 @@ export function NewGame({ studio, create }: { studio: ListBridge; create: GamesS
           >
             Cancel
           </Button>
-          <Button type="submit" look="main" tone="make" disabled={isBusy || name.trim() === ''}>
+          <Button
+            type="submit"
+            look="main"
+            tone="make"
+            disabled={isBusy}
+            blocked={name.trim() === '' ? 'Give the game a name first' : null}
+          >
             {isBusy ? 'Making it…' : 'Create and open'}
           </Button>
         </div>
       </form>
     </Dialog>
   );
-}
-
-/** Whether the plan of the designer has AI, and they want it. */
-function useHasAi(studio: ListBridge): boolean {
-  const [has, setHas] = useState(false);
-  useEffect(() => {
-    const set = (info: AccountInfo) => {
-      setHas(hasAi(info));
-    };
-    void studio.readAccount().then((answer) => {
-      if (answer.ok) set(answer.value);
-    });
-    return studio.onAccount(set);
-  }, [studio]);
-  return has;
 }
 
 function Start({

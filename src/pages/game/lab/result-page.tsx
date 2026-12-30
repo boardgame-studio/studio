@@ -13,13 +13,14 @@ import { Button } from '@boardgame-studio/studio-pages/ui/button';
 import { Card, CardTitle } from '@boardgame-studio/studio-pages/ui/card';
 import { Confirm } from '@boardgame-studio/studio-pages/ui/dialog';
 import { SelectField } from '@boardgame-studio/studio-pages/ui/field';
+import { EditableName } from '@boardgame-studio/studio-pages/ui/editable-name';
 import { Loading, Skeleton } from '@boardgame-studio/studio-pages/ui/state';
-import { duration, messageOf, number, plural, time } from '../../ui/words.js';
+import { BUSY, duration, messageOf, number, plural, time } from '../../ui/words.js';
 import type { Uploads } from '../../../shared/work.js';
 import { AskButton } from '../agent/ask.js';
 import { studio } from '../bridge.js';
 import { ResultBadge } from '../platform/uploads.js';
-import { useStore } from '../store.js';
+import { useStore } from '../../ui/store.js';
 import { startTask, useIsRunning } from '../tasks.js';
 import { Compared } from './compared.js';
 import { Stopped } from './lab-page.js';
@@ -28,7 +29,7 @@ import { comparisons } from './open-result.js';
 import { PairedCharts, type ChartName } from './paired-charts.js';
 import { ReportCharts } from './report-charts.js';
 import { useResult, type Result } from './use-result.js';
-import { botsText, keyOf } from './words.js';
+import { botsText, keyOf, nameOf } from './words.js';
 
 const NOTHING = 'nothing';
 
@@ -39,6 +40,7 @@ export function ResultPage({
   others,
   onClose,
   onDeleted,
+  onRenamed,
   onWatch,
   children,
 }: {
@@ -48,11 +50,17 @@ export function ResultPage({
   others: readonly SimulationInfo[];
   onClose: () => void;
   onDeleted: () => void;
+  onRenamed: () => void;
   onWatch: OnWatch;
   children: ReactNode;
 }) {
   const api = useGameApi();
   const isRunning = useIsRunning();
+  const rename = (title: string) =>
+    api.simulations.rename(info, title).then(() => {
+      onRenamed();
+      return null;
+    }, messageOf);
   const page = upload?.page ?? null;
   const result = useResult(info);
   const chosen = useStore(comparisons);
@@ -75,11 +83,14 @@ export function ResultPage({
         <div className="flex flex-wrap items-center justify-between gap-4">
           <div className="grid gap-1">
             <h2 className="flex flex-wrap items-center gap-3 text-2xl">
-              {botsText(info.bots)}
+              <EditableName name={info.title} label="Name of this result" onSave={rename}>
+                {botsText(info.bots)}
+              </EditableName>
               <Stopped info={info} />
               <ResultBadge result={upload} />
             </h2>
             <p className="text-quiet">
+              {info.title !== null && `${botsText(info.bots)}, `}
               Version {info.version}, {time(info.savedAt)}
               {report && `, took ${duration(report.duration)}`}
             </p>
@@ -98,7 +109,13 @@ export function ResultPage({
             ) : (
               <Button
                 tone="share"
-                disabled={isRunning || upload?.needsBuild === true}
+                blocked={
+                  isRunning
+                    ? BUSY
+                    : upload?.needsBuild === true
+                      ? 'Upload the build that played it first, on the page Builds'
+                      : null
+                }
                 title="Send it to the Simulation Lab of the platform, where only you see it"
                 onClick={() => {
                   void startTask({ kind: 'upload-result', ...pick(info) }).then((wrong) => {
@@ -129,11 +146,6 @@ export function ResultPage({
             />
           </div>
         </div>
-        {upload?.needsBuild === true && page === null && (
-          <p className="text-[15px] text-quiet">
-            To upload this result, upload the build that played it first, on the page Builds.
-          </p>
-        )}
       </div>
       {children}
       {result === null && (
@@ -169,7 +181,7 @@ export function ResultPage({
                 { value: NOTHING, label: 'Nothing' },
                 ...others.map((item) => ({
                   value: keyOf(item),
-                  label: `Version ${item.version}: ${botsText(item.bots)}, ${plural(item.matches, 'match', 'matches')}, ${time(item.savedAt)}`,
+                  label: `Version ${item.version}: ${nameOf(item)}, ${plural(item.matches, 'match', 'matches')}, ${time(item.savedAt)}`,
                 })),
               ]}
               hint={
@@ -214,8 +226,10 @@ export function ResultPage({
   );
 }
 
-const detailOf = ({ version, bots, matches, savedAt }: SimulationInfo) =>
-  `Version ${version}, ${botsText(bots)}, ${plural(matches, 'match', 'matches')}, ${time(savedAt)}`;
+const detailOf = (info: SimulationInfo) => {
+  const { version, matches, savedAt } = info;
+  return `Version ${version}, ${nameOf(info)}, ${plural(matches, 'match', 'matches')}, ${time(savedAt)}`;
+};
 
 const pick = ({ version, name }: SimulationInfo) => ({ version, name });
 

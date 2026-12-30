@@ -1,9 +1,11 @@
-import { Code, FlaskConical, History, Package, Play, Settings, Sparkles } from 'lucide-react';
+import { Code, FlaskConical, History, Package, Play, Settings } from 'lucide-react';
+import { AIDA, AidaIcon } from '@boardgame-studio/studio-pages/ui/aida';
 import {
   ProjectMenu,
   useBuildChoice,
   type HostRecording,
   type MenuPage,
+  type PanelChoice,
 } from '@boardgame-studio/studio-pages';
 import { useEffect, useRef, useState, type RefObject } from 'react';
 import { toast } from 'sonner';
@@ -12,8 +14,8 @@ import { messageOf } from '../ui/words.js';
 import { agent } from './agent/agent-store.js';
 import { read, studio } from './bridge.js';
 import { code } from './code/code-store.js';
-import { useHasAi } from './platform/account.js';
-import { useStore } from './store.js';
+import { useHasAi } from '../profile/account.js';
+import { Store, useStore } from '../ui/store.js';
 import { useTask } from './tasks.js';
 
 /** The pages of a game, in the order and with the names and icons of the platform's site. */
@@ -23,11 +25,43 @@ export const PAGES = [
   { id: 'replays', title: 'Replays', icon: History },
   { id: 'builds', title: 'Builds', icon: Package, tone: 'make' },
   { id: 'simulation-lab', title: 'Simulation Lab', icon: FlaskConical, tone: 'test' },
-  { id: 'ai-design-agent', title: 'AI Design Agent', icon: Sparkles, tone: 'ai', isApart: true },
+  { id: 'aida', title: AIDA.name, icon: AidaIcon, tone: 'ai' },
   { id: 'settings', title: 'Settings', icon: Settings },
 ] as const satisfies readonly MenuPage[];
 
 export type PageId = (typeof PAGES)[number]['id'];
+
+export const toPage = (id: string | null): PageId | null =>
+  PAGES.find((page) => page.id === id)?.id ?? null;
+
+/** How the menu is, for all games. Another `round` draws it anew, with a choice from another game. */
+const menuState = new Store<{ readonly menu: PanelChoice; readonly round: number }>({
+  menu: { isCollapsed: false },
+  round: 0,
+});
+
+export async function loadMenu(): Promise<void> {
+  const next = await read(studio.readMenu()).catch(() => null);
+  const { menu, round } = menuState.get();
+  if (next === null || saving !== undefined) return;
+  if (next.isCollapsed === menu.isCollapsed && next.width === menu.width) return;
+  menuState.set({ menu: next, round: round + 1 });
+}
+
+let saving: ReturnType<typeof setTimeout> | undefined;
+
+/** Folding is kept at once. While the designer drags the edge, the width changes with each move. */
+function saveMenu(menu: PanelChoice): void {
+  const { menu: before, round } = menuState.get();
+  menuState.set({ menu, round });
+  clearTimeout(saving);
+  const write = () => {
+    saving = undefined;
+    void studio.writeMenu(menu);
+  };
+  if (menu.isCollapsed === before.isCollapsed) saving = setTimeout(write, 100);
+  else write();
+}
 
 /** A build that the designer wants to playtest. Another object for each time. */
 export interface WantedBuild {
@@ -58,28 +92,42 @@ export function GameMenu({
   const canAsk = useHasAi();
   const notes = useNotes();
   const { name, others } = useGames();
+  const { menu, round } = useStore(menuState);
+  useEffect(() => {
+    // The designer can have folded it in another game.
+    const load = () => void loadMenu();
+    window.addEventListener('focus', load);
+    return () => {
+      window.removeEventListener('focus', load);
+    };
+  }, []);
   return (
     <ProjectMenu
       title={name}
-      others={[
-        ...others.map((game) => (
+      key={round}
+      kept={{ start: menu, save: saveMenu }}
+      others={others.map((game) => ({
+        id: game.folder,
+        title: game.name,
+        link: (content) => (
           <button
-            key={game.folder}
             type="button"
             onClick={() => {
-              read(studio.openOther(game.folder)).catch((error: unknown) => {
+              read(studio.openOther(game.folder, shown)).catch((error: unknown) => {
                 toast.error(messageOf(error));
               });
             }}
           >
-            {game.name}
+            {content}
           </button>
-        )),
-        <button key="all" type="button" onClick={() => void studio.showList()}>
-          All your projects
-        </button>,
-      ]}
-      pages={PAGES.filter(({ id }) => canAsk || id !== 'ai-design-agent').map((page) => ({
+        ),
+      }))}
+      all={(content) => (
+        <button type="button" onClick={() => void studio.showList()}>
+          {content}
+        </button>
+      )}
+      pages={PAGES.filter(({ id }) => canAsk || id !== 'aida').map((page) => ({
         ...page,
         note: notes[page.id],
       }))}
@@ -136,8 +184,8 @@ function useNotes(): Partial<Record<PageId, string>> {
     ...(unsaved > 0 && { code: 'It has changes that are not saved' }),
     ...(build?.status === 'running' && { builds: 'Something runs here' }),
     ...(simulation?.status === 'running' && { 'simulation-lab': 'Something runs here' }),
-    ...(state?.status === 'working' && { 'ai-design-agent': 'The agent works' }),
-    ...(state?.status === 'asking' && { 'ai-design-agent': 'The agent asks you something' }),
+    ...(state?.status === 'working' && { aida: 'AIDA works' }),
+    ...(state?.status === 'asking' && { aida: 'AIDA asks you something' }),
   };
 }
 

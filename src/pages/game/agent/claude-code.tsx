@@ -8,12 +8,15 @@ import { LONGEST_REQUEST, type AgentState, type ClaudeCodeInfo } from '../../../
 import { messageOf } from '../../ui/words.js';
 import { read, studio, work } from '../bridge.js';
 import { code } from '../code/code-store.js';
-import { useStore } from '../store.js';
+import { useStore } from '../../ui/store.js';
 import { draft } from './ask.js';
 import { STEPS } from './guide-card.js';
 import { run } from './run.js';
 
 const HELP = 'https://code.claude.com/docs/en/quickstart';
+/** Where an agent without the skills finds what it needs. */
+const HINT =
+  'This is a game for Boardgame Studio. Read AGENTS.md if it is there, and the guides in node_modules/@boardgame-studio/studio-cli/guides. Skills for each step: https://github.com/boardgame-studio/skills';
 const SKILLS = `claude plugin marketplace add boardgame-studio/skills
 claude plugin install boardgame-studio@boardgame-studio`;
 
@@ -24,7 +27,7 @@ export function ClaudeCode({ state }: { state: AgentState }) {
   const { status, changes } = state;
   const reason =
     status !== 'idle'
-      ? 'Wait for the agent, or stop it first'
+      ? 'Wait for AIDA, or stop it first'
       : changes.length > 0
         ? 'Accept or discard the changes first'
         : unsaved > 0
@@ -32,13 +35,13 @@ export function ClaudeCode({ state }: { state: AgentState }) {
           : undefined;
   return (
     <Dialog
-      title="Continue in Claude Code"
+      title="Continue in your own agent"
       open={isOpen}
       onOpenChange={setOpen}
       trigger={
-        <Button size="small" disabled={reason !== undefined} title={reason}>
+        <Button size="small" blocked={reason}>
           <SquareTerminal aria-hidden />
-          Continue in Claude Code
+          Continue in your own agent
         </Button>
       }
     >
@@ -116,11 +119,12 @@ function Request({ state, onDone }: { state: AgentState; onDone: () => void }) {
       }}
     >
       <p className="text-quiet">
-        Claude Code is a program of Anthropic, and works with your own Claude plan. It opens in a
-        terminal, in the folder of this game. The Studio sends nothing: you send the request there.
+        Any coding agent can go on with your game, such as Codex, Cursor or Gemini: copy the
+        request, and paste it there in the folder of this game. The Studio opens Claude Code itself,
+        in a terminal. You use your own plan there, and the Studio sends nothing.
       </p>
       <div className="grid gap-1.5">
-        <label htmlFor={id}>What should Claude do?</label>
+        <label htmlFor={id}>What should the agent do?</label>
         <textarea
           id={id}
           rows={4}
@@ -137,14 +141,14 @@ function Request({ state, onDone }: { state: AgentState; onDone: () => void }) {
         label="Copy the game first"
         hint={
           info?.isInGit === true
-            ? 'Claude Code changes the real files of your game. With git, you can also go back to your last commit.'
-            : 'Claude Code changes the real files of your game, and the Studio cannot undo that.'
+            ? 'The agent changes the real files of your game. With git, you can also go back to your last commit.'
+            : 'The agent changes the real files of your game, and the Studio cannot undo that.'
         }
         checked={withCopy}
         onChange={setChosen}
       />
-      <details open={isMissing}>
-        <summary className="cursor-pointer">The first time</summary>
+      <details>
+        <summary className="cursor-pointer">Claude Code for the first time</summary>
         <ol className="grid list-decimal gap-2.5 pt-2.5 pl-5 text-[15px] text-quiet">
           <li>
             <button
@@ -190,10 +194,30 @@ function Request({ state, onDone }: { state: AgentState; onDone: () => void }) {
       <div className="flex justify-end gap-2.5">
         <Button onClick={onDone}>Cancel</Button>
         <Button
+          tone="ai"
+          blocked={request.trim() === '' ? 'Write what should be done first' : null}
+          onClick={() => {
+            navigator.clipboard.writeText(`${request.trim()}\n\n${HINT}`).then(
+              () => toast.success('Copied. Paste it to your agent, in the folder of this game.'),
+              () => toast.error('Copy the request by hand.'),
+            );
+          }}
+        >
+          <Copy aria-hidden />
+          Copy for another agent
+        </Button>
+        <Button
           type="submit"
           look="main"
           tone="ai"
-          disabled={busy || info?.isInstalled !== true || request.trim() === ''}
+          disabled={busy}
+          blocked={
+            info?.isInstalled !== true
+              ? 'Claude Code is not on this computer yet'
+              : request.trim() === ''
+                ? 'Write what should be done first'
+                : null
+          }
         >
           <SquareTerminal aria-hidden />
           {busy ? 'One moment…' : 'Open Claude Code'}

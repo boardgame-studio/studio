@@ -6,7 +6,7 @@ import { Button } from '@boardgame-studio/studio-pages/ui/button';
 import { Card } from '@boardgame-studio/studio-pages/ui/card';
 import { Confirm } from '@boardgame-studio/studio-pages/ui/dialog';
 import { State } from '@boardgame-studio/studio-pages/ui/state';
-import { messageOf, time } from '../../ui/words.js';
+import { BUSY, messageOf, time } from '../../ui/words.js';
 import { AskButton } from '../agent/ask.js';
 import { read, studio, work } from '../bridge.js';
 import { BuildDialog } from '../build-dialog.js';
@@ -61,7 +61,7 @@ export function BuildsPage({ onPlaytest }: { onPlaytest: (version: string) => vo
         <Button
           look="main"
           tone="make"
-          disabled={isRunning}
+          blocked={isRunning ? BUSY : null}
           onClick={() => {
             setIsAsking(true);
           }}
@@ -139,7 +139,13 @@ export function BuildsPage({ onPlaytest }: { onPlaytest: (version: string) => vo
                       <Button
                         size="small"
                         tone="share"
-                        disabled={isRunning || uploads?.builds[version] === 'other'}
+                        blocked={
+                          isRunning
+                            ? BUSY
+                            : uploads?.builds[version] === 'other'
+                              ? 'Another build has this version on the platform. Build again with a new version.'
+                              : null
+                        }
                         aria-label={`Upload ${version}`}
                       >
                         <Upload aria-hidden />
@@ -191,7 +197,7 @@ export function BuildsPage({ onPlaytest }: { onPlaytest: (version: string) => vo
                         look="ghost"
                         className="px-2"
                         title="Delete"
-                        disabled={isRunning}
+                        blocked={isRunning ? BUSY : null}
                         aria-label={`Delete ${version}`}
                       >
                         <Trash2 aria-hidden />

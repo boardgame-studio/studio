@@ -42,6 +42,9 @@ const work: WorkBridge = {
   discardChanges: () => ipcRenderer.invoke('work:discardChanges'),
   undoChanges: (id) => ipcRenderer.invoke('work:undoChanges', id),
   resetAgent: () => ipcRenderer.invoke('work:resetAgent'),
+  listConversations: () => ipcRenderer.invoke('work:listConversations'),
+  openConversation: (id) => ipcRenderer.invoke('work:openConversation', id),
+  removeConversation: (id) => ipcRenderer.invoke('work:removeConversation', id),
   onTask: (listener) => listen('onTask', listener),
   onAgent: (listener) => listen('onAgent', listener),
   readClaudeCode: () => ipcRenderer.invoke('work:readClaudeCode'),
@@ -55,7 +58,18 @@ const bridge: GameBridge = {
   readPackages: () => ipcRenderer.invoke('read-packages'),
   installPackages: () => ipcRenderer.invoke('install-packages'),
   readGames: () => ipcRenderer.invoke('read-games'),
-  openOther: (folder) => ipcRenderer.invoke('open-other', folder),
+  openOther: (folder, page) => ipcRenderer.invoke('open-other', folder, page),
+  onPageAsked: (listener) => {
+    const receive = (_event: unknown, page: unknown) => {
+      listener(page as never);
+    };
+    ipcRenderer.on('page-asked', receive);
+    return () => {
+      ipcRenderer.off('page-asked', receive);
+    };
+  },
+  readMenu: () => ipcRenderer.invoke('read-menu'),
+  writeMenu: (choice) => ipcRenderer.invoke('write-menu', choice),
   showList: () => ipcRenderer.invoke('show-list'),
   readSettings: () => ipcRenderer.invoke('read-settings'),
   changeSettings: (change) => ipcRenderer.invoke('change-settings', change),

@@ -1,16 +1,5 @@
 /* The rest of the style is in @boardgame-studio/studio-pages, also the one of the menu. */
 
-/* The packages, below the settings that the site of the core draws. */
-.settings-page section:is(.packages, .account, .ai) {
-  display: grid;
-  gap: 12px;
-}
-
-.settings-page section:is(.packages, .account, .ai) h3 {
-  margin: 0;
-  font-size: 17px;
-}
-
 .settings-page section.packages td {
   overflow-wrap: anywhere;
 }
@@ -89,23 +78,4 @@
 
 .markdown.design h2 {
   font-size: 24px;
-}
-
-/* The account stands first: with it, nobody needs the key below. */
-.settings-page:has(> .account) > h2 {
-  order: -2;
-}
-
-.settings-page > :is(.account, .ai) {
-  order: -1;
-}
-
-/* Without AI, its model and its key are no settings. They are the last field, and the next form. */
-.no-ai form[aria-label='Running games'] label:last-of-type,
-.no-ai-key form[aria-label='Running games'] + form {
-  display: none;
-}
-
-.settings-page section:is(.account, .ai) h3 {
-  font-size: 20px;
 }

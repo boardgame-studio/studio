@@ -22,7 +22,7 @@ import { createRoot } from 'react-dom/client';
 import { Loading, Skeleton } from '@boardgame-studio/studio-pages/ui/state';
 import { Toaster } from '@boardgame-studio/studio-pages/ui/toaster';
 import { AgentPage } from './agent/agent-page.js';
-import { agent } from './agent/agent-store.js';
+import { agent, refreshAgent } from './agent/agent-store.js';
 import { askAbout, asked } from './agent/ask.js';
 import { hasAi } from '../../shared/account.js';
 import { splitTarget, type Reference } from '../../shared/references.js';
@@ -33,17 +33,28 @@ import { LabPage } from './lab/lab-page.js';
 import { openResult, showsSimulations, watchedResult } from './lab/open-result.js';
 import { SimulatedMatches } from './lab/simulated-matches.js';
 import { keyOf } from './lab/words.js';
-import { GameMenu, type BuildBefore, type PageId, type WantedBuild } from './pages.js';
-import { AppSettings } from './settings.js';
-import { account, useHasAi } from './platform/account.js';
-import { useStore } from './store.js';
+import {
+  GameMenu,
+  loadMenu,
+  toPage,
+  type BuildBefore,
+  type PageId,
+  type WantedBuild,
+} from './pages.js';
+import { GameSettings } from './settings.js';
+import { account, useHasAi } from '../profile/account.js';
+import { useStore } from '../ui/store.js';
+import { ProfileBar } from '../profile/profile-bar.js';
+import { isSettingsOpen, openSettings, SettingsDialog } from '../profile/settings-dialog.js';
 import '../ui/style.css';
+import '../profile/style.css';
 import './style.css';
 
 const root = document.querySelector('#root');
 if (!root) throw new Error('The page has no #root.');
 const id = new URLSearchParams(location.search).get('id');
 if (id === null) throw new Error('The address names no game.');
+const askedPage = toPage(new URLSearchParams(location.search).get('page'));
 
 const host: StudioHost = {
   sound: {
@@ -64,7 +75,9 @@ const host: StudioHost = {
           Your projects
         </button>
       }
-    />
+    >
+      <ProfileBar />
+    </TopBar>
   ),
   openWebsite: (url) => void studio.openWebsite(url),
   endGamePage: () => studio.endGamePage(),
@@ -94,17 +107,17 @@ function Kept({ element }: { element: HTMLElement }) {
 
 /** The game stays loaded behind the other pages, so that a match goes on. */
 function Game({ id }: { id: string }) {
-  const [chosen, setShown] = useState<PageId>('playtest');
+  const [chosen, setShown] = useState<PageId>(askedPage ?? 'playtest');
   const canAsk = useHasAi();
   /** The page of the agent is gone when the AI is. */
-  const shown = chosen === 'ai-design-agent' && !canAsk ? 'playtest' : chosen;
+  const shown = chosen === 'aida' && !canAsk ? 'playtest' : chosen;
   const [wanted, setWanted] = useState<WantedBuild | null>(null);
   const [codeElement] = useState(() => {
     const element = document.createElement('div');
     element.className = 'h-full';
     return element;
   });
-  const [hasCode, setHasCode] = useState(false);
+  const [hasCode, setHasCode] = useState(askedPage === 'code');
   const isSimulated = useStore(showsSimulations);
   /** A match of a simulation that the designer watches. It is a part of the page Replays. */
   const [recording, setRecording] = useState<HostRecording>();
@@ -166,16 +179,30 @@ function Game({ id }: { id: string }) {
   useEffect(() => {
     if (answered.current === times) return;
     answered.current = times;
-    show('ai-design-agent');
+    show('aida');
   }, [times, show]);
   useEffect(() => {
     // A guided start goes on where the designer left it.
     Promise.all([read(work.readAgent()), read(studio.readAccount())]).then(([state, known]) => {
       agent.set(state);
       account.set(known);
-      if (state.guide && hasAi(known)) setShown('ai-design-agent');
+      if (state.guide && hasAi(known) && askedPage === null) setShown('aida');
     }, console.error);
   }, []);
+  // The designer comes from another game, where they were on this page.
+  useEffect(
+    () =>
+      studio.onPageAsked((asked) => {
+        const page = toPage(asked);
+        if (page !== null) show(page);
+      }),
+    [show],
+  );
+  const areSettingsOpen = useStore(isSettingsOpen);
+  useEffect(() => {
+    // They can have chosen another model there.
+    if (!areSettingsOpen) refreshAgent();
+  }, [areSettingsOpen]);
   const playtest = useCallback((version: string) => {
     setWanted({ version });
     setShown('playtest');
@@ -196,12 +223,10 @@ function Game({ id }: { id: string }) {
           <LabPage onWatch={watch} />
         </div>
       ),
-      'ai-design-agent': (
+      aida: (
         <div className="site h-full">
           <AgentPage
-            onSettings={() => {
-              show('settings');
-            }}
+            onSettings={openSettings}
             onPlay={() => {
               show('playtest');
             }}
@@ -209,7 +234,7 @@ function Game({ id }: { id: string }) {
           />
         </div>
       ),
-      settings: <AppSettings />,
+      settings: <GameSettings />,
     };
     const page = recording ? undefined : pages[shown];
     return {
@@ -277,11 +302,14 @@ function Game({ id }: { id: string }) {
           </Suspense>,
           codeElement,
         )}
+      <SettingsDialog />
       <Toaster />
     </>
   );
 }
 
+// The menu is as the designer left it in another game, from the first picture on.
+await loadMenu();
 createRoot(root).render(
   <StrictMode>
     <Game id={id} />

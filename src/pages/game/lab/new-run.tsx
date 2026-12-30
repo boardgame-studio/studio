@@ -6,7 +6,7 @@ import { Card, CardTitle } from '@boardgame-studio/studio-pages/ui/card';
 import { SelectField, SwitchField, TextField } from '@boardgame-studio/studio-pages/ui/field';
 import { Loading, Skeleton } from '@boardgame-studio/studio-pages/ui/state';
 import { MOST_MATCHES, MOST_THREADS } from '../../../shared/work.js';
-import { number } from '../../ui/words.js';
+import { BUSY, number } from '../../ui/words.js';
 import { startTask, useIsRunning } from '../tasks.js';
 
 /** The bot that every game has. */
@@ -148,7 +148,7 @@ export function NewRun() {
           look="main"
           tone="test"
           className="justify-self-start"
-          disabled={!isAmount || isRunning}
+          blocked={isRunning ? BUSY : isAmount ? null : 'Choose how many matches first'}
         >
           <FlaskConical aria-hidden />
           Start the simulation

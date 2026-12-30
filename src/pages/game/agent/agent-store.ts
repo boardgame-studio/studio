@@ -1,6 +1,6 @@
 import type { AgentState } from '../../../shared/work.js';
 import { read, work } from '../bridge.js';
-import { Store } from '../store.js';
+import { Store } from '../../ui/store.js';
 
 /** The conversation with the agent. It goes on while another page shows. */
 export const agent = new Store<AgentState | null>(null);

@@ -10,9 +10,11 @@ import { startFakeRegistry } from '../fake-registry.js';
 import { createFolder } from '../folder.js';
 import {
   buildGame,
+  closeSettings,
   createGame,
   getGameFrame,
   openGame,
+  openSettings,
   problem,
   runInApp,
   startStudio,
@@ -83,7 +85,7 @@ describe('the app', () => {
     await list.getByRole('button', { name: 'New game…' }).click();
     await list.getByRole('button', { name: 'Choose another place' }).click();
     await list.getByLabel('Name').fill('Cave Café');
-    await list.getByLabel('With the AI Design Agent').check();
+    await list.getByLabel('With AIDA, the AI Design Assistant').check();
     const folder = path.join(place, 'cave-cafe');
     await list.getByText(folder).waitFor();
     await list.getByRole('button', { name: 'Create and open' }).click();
@@ -231,9 +233,14 @@ describe('the app', () => {
     const menu = page.getByRole('navigation', { name: 'Pages of Dice' });
     const undo = page.getByRole('button', { name: 'Undo' });
     await undo.waitFor();
-    for (const name of ['Code', 'Builds', 'Simulation Lab', 'AI Design Agent']) {
+    for (const name of ['Code', 'Builds', 'Simulation Lab', 'AIDA']) {
       await menu.getByRole('button', { name }).click();
-      await page.getByRole('heading', { name, exact: true }).waitFor({ state: 'attached' });
+      await page
+        .getByRole('heading', {
+          name: name === 'AIDA' ? 'AIDA AI Design Assistant' : name,
+          exact: true,
+        })
+        .waitFor({ state: 'attached' });
       expect(await undo.isVisible()).toBe(false);
       expect(await page.locator('iframe').isVisible()).toBe(false);
     }
@@ -337,8 +344,10 @@ describe('the app', () => {
     const game = await getGameFrame(page);
     await page.getByRole('button', { name: 'Start the playtest' }).click();
     await game.getByRole('button', { name: /roll/i }).click();
+    // During a match, the top bar belongs to the match. Every other page has the settings.
     const menu = page.getByRole('navigation', { name: 'Pages of Dice' });
     await menu.getByRole('button', { name: 'Settings' }).click();
+    await openSettings(page);
     const form = page.locator('form').filter({ has: page.getByLabel('Upload key') });
     const store = form.getByRole('button', { name: 'Store key' });
     await page.getByLabel('Upload key').fill('something else');
@@ -363,41 +372,64 @@ describe('the app', () => {
     await form.getByText('No key is stored.').waitFor();
     // One that `bgs` has stored in a terminal can move into the app.
     writeFileSync(plain, 'BGS_UPLOAD_KEY=bgs_upload_plain\n');
-    await menu.getByRole('button', { name: 'Playtest' }).click();
-    await menu.getByRole('button', { name: 'Settings' }).click();
+    await closeSettings(page);
+    await openSettings(page);
     await form.getByRole('button', { name: 'Encrypt the stored key' }).click();
     // Said beside the button, not only at the top of the page.
     await form.getByRole('status').getByText('The stored key is encrypted now.').waitFor();
     await form.getByText(/keeps it encrypted/).waitFor();
     expect(readFileSync(plain, 'utf8')).not.toContain('bgs_upload_plain');
     // The match went on behind the settings.
+    await closeSettings(page);
     await menu.getByRole('button', { name: 'Playtest' }).click();
     await page.getByRole('button', { name: 'Undo' }).click();
   });
 
-  it('leads from the menu of a game to another one, and the first goes on', async () => {
+  it('leads from the menu of a game to the same page of another one, and the first goes on', async () => {
     const [first, second] = [createGame(), createGame()];
     const manifest = path.join(second, 'game.json');
     writeFileSync(manifest, readFileSync(manifest, 'utf8').replace('"Dice"', '"Dice of a friend"'));
     const { app, list } = await startStudio([first, second]);
     const page = await openGame({ app, list }, 'Dice');
     await getGameFrame(page);
+    const menu = page.getByRole('navigation', { name: 'Pages of Dice', exact: true });
+    await menu.getByRole('button', { name: 'Builds' }).click();
+    await page.getByRole('separator', { name: 'Edge of the menu' }).dblclick();
+    await menu.getByText('Builds').waitFor({ state: 'hidden' });
     await page.getByRole('button', { name: 'Dice. Choose another game' }).click();
     const other = await waitForGame(app, async () => {
-      await page.getByRole('menuitem', { name: 'Dice of a friend' }).click();
+      await page.getByRole('dialog').getByRole('button', { name: 'Dice of a friend' }).click();
       if (problem !== null) await list.getByRole('button', { name: 'Trust and open' }).click();
     });
-    await getGameFrame(other);
+    // It is on the same page, and its menu is folded too.
+    await other.getByRole('heading', { name: 'Builds', exact: true }).waitFor();
+    const pages = other.getByRole('navigation', { name: 'Pages of Dice of a friend' });
+    expect(await pages.getByText('Builds').isVisible()).toBe(false);
+    await pages.getByRole('button', { name: 'Code' }).click();
     await other.getByRole('button', { name: 'Dice of a friend. Choose another game' }).click();
-    await other.getByRole('menuitem', { name: 'All your projects' }).click();
+    await other.getByRole('button', { name: 'All your projects' }).click();
     await list.getByRole('button', { name: 'Continue Dice', exact: true }).waitFor();
     await list.getByRole('button', { name: 'Continue Dice of a friend' }).waitFor();
+
+    // Also when the other one runs already.
+    await list.getByRole('button', { name: 'Continue Dice of a friend' }).click();
+    await other.getByRole('button', { name: 'Dice of a friend. Choose another game' }).click();
+    await other.getByRole('dialog').getByRole('button', { name: 'Dice', exact: true }).click();
+    await page.getByRole('button', { name: 'Run tests' }).waitFor();
+    await page.getByRole('button', { name: 'Your projects' }).click();
+
+    // The list can be searched, and be a list instead of a board.
+    await list.getByRole('searchbox').fill('friend');
+    await list.getByRole('article').nth(1).waitFor({ state: 'detached' });
+    expect(await list.getByRole('article').count()).toBe(1);
   });
 
   it('shows only the icons of the menu when the designer wants, and remembers it', async () => {
     const page = await openGame(await startStudio([createGame()]), '');
     await getGameFrame(page);
     const menu = page.getByRole('navigation', { name: 'Pages of Dice' });
+    // A window manager can have made the window narrow, where the menu has only icons.
+    await page.setViewportSize({ width: 1360, height: 860 });
     await menu.getByText('Replays').waitFor();
     const edge = page.getByRole('separator', { name: 'Edge of the menu' });
     await edge.dblclick();

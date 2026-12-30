@@ -1,25 +1,18 @@
 import { createHash } from 'node:crypto';
 import path from 'node:path';
-import {
-  app,
-  dialog,
-  session,
-  WebContentsView,
-  type BrowserWindow,
-  type WebContents,
-} from 'electron';
+import { dialog, session, WebContentsView, type BrowserWindow, type WebContents } from 'electron';
 import type { SettingsStore } from '@boardgame-studio/studio-project';
 import type { GameEntry } from '@boardgame-studio/studio-protocol';
 import type { ListedGames } from '../shared/bridge.js';
 import { nameOfGame } from '../shared/name-of-game.js';
 import type { Keys } from './keys.js';
 import type { Account } from './platform/account.js';
-import { PlanAi } from './platform/plan-ai.js';
 import { lockContents, lockSession, PAGES_PATH, readAddress } from './lock.js';
+import type { MenuFile } from './menu-file.js';
 import { listPackages } from './packages.js';
+import { answerProfile } from './profile.js';
 import { answer } from './reply.js';
 import { choosePort, serveGame, type RunningGame } from './serve-game.js';
-import { answerSettings } from './settings.js';
 import type { SoundFile } from './sound-file.js';
 import { answerWork, type Work } from './work.js';
 
@@ -45,10 +38,13 @@ export class GameViews {
   readonly #keys: Keys;
   readonly #account: Account;
   readonly #sound: SoundFile;
+  readonly #menu: MenuFile;
   readonly #onList: () => void;
   readonly #onInstall: (folder: string) => void;
   readonly #onOther: (folder: string) => Promise<void>;
   readonly #readGames: () => readonly GameEntry[];
+  /** The page that a game should show when it opens, by folder. */
+  readonly #pages = new Map<string, string>();
   /** Those that have started, by folder. */
   readonly #open = new Map<string, OpenGame>();
   #shown: OpenGame | null = null;
@@ -64,6 +60,7 @@ export class GameViews {
     keys: Keys,
     account: Account,
     sound: SoundFile,
+    menu: MenuFile,
     {
       onList,
       onInstall,
@@ -81,6 +78,7 @@ export class GameViews {
     this.#keys = keys;
     this.#account = account;
     this.#sound = sound;
+    this.#menu = menu;
     this.#onList = onList;
     this.#onInstall = onInstall;
     this.#onOther = onOther;
@@ -129,7 +127,15 @@ export class GameViews {
     this.#window.contentView.addChildView(open.view);
     this.#fit();
     this.#window.setTitle(`${open.game.name} - Boardgame Studio`);
+    const page = this.#takePage(folder);
+    if (page !== null) open.view.webContents.send('page-asked', page);
     open.view.webContents.focus();
+  }
+
+  #takePage(folder: string): string | null {
+    const page = this.#pages.get(folder) ?? null;
+    this.#pages.delete(folder);
+    return page;
   }
 
   /** Ends a game and its page, unless the designer wants to keep changes that are not saved. */
@@ -239,8 +245,10 @@ export class GameViews {
         .filter((other) => other.folder !== folder && other.problem === null)
         .map((other) => ({ folder: other.folder, name: nameOfGame(other) })),
     }));
-    answer(contents, 'open-other', async (other) => {
-      if (typeof other === 'string') await this.#onOther(other);
+    answer(contents, 'open-other', async (other, page) => {
+      if (typeof other !== 'string') return null;
+      if (typeof page === 'string') this.#pages.set(other, page);
+      await this.#onOther(other);
       return null;
     });
     answer(contents, 'read-packages', () => listPackages(folder));
@@ -254,44 +262,13 @@ export class GameViews {
       await this.#sound.write(choice);
       return null;
     });
-    answerSettings(contents, this.#settings, this.#keys);
-    const account = this.#account;
-    contents.once(
-      'destroyed',
-      account.listen((info) => {
-        if (!contents.isDestroyed()) contents.send('account-changed', info);
-      }),
-    );
-    answer(contents, 'read-account', () => account.describe());
-    answer(contents, 'refresh-account', async () => {
-      await account.signIn.refresh();
-      return account.describe();
-    });
-    answer(contents, 'set-ai', async (wantsAi) => {
-      await account.setAi(wantsAi === true);
-      return account.describe();
-    });
-    answer(contents, 'choose-ai', async (source) => {
-      await account.chooseAi(source === 'plan' ? 'plan' : 'own');
-      return account.describe();
-    });
-    const planAi = new PlanAi(this.#settings, account.signIn);
-    answer(contents, 'read-balance', () => planAi.readBalance());
-    answer(contents, 'sign-in', async () => {
-      await account.signIn.start();
-      // The browser is in front.
-      app.focus({ steal: true });
-      return account.describe();
-    });
-    answer(contents, 'cancel-sign-in', () => {
-      account.signIn.cancel();
+    answer(contents, 'read-menu', () => this.#menu.read());
+    answer(contents, 'write-menu', async (choice) => {
+      await this.#menu.write(choice);
       return null;
     });
-    answer(contents, 'sign-out', async () => {
-      await account.signIn.signOut();
-      return account.describe();
-    });
-    const work = answerWork(contents, folder, this.#settings, this.#keys, account);
+    answerProfile(contents, this.#settings, this.#keys, this.#account);
+    const work = answerWork(contents, folder, this.#settings, this.#keys, this.#account);
     // A reload from the menu. The page asks to stay while it has changes that are not saved.
     contents.on('will-prevent-unload', (event) => {
       const choice = dialog.showMessageBoxSync(this.#window, {
@@ -312,7 +289,9 @@ export class GameViews {
       }
     });
     try {
-      await contents.loadURL(`${origin}${PAGES_PATH}game.html?id=${id}`);
+      const page = this.#takePage(folder);
+      const query = new URLSearchParams({ id, ...(page !== null && { page }) });
+      await contents.loadURL(`${origin}${PAGES_PATH}game.html?${query.toString()}`);
     } catch (error) {
       contents.close();
       await work.stop();
