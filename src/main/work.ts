@@ -23,6 +23,7 @@ import { GameFiles } from './game-files.js';
 import { collectTypes } from './game-types.js';
 import { createReadUploads } from './platform/read-uploads.js';
 import type { Account } from './platform/account.js';
+import { readReports } from './platform/read-reports.js';
 import { PlanAi } from './platform/plan-ai.js';
 import { answer } from './reply.js';
 import { Tasks } from './tasks.js';
@@ -164,6 +165,7 @@ export function answerWork(
   });
 
   handle('readUploads', createReadUploads(folder, settings, account.signIn));
+  handle('readReports', (chosen) => readReports(folder, settings, account.signIn, chosen));
   handle('readTask', () => tasks.last);
   handle('startTask', (value) => {
     tasks.start(requestSchema.parse(value));

@@ -15,6 +15,10 @@ const LONGEST = { signIn: 300_000, answer: 15_000 };
 /** A token is renewed when it ends within this time, in milliseconds. An upload can take a while. */
 const EARLY = 600_000;
 
+/** In bytes. */
+const LARGEST_PICTURE = 1_000_000;
+
+const userSchema = z.object({ picture: z.url() });
 const appSchema = z.object({ issuer: z.url(), clientId: z.string().min(1) });
 const planSchema = z.object({
   name: z.string(),
@@ -36,6 +40,7 @@ const savedSchema = appSchema.extend({
   username: z.string().nullable(),
   /** Missing until the platform has said it. */
   plan: planSchema.nullable().default(null),
+  picture: z.string().startsWith('data:image/').nullable().default(null),
   tokens: z.string(),
 });
 
@@ -66,6 +71,8 @@ export class SignIn {
   #kept: Kept | null | undefined;
   #waiting: AbortController | null = null;
   #renewing: Promise<string | null> | null = null;
+  /** The picture is asked for once, as the app asks for the plan each time the designer returns. */
+  #hasAskedPicture = false;
 
   constructor(
     home: string,
@@ -86,6 +93,7 @@ export class SignIn {
       platform: getPlatformAddress(this.#settings),
       isSignedIn: kept !== null,
       username: kept?.username ?? null,
+      picture: kept?.picture ?? null,
       plan: kept?.plan ?? null,
     };
   }
@@ -104,7 +112,8 @@ export class SignIn {
         await revoke(app, tokens);
         throw new Problem('The sign-in was cancelled.');
       }
-      await this.#save({ ...app, platform, ...account, tokens });
+      await this.#save({ ...app, platform, ...account, picture: null, tokens });
+      void this.#loadPicture(tokens.access);
       return this.describe();
     } finally {
       if (this.#waiting === waiting) this.#waiting = null;
@@ -154,9 +163,22 @@ export class SignIn {
     const account = await askPlatform(kept.platform, 'uploads/me', token, accountSchema);
     const now = this.#read();
     if (!now?.tokens) return;
+    if (!this.#hasAskedPicture) void this.#loadPicture(token);
     const { username, plan } = now;
     if (isDeepStrictEqual({ username, plan }, account)) return;
     await this.#save({ ...now, tokens: now.tokens, ...account });
+  }
+
+  /** Gets the picture that the website shows. Without it, the pages show the first letter. */
+  async #loadPicture(token: string): Promise<void> {
+    this.#hasAskedPicture = true;
+    const before = this.#read();
+    if (before === null) return;
+    const picture = await readPicture(before.issuer, token).catch(() => null);
+    const now = this.#read();
+    // Somebody else can have signed in meanwhile.
+    if (picture === null || !now?.tokens || now.username !== before.username) return;
+    if (now.picture !== picture) await this.#save({ ...now, tokens: now.tokens, picture });
   }
 
   async #findToken(refused?: string): Promise<string | null> {
@@ -326,6 +348,26 @@ async function askTokens(
   }
   const { access_token: access, refresh_token: refresh, expires_in: seconds } = answer.data;
   return { access, refresh, endsAt: Date.now() + seconds * 1000 };
+}
+
+/** Reads the picture as a `data:` address, because the pages of the app load nothing from the internet. */
+async function readPicture(issuer: string, token: string): Promise<string | null> {
+  const known = await ask(`${issuer}/oauth/userinfo`, {
+    headers: { authorization: `Bearer ${token}` },
+  });
+  const answer = userSchema.safeParse(await known.json());
+  if (!known.ok || !answer.success || !isSafe(answer.data.picture)) return null;
+  const address = new URL(answer.data.picture);
+  // Twice as large as on the page, for a sharp screen.
+  if (address.hostname === 'img.clerk.com') address.searchParams.set('width', '72');
+  // The token is not for this address.
+  const response = await ask(address.href, {});
+  const type = response.headers.get('content-type')?.split(';')[0] ?? '';
+  if (!response.ok || !/^image\/(?:png|jpeg|webp|gif)$/.test(type)) return null;
+  if (Number(response.headers.get('content-length') ?? 0) > LARGEST_PICTURE) return null;
+  const bytes = Buffer.from(await response.arrayBuffer());
+  if (bytes.length > LARGEST_PICTURE) return null;
+  return `data:${type};base64,${bytes.toString('base64')}`;
 }
 
 /** Ends the sign-in at the platform too, when it can be reached. */

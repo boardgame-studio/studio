@@ -35,6 +35,8 @@ export type ListAnswer =
       readonly folders: readonly LibraryFolder[];
       /** The folders of the games that run. */
       readonly running: readonly string[];
+      /** The covers of the games by folder, as `data:` addresses. */
+      readonly covers: Readonly<Record<string, string>>;
     }
   | { readonly ok: false; readonly problem: string };
 
@@ -92,6 +94,8 @@ export interface ListBridge extends ProfileBridge {
   createGame(name: string, isGuided: boolean): Promise<CreateAnswer>;
   /** Forgets a folder. Its files stay as they are. */
   removeFolder(folder: string): Promise<Answer>;
+  /** Moves the folder of a game to the trash, and takes it off the list. */
+  trashGame(folder: string): Promise<Answer>;
   /**
    * Shows a game, and starts it first when it does not run. `trust` says that the designer trusts the
    * code of the game, and `asItIs` that they do not want to install packages now.
@@ -116,7 +120,13 @@ export interface ListBridge extends ProfileBridge {
 export interface ListedGames {
   /** The name of the game itself. */
   readonly name: string;
-  readonly others: readonly { readonly folder: string; readonly name: string }[];
+  /** Its cover as a `data:` address, or `null`. */
+  readonly cover: string | null;
+  readonly others: readonly {
+    readonly folder: string;
+    readonly name: string;
+    readonly cover: string | null;
+  }[];
 }
 
 /** For the page around a game. The game itself does not get it. */

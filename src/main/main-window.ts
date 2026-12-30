@@ -4,6 +4,7 @@ import {
   BrowserWindow,
   dialog,
   session,
+  shell,
   type IpcMainInvokeEvent,
   type WebContents,
 } from 'electron';
@@ -24,6 +25,7 @@ import { MenuFile } from './menu-file.js';
 import { checkPackages, installPackages } from './packages.js';
 import { answerWithPage } from './pages.js';
 import { answerProfile } from './profile.js';
+import { readCover } from './covers.js';
 import { readList } from './read-list.js';
 import { findRoot } from './repository.js';
 import { findSandboxProblem } from './sandbox.js';
@@ -140,11 +142,22 @@ export class MainWindow {
   }
 
   #answerList(): void {
-    this.#handle('read-list', (): ListAnswer => ({
-      ok: true,
-      folders: readList(this.#library),
-      running: this.#games.running,
-    }));
+    this.#handle('read-list', async (): Promise<ListAnswer> => {
+      const folders = readList(this.#library);
+      const covers = await Promise.all(
+        folders
+          .flatMap(({ games }) => games)
+          .map(async ({ folder }) => [folder, await readCover(folder)] as const),
+      );
+      return {
+        ok: true,
+        folders,
+        running: this.#games.running,
+        covers: Object.fromEntries(
+          covers.flatMap(([folder, cover]) => (cover === null ? [] : [[folder, cover]])),
+        ),
+      };
+    });
     this.#handle('add-folder', async (): Promise<Answer> => {
       const { filePaths } = await dialog.showOpenDialog(this.window, {
         title: 'Add a game, or a folder with several games',
@@ -173,8 +186,18 @@ export class MainWindow {
       this.#library.add(folder);
       return { ok: true, folder };
     });
-    this.#handle('remove-folder', (_event, folder): Answer => {
+    this.#handle('remove-folder', async (_event, folder): Promise<Answer> => {
+      const listed = readList(this.#library).find((entry) => entry.folder === folder);
+      // Nobody could close a game that is no longer in the list.
+      for (const game of listed?.games ?? []) await this.#close(game.folder);
       if (typeof folder === 'string') this.#library.remove(folder);
+      return { ok: true };
+    });
+    this.#handle('trash-game', async (_event, listed): Promise<Answer> => {
+      const folder = this.#readFolder(listed);
+      await this.#close(folder);
+      await shell.trashItem(folder);
+      this.#library.remove(folder);
       return { ok: true };
     });
     this.#handle('open-game', async (_event, listed, trust, asItIs): Promise<OpenAnswer> => {
@@ -229,6 +252,14 @@ export class MainWindow {
       throw new Problem('This game is no longer in the list.');
     }
     return folder;
+  }
+
+  /** Ends a game before it goes. Throws a `Problem` when the designer keeps it open. */
+  async #close(folder: string): Promise<void> {
+    await this.#games.askAndStop(folder);
+    if (this.#games.running.includes(folder)) {
+      throw new Problem('The game is still open. Save your changes and close it first.');
+    }
   }
 
   /** In the sandbox, a game can do no harm. Without one, the designer must trust its folder. */

@@ -39,8 +39,14 @@ describe('the sign-in', () => {
       isSignedIn: true,
       username: 'ana',
       plan: PLANS.hobby,
+      picture: null,
     };
     expect(await signIn.start()).toEqual(account);
+    // The picture comes after the sign-in, which does not wait for it.
+    const picture = expect.stringMatching(/^data:image\/png;base64,/) as string;
+    await vi.waitFor(() => {
+      expect(signIn.describe()).toEqual({ ...account, picture });
+    });
     const token = await signIn.token();
     expect(platform.access).toContain(token);
 
@@ -54,7 +60,7 @@ describe('the sign-in', () => {
       expect(saved).not.toContain(secret);
     }
     const again = make();
-    expect(again.describe()).toEqual(account);
+    expect(again.describe()).toEqual({ ...account, picture });
     expect(await again.token()).toBe(token);
   });
 
@@ -264,6 +270,7 @@ it('finds what of a game is on the platform', async () => {
   await signIn.start();
   expect(await read()).toEqual({
     page: `${platform.url}/ana/dice`,
+    isReleased: true,
     builds: {},
     results: {
       '0.1.0/there': { page: `${platform.url}/ana/dice/simulation-lab/1`, needsBuild: false },

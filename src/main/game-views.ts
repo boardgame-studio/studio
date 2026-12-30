@@ -5,6 +5,7 @@ import type { SettingsStore } from '@boardgame-studio/studio-project';
 import type { GameEntry } from '@boardgame-studio/studio-protocol';
 import type { ListedGames } from '../shared/bridge.js';
 import { nameOfGame } from '../shared/name-of-game.js';
+import { readCover } from './covers.js';
 import type { Keys } from './keys.js';
 import type { Account } from './platform/account.js';
 import { lockContents, lockSession, PAGES_PATH, readAddress } from './lock.js';
@@ -239,12 +240,22 @@ export class GameViews {
     contents.ipc.handle('show-list', () => {
       if (this.shown === contents) this.#showList();
     });
-    answer(contents, 'read-games', (): ListedGames => ({
-      name: game.name,
-      others: this.#readGames()
-        .filter((other) => other.folder !== folder && other.problem === null)
-        .map((other) => ({ folder: other.folder, name: nameOfGame(other) })),
-    }));
+    answer(contents, 'read-games', async (): Promise<ListedGames> => {
+      const others = this.#readGames().filter(
+        (other) => other.folder !== folder && other.problem === null,
+      );
+      return {
+        name: game.name,
+        cover: await readCover(folder),
+        others: await Promise.all(
+          others.map(async (other) => ({
+            folder: other.folder,
+            name: nameOfGame(other),
+            cover: await readCover(other.folder),
+          })),
+        ),
+      };
+    });
     answer(contents, 'open-other', async (other, page) => {
       if (typeof other !== 'string') return null;
       if (typeof page === 'string') this.#pages.set(other, page);

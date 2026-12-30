@@ -37,6 +37,7 @@ const bridge: ListBridge = {
   choosePlace: () => ipcRenderer.invoke('choose-place'),
   createGame: (name, isGuided) => ipcRenderer.invoke('create-game', name, isGuided),
   removeFolder: (folder) => ipcRenderer.invoke('remove-folder', folder),
+  trashGame: (folder) => ipcRenderer.invoke('trash-game', folder),
   openGame: (folder, trust, asItIs) => ipcRenderer.invoke('open-game', folder, trust, asItIs),
   installPackages: (folder) => ipcRenderer.invoke('install-packages', folder),
   cancelInstall: () => ipcRenderer.invoke('cancel-install'),

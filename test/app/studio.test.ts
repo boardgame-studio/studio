@@ -368,6 +368,7 @@ describe('the app', () => {
     expect(await page.getByLabel('Upload key').inputValue()).toBe('');
     expect(await page.content()).not.toContain('bgs_upload_test');
     await page.getByRole('button', { name: 'Remove key' }).click();
+    await page.getByRole('button', { name: 'Remove it' }).click();
     // The form of the other key says the same.
     await form.getByText('No key is stored.').waitFor();
     // One that `bgs` has stored in a terminal can move into the app.
@@ -420,8 +421,36 @@ describe('the app', () => {
 
     // The list can be searched, and be a list instead of a board.
     await list.getByRole('searchbox').fill('friend');
-    await list.getByRole('article').nth(1).waitFor({ state: 'detached' });
-    expect(await list.getByRole('article').count()).toBe(1);
+    const cards = list.getByRole('button', { name: /^Continue / });
+    await cards.nth(1).waitFor({ state: 'detached' });
+    expect(await cards.count()).toBe(1);
+  });
+
+  it('removes a game from the list, or with its files, after a question', async () => {
+    const [first, second] = [createGame(), createGame()];
+    const manifest = path.join(second, 'game.json');
+    writeFileSync(manifest, readFileSync(manifest, 'utf8').replace('"Dice"', '"Dice of a friend"'));
+    const { app, list } = await startStudio([first, second]);
+    // Not the trash of whoever runs the tests.
+    await app.evaluate(({ shell }) => {
+      shell.trashItem = (file) => {
+        process.getBuiltinModule('fs').rmSync(file, { recursive: true });
+        return Promise.resolve();
+      };
+    });
+    const remove = list.getByRole('button', { name: 'Remove Dice', exact: true });
+    await remove.click();
+    await list.getByRole('button', { name: 'Keep it' }).click();
+    await remove.click();
+    await list.getByRole('button', { name: 'Remove it', exact: true }).click();
+    await remove.waitFor({ state: 'detached' });
+    expect(existsSync(first)).toBe(true);
+
+    await list.getByRole('button', { name: 'Remove Dice of a friend' }).click();
+    await list.getByRole('switch', { name: 'Also move its files to the Trash' }).click();
+    await list.getByRole('button', { name: 'Move it to the Trash' }).click();
+    await list.getByText('No games yet').waitFor();
+    expect(existsSync(second)).toBe(false);
   });
 
   it('shows only the icons of the menu when the designer wants, and remembers it', async () => {

@@ -1,5 +1,5 @@
 import { Button } from '@boardgame-studio/studio-pages/ui/button';
-import { Dialog } from '@boardgame-studio/studio-pages/ui/dialog';
+import { Confirm, Dialog } from '@boardgame-studio/studio-pages/ui/dialog';
 import { State } from '@boardgame-studio/studio-pages/ui/state';
 import { MessagesSquare, Trash2 } from 'lucide-react';
 import { useEffect, useState } from 'react';
@@ -63,18 +63,34 @@ function List({ current, onDone }: { current: string | null; onDone: () => void 
                 {id === current && ', open now'}
               </span>
             </button>
-            <Button
-              size="small"
-              look="ghost"
-              aria-label={`Delete ${title}`}
-              title="Delete it"
-              blocked={id === current ? 'It is open. Start a new conversation first' : null}
-              onClick={() => {
+            <Confirm
+              trigger={
+                <Button
+                  size="small"
+                  look="ghost"
+                  aria-label={`Delete ${title}`}
+                  title="Delete it"
+                  blocked={id === current ? 'It is open. Start a new conversation first' : null}
+                >
+                  <Trash2 aria-hidden />
+                </Button>
+              }
+              title="Delete this conversation?"
+              text={
+                <>
+                  <p className="font-semibold wrap-anywhere">{title}</p>
+                  <p>
+                    Changes in it that you have not accepted go with it. This cannot be undone. Your
+                    game stays as it is.
+                  </p>
+                </>
+              }
+              action="Delete it"
+              cancel="Keep it"
+              onConfirm={() => {
                 read(work.removeConversation(id)).then(load, fail);
               }}
-            >
-              <Trash2 aria-hidden />
-            </Button>
+            />
           </li>
         ))}
       </ul>

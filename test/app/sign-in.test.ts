@@ -65,6 +65,19 @@ it('signs in, uploads without a key, and shows what is on the platform', async (
     expect(await readOpened(studio.app)).toBe(`${platform.url}/ana/dice`);
   });
 
+  // The numbers are there once the game has a release.
+  expect(await menu.getByRole('button', { name: 'Analytics' }).count()).toBe(0);
+  platform.there.builds = [{ ...build, isRelease: true }];
+  await page.evaluate("window.dispatchEvent(new Event('focus'))");
+  await menu.getByRole('button', { name: 'Analytics' }).click();
+  await page.getByText('Build 0.1.0, 2 moves in 1 min').waitFor();
+  await page.getByRole('button', { name: 'Watch' }).click();
+  await vi.waitFor(async () => {
+    expect(await readOpened(studio.app)).toBe(`${platform.url}/play/${'a'.repeat(64)}/replay`);
+  });
+  // The picture of the account, as on the website.
+  await page.locator('button[aria-label="Your account, ana"] img[src^="data:image/png"]').waitFor();
+
   // The build of the result is there now, and then the result too.
   const link = '/ana/dice/simulation-lab/one';
   platform.there.results = [{ version: '0.1.0', startedAt: Date.parse(createdAt), page: link }];

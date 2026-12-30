@@ -31,6 +31,8 @@ export interface AccountInfo {
   readonly isSignedIn: boolean;
   /** `null` when nobody is signed in, or has no username there yet. */
   readonly username: string | null;
+  /** The picture of the account, as a `data:` address. `null` until there is one. */
+  readonly picture: string | null;
   /** As the platform said it last, also without internet. `null` when nobody is signed in. */
   readonly plan: Plan | null;
   /** The designer's own choice, which holds for each plan. */

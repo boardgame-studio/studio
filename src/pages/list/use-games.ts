@@ -7,6 +7,7 @@ export interface GamesState {
   readonly folders: readonly LibraryFolder[] | null;
   /** The folders of the games that run. */
   readonly running: readonly string[];
+  readonly covers: Readonly<Record<string, string>>;
   readonly error: string | null;
   /** The folder of the game that is starting, or `null`. */
   readonly opening: string | null;
@@ -20,6 +21,8 @@ export interface GamesState {
   /** Makes a game, installs its packages and opens it. Gives a problem, or `null`. */
   readonly create: (name: string, isGuided: boolean) => Promise<string | null>;
   readonly remove: (folder: string) => void;
+  /** Moves the folder of a game to the trash. */
+  readonly trash: (folder: string) => void;
   readonly open: (folder: string, how?: { trust?: boolean; asItIs?: boolean }) => void;
   /** Installs the packages of a game, and opens it. */
   readonly install: (folder: string) => void;
@@ -32,6 +35,7 @@ export interface GamesState {
 export function useGames(studio: ListBridge): GamesState {
   const [folders, setFolders] = useState<readonly LibraryFolder[] | null>(null);
   const [running, setRunning] = useState<readonly string[]>([]);
+  const [covers, setCovers] = useState<GamesState['covers']>({});
   const [error, setError] = useState<string | null>(null);
   const [opening, setOpening] = useState<string | null>(null);
   const [asking, setAsking] = useState<string | null>(null);
@@ -44,6 +48,7 @@ export function useGames(studio: ListBridge): GamesState {
     if (answer.ok) {
       setFolders(answer.folders);
       setRunning(answer.running);
+      setCovers(answer.covers);
     } else setError(answer.problem);
   }, [studio]);
   useEffect(() => {
@@ -118,6 +123,7 @@ export function useGames(studio: ListBridge): GamesState {
   return {
     folders,
     running,
+    covers,
     error,
     opening,
     asking,
@@ -126,6 +132,7 @@ export function useGames(studio: ListBridge): GamesState {
     add: () => void change(studio.addFolder()),
     create,
     remove: (folder) => void change(studio.removeFolder(folder)),
+    trash: (folder) => void change(studio.trashGame(folder)),
     open: (folder, { trust, asItIs } = {}) => void open(folder, trust, asItIs),
     install: (folder) => void install(folder),
     cancelInstall: () => void studio.cancelInstall(),

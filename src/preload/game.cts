@@ -27,6 +27,7 @@ const work: WorkBridge = {
   showBuild: (version) => ipcRenderer.invoke('work:showBuild', version),
   removeVersion: (version) => ipcRenderer.invoke('work:removeVersion', version),
   readUploads: () => ipcRenderer.invoke('work:readUploads'),
+  readReports: (chosen) => ipcRenderer.invoke('work:readReports', chosen),
   readTask: () => ipcRenderer.invoke('work:readTask'),
   startTask: (request) => ipcRenderer.invoke('work:startTask', request),
   cancelTask: () => ipcRenderer.invoke('work:cancelTask'),
