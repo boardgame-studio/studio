@@ -109,6 +109,14 @@ export async function startStudio(
   });
   const list = await app.firstWindow();
   list.setDefaultTimeout(20_000);
+  // A tiling desktop makes a window narrow, and then its page is the one of a small screen. It leaves
+  // a window alone whose size is fixed.
+  await app.evaluate(({ BrowserWindow }) => {
+    for (const window of BrowserWindow.getAllWindows()) {
+      window.setResizable(false);
+      window.setSize(1360, 860);
+    }
+  });
   return { app, list, home };
 }
 
