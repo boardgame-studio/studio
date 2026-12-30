@@ -15,33 +15,33 @@ importers:
         specifier: 1.23.0
         version: 1.23.0(zod@4.6.7)
       '@boardgame-studio/sdk':
-        specifier: 0.1.0-next.48
-        version: 0.1.0-next.48
+        specifier: 0.1.0-next.49
+        version: 0.1.0-next.49
       '@boardgame-studio/studio-cli':
-        specifier: 0.1.0-next.48
-        version: 0.1.0-next.48(@types/node@24.19.5)(jiti@2.7.0)(zod@4.6.7)
+        specifier: 0.1.0-next.49
+        version: 0.1.0-next.49(@types/node@24.19.5)(jiti@2.7.0)(zod@4.6.7)
       '@boardgame-studio/studio-project':
-        specifier: 0.1.0-next.48
-        version: 0.1.0-next.48
+        specifier: 0.1.0-next.49
+        version: 0.1.0-next.49
       '@boardgame-studio/studio-protocol':
-        specifier: 0.1.0-next.48
-        version: 0.1.0-next.48
+        specifier: 0.1.0-next.49
+        version: 0.1.0-next.49
       pnpm:
         specifier: 11.29.1
         version: 11.29.1
     devDependencies:
       '@boardgame-studio/renderer-kit-dom':
-        specifier: 0.1.0-next.48
-        version: 0.1.0-next.48
+        specifier: 0.1.0-next.49
+        version: 0.1.0-next.49
       '@boardgame-studio/renderer-protocol':
-        specifier: 0.1.0-next.48
-        version: 0.1.0-next.48
+        specifier: 0.1.0-next.49
+        version: 0.1.0-next.49
       '@boardgame-studio/runtime-batch':
-        specifier: 0.1.0-next.48
-        version: 0.1.0-next.48
+        specifier: 0.1.0-next.49
+        version: 0.1.0-next.49
       '@boardgame-studio/studio-pages':
-        specifier: 0.1.0-next.48
-        version: 0.1.0-next.48(@types/react-dom@19.3.0(@types/react@19.3.4))(@types/react@19.3.4)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+        specifier: 0.1.0-next.49
+        version: 0.1.0-next.49(@types/react-dom@19.3.0(@types/react@19.3.4))(@types/react@19.3.4)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       '@eslint/js':
         specifier: 10.0.1
         version: 10.0.1(eslint@10.17.0(jiti@2.7.0))
@@ -195,56 +195,56 @@ packages:
     resolution: {integrity: sha512-Ba/6lOf3owPUZdMZL2e28M8VRCJ9MTC8Kni0sIdTAneihvp+frPRIuVDBMktmpx2Wpk74ZH7OYQ+SZq+KN58Kg==}
     engines: {node: '>=6.9.0'}
 
-  '@boardgame-studio/core-engine@0.1.0-next.48':
-    resolution: {integrity: sha512-RufqTKHf3XSxXiesWeap32Fn3IoT71F3pF7DTYVxBGqMxraqnDuz82JVpIsOU+RugBPFm5TcBlaEdcL0U3iPnw==}
+  '@boardgame-studio/core-engine@0.1.0-next.49':
+    resolution: {integrity: sha512-t7ARFPBR5ogM8ZghxI7qQHVnSuty/1Zl+gdBdalHBMdMhzg8a9BN/vZc+kY+2jJDgvDU/ZxAWRRSHu+uRfI6Gg==}
     engines: {node: '>=24'}
 
-  '@boardgame-studio/renderer-kit-dom@0.1.0-next.48':
-    resolution: {integrity: sha512-oCLujj8G/2CU8mqMQzil9r90Lc/HKPzxsMhgxdtmuZSUWWJEKxouu8Ab5RFf2Imo2aKsQbvza80EN3h4vxKcyw==}
+  '@boardgame-studio/renderer-kit-dom@0.1.0-next.49':
+    resolution: {integrity: sha512-ZOZXy9vO2Q6iEu6GQ1UVPL7aXN1FR6eDnvUqxfsDuagaYug0Ufsgf6el9ZvqnsoKo6ZEmVuMrpvzeeDdFBQvOw==}
     engines: {node: '>=24'}
 
-  '@boardgame-studio/renderer-protocol@0.1.0-next.48':
-    resolution: {integrity: sha512-cD7XlIHv1UKSfHv6FjkPbcjwhi3n3vuUvDxuHIWDG29uo2ecVHQKGKW1ZKfvR9eX3mJut/KyIhBavLTWnfAB6g==}
+  '@boardgame-studio/renderer-protocol@0.1.0-next.49':
+    resolution: {integrity: sha512-yYGezVGIF1uOyk6K28Z3GnmMg82hNP7j6K64cdTh3+2uaSrlw2HOSUGK81K6msYSZiITNO0wPtY2YjXA0seLcw==}
     engines: {node: '>=24'}
 
-  '@boardgame-studio/runtime-batch@0.1.0-next.48':
-    resolution: {integrity: sha512-XR50YRIrAgfjk5LKF1m5vgjj0Ty97p/FSmXme9UgMO7+TB0kxNW/8B1L/twPbUgXbu9l05Py6vzay5Tj5xvqag==}
+  '@boardgame-studio/runtime-batch@0.1.0-next.49':
+    resolution: {integrity: sha512-Jqg6okVldh5wsL1tyS3IXCSyAwb+JM1CGMNu1qIshkeuuye2JhBtuOlku6Zwb9fIlvBw7MYfYZ1J7dytuer6aw==}
     engines: {node: '>=24'}
 
-  '@boardgame-studio/runtime-headless@0.1.0-next.48':
-    resolution: {integrity: sha512-wfZneNbRGOWQ+7+Hugyj46qdkuEJ2pWEnmM3Q+bdv8Xw3TJT0onvi0DtYW2fvCAoJFHp5UdWi8YKpSL1BBjp5A==}
+  '@boardgame-studio/runtime-headless@0.1.0-next.49':
+    resolution: {integrity: sha512-sH5GzKrAQnbsQqWKGZyLrASTWMhJwBKROfQQnCbOnVvxVQlt/3+/Cf406Y8zV62f/lHAP5i9V8QdsmZ7YBmuzA==}
     engines: {node: '>=24'}
 
-  '@boardgame-studio/runtime-local@0.1.0-next.48':
-    resolution: {integrity: sha512-NwpWwAGKlVug773cTWd7I2AaztjVpio3eK0IHgTd/fGYq3btXZIc6VyM+Um3baNriZ1Wfvjz1kHwCULvpdRV1g==}
+  '@boardgame-studio/runtime-local@0.1.0-next.49':
+    resolution: {integrity: sha512-RqxSDR2YnG1dP4c7uu+C4PoyGkcq5oskTGhfDwyLVn187MpC6e3LmEnUtJ84KMgXUuAfUbK+8bMVxIUJtTJ6lA==}
     engines: {node: '>=24'}
 
-  '@boardgame-studio/runtime-sandbox@0.1.0-next.48':
-    resolution: {integrity: sha512-zUbe4FNOEpXdJRrTk1q+SkXRwWvBdH/oKi+HXJkccy4niyKx7NwFyN/5tNF4Bv9eTR5hp9ED4+33us60ttjCKw==}
+  '@boardgame-studio/runtime-sandbox@0.1.0-next.49':
+    resolution: {integrity: sha512-UlkwiiXEh/BEqWecZTES/kzmTgR8Cv4KHXe1VgP2QrU6E5fzkkr2aIqqpBF1W3j4rrITelf2bAsIY9UwIFSMBw==}
     engines: {node: '>=24'}
 
-  '@boardgame-studio/sdk@0.1.0-next.48':
-    resolution: {integrity: sha512-KZT0jQF6Pjq9PUlyRk3Q7zmyNajxagNeqnxnkLGev5exhSS91FGQdRsWYTWQVPLpJBHO4WhRRoftzJxGVaMbAg==}
+  '@boardgame-studio/sdk@0.1.0-next.49':
+    resolution: {integrity: sha512-C94FH2ijSRJEcOdk9gNlHunBDBZNXbkBi80MhDmK5umGJIk7IDRkfiWNPi8DitVHOh4oDYEp0IFcjzI6nRDxSw==}
     engines: {node: '>=24'}
 
-  '@boardgame-studio/studio-cli@0.1.0-next.48':
-    resolution: {integrity: sha512-rmagyNipEMEDAcq3BNbBU3ZNiKj7VuCDOhve0m1A/tmiQnLOURZ/3DcIz2e6RtxRumzqT5Tp5kbSvAmhzt7hGg==}
+  '@boardgame-studio/studio-cli@0.1.0-next.49':
+    resolution: {integrity: sha512-QxbpXvSMLk1my/nVyGXCUOztYEWq/VoH9A3K9sNvMUf2XnCZgAWdQd/LTjhabXy7BQYA2yigslV+oKFc8u+QWw==}
     engines: {node: '>=24'}
     hasBin: true
 
-  '@boardgame-studio/studio-pages@0.1.0-next.48':
-    resolution: {integrity: sha512-0l+SrIXJ664c6R+64qHnCREYfci7gmoI4ZtTkQHKqnXarKUNOedR4kJJA5QN3duJE2z6WOzBt//cAG5ACcvxCg==}
+  '@boardgame-studio/studio-pages@0.1.0-next.49':
+    resolution: {integrity: sha512-HiOLfFby83xfpJfBYLbltgjSDPJCTcoijyAkYH5kL0n2VW1df6IuO2bSsoqOkKUuSo8Phz6wZVET7Dsb8BVpSQ==}
     engines: {node: '>=24'}
     peerDependencies:
       react: ^19.3.1
       react-dom: ^19.3.1
 
-  '@boardgame-studio/studio-project@0.1.0-next.48':
-    resolution: {integrity: sha512-aaZ96MPd/a00Kihn0UpI2AWmG6ebDAhVzOn9hMnCNU/Puww2GcftGlLPpwcRso/g7Tz2XUE9g76QF2wXBLwHqg==}
+  '@boardgame-studio/studio-project@0.1.0-next.49':
+    resolution: {integrity: sha512-XXC0UGkwO7XwOh8DdLfS7r/brd3Bmlp0ncPIETxyZ7+8yzY8XYqfkcbYmSr6tij4rMFjA2uC81Tphg2Xl9m+sQ==}
     engines: {node: '>=24'}
 
-  '@boardgame-studio/studio-protocol@0.1.0-next.48':
-    resolution: {integrity: sha512-j9mGS+qlz0JPWX69zLrhcy0/JAOKOsbToGQRq7IXFtOxTesfYCsL/+CV6ryDdO/R6L5mA5ux7Ay82+uDC/tKnw==}
+  '@boardgame-studio/studio-protocol@0.1.0-next.49':
+    resolution: {integrity: sha512-XZPysSLhxIYb4MA4opviM7e/SuFgHkfyBEUEfvAoMMi0xVDCWFm/VDw4gHWMMWpw31MbpkOKpS0t+sCDCmHN6A==}
     engines: {node: '>=24'}
 
   '@cacheable/memory@2.2.2':
@@ -2302,56 +2302,56 @@ snapshots:
       '@babel/helper-string-parser': 7.29.20
       '@babel/helper-validator-identifier': 7.29.20
 
-  '@boardgame-studio/core-engine@0.1.0-next.48':
+  '@boardgame-studio/core-engine@0.1.0-next.49':
     dependencies:
-      '@boardgame-studio/sdk': 0.1.0-next.48
+      '@boardgame-studio/sdk': 0.1.0-next.49
 
-  '@boardgame-studio/renderer-kit-dom@0.1.0-next.48':
+  '@boardgame-studio/renderer-kit-dom@0.1.0-next.49':
     dependencies:
-      '@boardgame-studio/renderer-protocol': 0.1.0-next.48
+      '@boardgame-studio/renderer-protocol': 0.1.0-next.49
 
-  '@boardgame-studio/renderer-protocol@0.1.0-next.48':
+  '@boardgame-studio/renderer-protocol@0.1.0-next.49':
     dependencies:
-      '@boardgame-studio/sdk': 0.1.0-next.48
+      '@boardgame-studio/sdk': 0.1.0-next.49
 
-  '@boardgame-studio/runtime-batch@0.1.0-next.48':
+  '@boardgame-studio/runtime-batch@0.1.0-next.49':
     dependencies:
-      '@boardgame-studio/core-engine': 0.1.0-next.48
-      '@boardgame-studio/runtime-headless': 0.1.0-next.48
-      '@boardgame-studio/runtime-sandbox': 0.1.0-next.48
-      '@boardgame-studio/sdk': 0.1.0-next.48
+      '@boardgame-studio/core-engine': 0.1.0-next.49
+      '@boardgame-studio/runtime-headless': 0.1.0-next.49
+      '@boardgame-studio/runtime-sandbox': 0.1.0-next.49
+      '@boardgame-studio/sdk': 0.1.0-next.49
 
-  '@boardgame-studio/runtime-headless@0.1.0-next.48':
+  '@boardgame-studio/runtime-headless@0.1.0-next.49':
     dependencies:
-      '@boardgame-studio/core-engine': 0.1.0-next.48
-      '@boardgame-studio/sdk': 0.1.0-next.48
+      '@boardgame-studio/core-engine': 0.1.0-next.49
+      '@boardgame-studio/sdk': 0.1.0-next.49
 
-  '@boardgame-studio/runtime-local@0.1.0-next.48':
+  '@boardgame-studio/runtime-local@0.1.0-next.49':
     dependencies:
-      '@boardgame-studio/core-engine': 0.1.0-next.48
-      '@boardgame-studio/renderer-protocol': 0.1.0-next.48
-      '@boardgame-studio/sdk': 0.1.0-next.48
+      '@boardgame-studio/core-engine': 0.1.0-next.49
+      '@boardgame-studio/renderer-protocol': 0.1.0-next.49
+      '@boardgame-studio/sdk': 0.1.0-next.49
 
-  '@boardgame-studio/runtime-sandbox@0.1.0-next.48':
+  '@boardgame-studio/runtime-sandbox@0.1.0-next.49':
     dependencies:
-      '@boardgame-studio/core-engine': 0.1.0-next.48
-      '@boardgame-studio/sdk': 0.1.0-next.48
+      '@boardgame-studio/core-engine': 0.1.0-next.49
+      '@boardgame-studio/sdk': 0.1.0-next.49
 
-  '@boardgame-studio/sdk@0.1.0-next.48':
+  '@boardgame-studio/sdk@0.1.0-next.49':
     dependencies:
       zod: 4.6.7
 
-  '@boardgame-studio/studio-cli@0.1.0-next.48(@types/node@24.19.5)(jiti@2.7.0)(zod@4.6.7)':
+  '@boardgame-studio/studio-cli@0.1.0-next.49(@types/node@24.19.5)(jiti@2.7.0)(zod@4.6.7)':
     dependencies:
       '@anthropic-ai/sdk': 1.23.0(zod@4.6.7)
-      '@boardgame-studio/core-engine': 0.1.0-next.48
-      '@boardgame-studio/renderer-protocol': 0.1.0-next.48
-      '@boardgame-studio/runtime-batch': 0.1.0-next.48
-      '@boardgame-studio/runtime-headless': 0.1.0-next.48
-      '@boardgame-studio/runtime-local': 0.1.0-next.48
-      '@boardgame-studio/sdk': 0.1.0-next.48
-      '@boardgame-studio/studio-project': 0.1.0-next.48
-      '@boardgame-studio/studio-protocol': 0.1.0-next.48
+      '@boardgame-studio/core-engine': 0.1.0-next.49
+      '@boardgame-studio/renderer-protocol': 0.1.0-next.49
+      '@boardgame-studio/runtime-batch': 0.1.0-next.49
+      '@boardgame-studio/runtime-headless': 0.1.0-next.49
+      '@boardgame-studio/runtime-local': 0.1.0-next.49
+      '@boardgame-studio/sdk': 0.1.0-next.49
+      '@boardgame-studio/studio-project': 0.1.0-next.49
+      '@boardgame-studio/studio-protocol': 0.1.0-next.49
       vite: 8.4.4(@types/node@24.19.5)(jiti@2.7.0)
     transitivePeerDependencies:
       - '@types/node'
@@ -2368,12 +2368,12 @@ snapshots:
       - yaml
       - zod
 
-  '@boardgame-studio/studio-pages@0.1.0-next.48(@types/react-dom@19.3.0(@types/react@19.3.4))(@types/react@19.3.4)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)':
+  '@boardgame-studio/studio-pages@0.1.0-next.49(@types/react-dom@19.3.0(@types/react@19.3.4))(@types/react@19.3.4)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)':
     dependencies:
-      '@boardgame-studio/core-engine': 0.1.0-next.48
-      '@boardgame-studio/runtime-batch': 0.1.0-next.48
-      '@boardgame-studio/sdk': 0.1.0-next.48
-      '@boardgame-studio/studio-protocol': 0.1.0-next.48
+      '@boardgame-studio/core-engine': 0.1.0-next.49
+      '@boardgame-studio/runtime-batch': 0.1.0-next.49
+      '@boardgame-studio/sdk': 0.1.0-next.49
+      '@boardgame-studio/studio-protocol': 0.1.0-next.49
       '@fontsource-variable/inter': 5.3.2
       '@fontsource-variable/jetbrains-mono': 5.3.1
       '@fontsource-variable/schibsted-grotesk': 5.3.1
@@ -2389,17 +2389,17 @@ snapshots:
       - '@types/react'
       - '@types/react-dom'
 
-  '@boardgame-studio/studio-project@0.1.0-next.48':
+  '@boardgame-studio/studio-project@0.1.0-next.49':
     dependencies:
-      '@boardgame-studio/sdk': 0.1.0-next.48
-      '@boardgame-studio/studio-protocol': 0.1.0-next.48
+      '@boardgame-studio/sdk': 0.1.0-next.49
+      '@boardgame-studio/studio-protocol': 0.1.0-next.49
       semver: 7.8.6
 
-  '@boardgame-studio/studio-protocol@0.1.0-next.48':
+  '@boardgame-studio/studio-protocol@0.1.0-next.49':
     dependencies:
-      '@boardgame-studio/core-engine': 0.1.0-next.48
-      '@boardgame-studio/renderer-protocol': 0.1.0-next.48
-      '@boardgame-studio/sdk': 0.1.0-next.48
+      '@boardgame-studio/core-engine': 0.1.0-next.49
+      '@boardgame-studio/renderer-protocol': 0.1.0-next.49
+      '@boardgame-studio/sdk': 0.1.0-next.49
 
   '@cacheable/memory@2.2.2':
     dependencies:

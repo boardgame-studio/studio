@@ -46,7 +46,8 @@ it('sends the sign-in to the platform, and no key of this computer', async () =>
   vi.stubEnv('ANTHROPIC_API_KEY', 'very-secret');
   const sent = vi.spyOn(globalThis, 'fetch');
   expect(await ask()).toBe('One.');
-  expect(platform.calls.at(-1)).toMatch(/^\/api\/ai\/v1\/messages/);
+  // The picture of the account is asked for at the same time, and can come later.
+  expect(platform.calls).toContainEqual(expect.stringMatching(/^\/api\/ai\/v1\/messages/));
   const [, options] = sent.mock.calls.find(([, given]) => given?.method === 'POST') ?? [];
   const headers = new Headers(options?.headers);
   expect(platform.access).toContain(headers.get('authorization')?.replace('Bearer ', ''));

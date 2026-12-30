@@ -18,6 +18,12 @@ export default defineConfig({
     outDir: path.join(import.meta.dirname, 'dist/pages'),
     emptyOutDir: true,
     target: 'es2024',
-    rolldownOptions: { input: [path.join(root, 'list.html'), path.join(root, 'game.html')] },
+    rolldownOptions: {
+      input: [path.join(root, 'list.html'), path.join(root, 'game.html')],
+      onLog(level, log, handle) {
+        // "use client" in a package is for the server of the website. These pages have no server.
+        if (log.code !== 'MODULE_LEVEL_DIRECTIVE') handle(level, log);
+      },
+    },
   },
 });
