@@ -331,6 +331,21 @@ describe('a result of a simulation', () => {
     await page.getByRole('checkbox').waitFor();
   });
 
+  it('keeps the charts of the game when its build lacks a metric', async () => {
+    const folder = createGame();
+    simulate(folder, 4);
+    const sections = [{ title: 'My charts', show: ['game.newer', 'turns'] }];
+    const json = JSON.stringify({ version: 1, sections, others: false });
+    writeFileSync(path.join(folder, 'analytics.json'), json);
+    const page = await openGame(await startStudio([folder]), '');
+    await getGameFrame(page);
+    await show(page, 'Simulation Lab');
+    await page.getByRole('button', { name: /4 matches/ }).click();
+    await page.getByText('This build does not measure: game.newer.').waitFor();
+    await page.getByRole('heading', { name: 'My charts' }).waitFor();
+    expect(await page.getByRole('heading', { name: 'Wins by seat' }).count()).toBe(0);
+  });
+
   it('gets its name before it starts, and another one later', async () => {
     const folder = createGame();
     const page = await openGame(await startStudio([folder]), '');
