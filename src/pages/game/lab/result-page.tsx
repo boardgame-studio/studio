@@ -6,7 +6,7 @@ import {
 } from '@boardgame-studio/runtime-batch';
 import { useGameApi } from '@boardgame-studio/studio-pages';
 import type { SimulationInfo } from '@boardgame-studio/studio-protocol';
-import { ArrowLeft, ExternalLink, Trash2, Upload } from 'lucide-react';
+import { ArrowLeft, ArrowLeftRight, ExternalLink, Trash2, Upload } from 'lucide-react';
 import { useMemo, type ReactNode } from 'react';
 import { toast } from 'sonner';
 import { Button } from '@boardgame-studio/studio-pages/ui/button';
@@ -18,6 +18,7 @@ import { Loading, Skeleton } from '@boardgame-studio/studio-pages/ui/state';
 import { BUSY, duration, messageOf, number, plural, time } from '../../ui/words.js';
 import type { Uploads } from '../../../shared/work.js';
 import { AskButton } from '../agent/ask.js';
+import { AnalyseButton, askComparison, askResult } from './analyse.js';
 import { studio } from '../bridge.js';
 import { ResultBadge } from '../platform/uploads.js';
 import { useStore } from '../../ui/store.js';
@@ -25,7 +26,7 @@ import { startTask, useIsRunning } from '../tasks.js';
 import { Compared } from './compared.js';
 import { Stopped } from './lab-page.js';
 import { Failures, KeyMatches, useWatch, type OnWatch } from './key-matches.js';
-import { comparisons } from './open-result.js';
+import { comparisons, openResult } from './open-result.js';
 import { PairedCharts, type ChartName } from './paired-charts.js';
 import { ReportCharts } from './report-charts.js';
 import { useResult, type Result } from './use-result.js';
@@ -96,6 +97,9 @@ export function ResultPage({
             </p>
           </div>
           <div className="flex flex-wrap gap-2.5">
+            <AnalyseButton name="this result" question={askResult(info)}>
+              Analyse
+            </AnalyseButton>
             <AskButton
               hasText
               reference={{ kind: 'sim', target: keyOf(info), at: null }}
@@ -170,6 +174,7 @@ export function ResultPage({
           )}
           <Card className="grid gap-4.5">
             <CardTitle>Compare</CardTitle>
+
             <SelectField
               label="Compare this result with"
               className="max-w-120"
@@ -190,6 +195,23 @@ export function ResultPage({
                   : undefined
               }
             />
+            {second !== null && (
+              <div className="flex flex-wrap gap-3">
+                <Button
+                  title="Open the other result, compared with this one"
+                  onClick={() => {
+                    comparisons.set({ ...chosen, [keyOf(second)]: keyOf(info) });
+                    openResult.set(second);
+                  }}
+                >
+                  <ArrowLeftRight aria-hidden />
+                  Switch the order
+                </Button>
+                <AnalyseButton name="this comparison" question={askComparison(info, second)}>
+                  Analyse the comparison
+                </AnalyseButton>
+              </div>
+            )}
             {second !== null && compared === null && (
               <Loading label="Loading the other result…">
                 <Skeleton className="h-60" />

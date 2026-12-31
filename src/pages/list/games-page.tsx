@@ -22,14 +22,16 @@ import { ProjectTools, useListChoice } from '@boardgame-studio/studio-pages/ui/p
 import { Toaster } from '@boardgame-studio/studio-pages/ui/toaster';
 import type { Tone } from '@boardgame-studio/studio-pages/ui/tone';
 import { Dices, FolderPlus, SearchX, Trash2 } from 'lucide-react';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { toast } from 'sonner';
 import type { ListBridge } from '../../shared/bridge.js';
 import { nameOfGame } from '../../shared/name-of-game.js';
 import { ProfileBar } from '../profile/profile-bar.js';
-import { SettingsDialog } from '../profile/settings-dialog.js';
+import { openSettings, SettingsDialog } from '../profile/settings-dialog.js';
+import type { Command } from '../../shared/shortcuts.js';
+import { ShortcutsDialog, toggleShortcuts } from '../ui/shortcuts-dialog.js';
 import { plural } from '../ui/words.js';
-import { NewGame } from './new-game.js';
+import { askNewGame, NewGame } from './new-game.js';
 import { useGames, type GamesState } from './use-games.js';
 
 /** The list of all games of the designer. */
@@ -42,6 +44,7 @@ export function GamesPage({ studio }: { studio: ListBridge }) {
   const waiting = find(unready?.folder);
   const changing = find(installing?.folder);
   const [choice, change] = useListChoice();
+  useEffect(() => studio.onCommand(command), [studio]);
   const games = folders?.flatMap(({ games }) => games) ?? [];
   const describe = (game: GameEntry) => describeProject(game, state.running.includes(game.folder));
   const shown = arrange(games, describe, choice);
@@ -128,10 +131,20 @@ export function GamesPage({ studio }: { studio: ListBridge }) {
         {asked && <TrustDialog game={asked} state={state} />}
         {waiting && <PackagesDialog game={waiting} state={state} />}
         <SettingsDialog />
+        <ShortcutsDialog where="list" onCommand={command} />
         <Toaster />
       </main>
     </>
   );
+}
+
+/** Does what a shortcut says. */
+function command(id: Command): void {
+  // A window above the page has the keys.
+  const isFree = document.querySelector('[role="dialog"]') === null;
+  if (id === 'shortcuts') toggleShortcuts();
+  else if (id === 'studio-settings') openSettings();
+  else if (id === 'new-project' && isFree) askNewGame();
 }
 
 /**

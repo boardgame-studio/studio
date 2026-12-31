@@ -7,8 +7,10 @@ import {
 import { useGameApi } from '@boardgame-studio/studio-pages';
 import type { SimulationInfo } from '@boardgame-studio/studio-protocol';
 import { useCallback, useEffect, useState } from 'react';
+import { toast } from 'sonner';
 import { messageOf } from '../../ui/words.js';
-import { useTask } from '../tasks.js';
+import { task, useTask } from '../tasks.js';
+import { Store, useStore } from '../../ui/store.js';
 import { keyOf } from './words.js';
 
 /** The results in the folder of the game, the newest first. They come again after each task. */
@@ -17,6 +19,7 @@ export function useResults() {
   const [results, setResults] = useState<readonly SimulationInfo[] | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
   const status = useTask('simulate', 'upload-result')?.status;
+  const names = useStore(namings);
   const load = useCallback(
     () =>
       api.simulations.list().then(setResults, (error: unknown) => {
@@ -26,8 +29,34 @@ export function useResults() {
   );
   useEffect(() => {
     if (status !== 'running') void load();
-  }, [load, status]);
+  }, [load, status, names]);
   return { results, problem, load };
+}
+
+/** Grows each time that a new result got its name. */
+const namings = new Store(0);
+/** The last task whose result got its name, by its `id`. */
+let named = 0;
+
+/** Gives a new result the name that the designer chose before it started, on whatever page they are. */
+export function useNaming(): void {
+  const api = useGameApi();
+  const last = useStore(task);
+  useEffect(() => {
+    if (last?.request.kind !== 'simulate' || last.status === 'running' || last.id === named) return;
+    const { result, id } = last;
+    const { title } = last.request;
+    if (title === null || result === null) return;
+    named = id;
+    api.simulations.rename(result, title).then(
+      () => {
+        namings.set(namings.get() + 1);
+      },
+      (error: unknown) => {
+        toast.error(`The result has no name: ${messageOf(error)}`);
+      },
+    );
+  }, [api, last]);
 }
 
 export interface Result {

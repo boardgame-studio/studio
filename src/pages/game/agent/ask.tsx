@@ -2,7 +2,12 @@ import { AidaIcon } from '@boardgame-studio/studio-pages/ui/aida';
 import { Button } from '@boardgame-studio/studio-pages/ui/button';
 import type { AgentFile } from '../../../shared/work.js';
 import { writeReference, type Reference } from '../../../shared/references.js';
+import { toast } from 'sonner';
 import { useHasAi } from '../../profile/account.js';
+import { profile } from '../../profile/bridge.js';
+import { messageOf } from '../../ui/words.js';
+import { read, work } from '../bridge.js';
+import { code } from '../code/code-store.js';
 import { Store } from '../../ui/store.js';
 
 /** The message that the designer writes. It stays while another page shows. */
@@ -20,6 +25,31 @@ export function askAbout(reference: Reference, note = ''): void {
   const before = text.trim() === '' ? '' : `${text.trimEnd()} `;
   draft.set({ text: `${before}${writeReference(reference)}${note} `, files });
   asked.set(asked.get() + 1);
+}
+
+/**
+ * Opens AIDA and sends a question at once. When that cannot be, such as while AIDA works, the question
+ * waits in the message.
+ */
+export async function sendQuestion(question: string): Promise<void> {
+  asked.set(asked.get() + 1);
+  const { text, files } = draft.get();
+  const keep = () => {
+    draft.set({ text: text.trim() === '' ? question : `${text.trimEnd()}\n\n${question}`, files });
+  };
+  try {
+    const [state, known] = await Promise.all([read(work.readAgent()), read(profile.readAccount())]);
+    const isFree = state.status === 'idle' && state.guide === null && known.aiSource !== null;
+    // AIDA works on a copy of the files, so the editor saves first.
+    if (!isFree || !(await code.get().save())) {
+      keep();
+      return;
+    }
+    await read(work.sendToAgent(question, []));
+  } catch (error) {
+    keep();
+    toast.error(messageOf(error));
+  }
 }
 
 /** Beside something that a message can refer to. Without AI, there is nothing. */

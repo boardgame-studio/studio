@@ -8,6 +8,7 @@ import {
   createGame,
   getGameFrame,
   openGame,
+  pressKeys,
   openSettings,
   runBgs,
   startStudio,
@@ -60,6 +61,63 @@ describe('the page Code', () => {
     await page.getByRole('button', { name: 'Load it', exact: true }).click();
     await page.getByText('Saved', { exact: true }).waitFor();
     expect(readFileSync(file, 'utf8')).toBe(original);
+  });
+});
+
+describe('the keyboard', () => {
+  it('leads through the app, and closes a tab but not the Studio', async () => {
+    const folder = createGame();
+    const studio = await startStudio([folder]);
+    const page = await openGame(studio, '');
+    const game = await getGameFrame(page);
+    const press = (keys: string) => pressKeys(studio.app, keys);
+    const heading = (name: string) => page.getByRole('heading', { name, exact: true });
+
+    await press('CmdOrCtrl+3');
+    await heading('Simulation Lab').waitFor();
+    await press('CmdOrCtrl+1');
+    const tab = (path: string) => page.getByRole('button', { name: `Close ${path}`, exact: true });
+    const files = page.getByRole('navigation', { name: 'Files' });
+    await tab('game.json').or(files).first().waitFor();
+    // The editor has the focus, and would take some of the keys itself.
+    await page.locator('.monaco-editor .view-lines').first().click();
+    const tabs = page.getByRole('button', { name: /^Close .+\.\w+$/ });
+    const before = await tabs.count();
+    expect(before).toBeGreaterThan(0);
+    await press('CmdOrCtrl+W');
+    await expect.poll(() => tabs.count()).toBe(before - 1);
+    // Without a tab, nothing closes.
+    await press('CmdOrCtrl+W');
+    await press('CmdOrCtrl+W');
+    expect(
+      await studio.app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows().length),
+    ).toBe(1);
+
+    // Also from inside the game, whose page is not ours.
+    await press('CmdOrCtrl+4');
+    await page.getByRole('button', { name: 'Start the playtest' }).click();
+    await game.getByRole('button').first().focus();
+    await press('CmdOrCtrl+K');
+    const dialog = page.getByRole('dialog', { name: 'Keyboard shortcuts' });
+    await dialog.waitFor();
+    // Without AI there is no page for it.
+    expect(await dialog.getByRole('button', { name: /AIDA/ }).count()).toBe(0);
+    await dialog.getByRole('button', { name: /^Builds/ }).click();
+    await heading('Builds').waitFor();
+    await press('CmdOrCtrl+K');
+    await dialog.waitFor();
+    await press('CmdOrCtrl+K');
+    await dialog.waitFor({ state: 'detached' });
+
+    await press('CmdOrCtrl+B');
+    await page.getByRole('button', { name: 'Open the menu' }).waitFor();
+    await press('CmdOrCtrl+B');
+    await page.getByRole('button', { name: 'Fold the menu' }).waitFor();
+    await press('CmdOrCtrl+Shift+P');
+    await studio.list.getByRole('heading', { name: 'Your projects' }).waitFor();
+    await expect.poll(() => studio.list.evaluate(() => document.hasFocus())).toBe(true);
+    await press('CmdOrCtrl+N');
+    await studio.list.getByRole('dialog', { name: 'New game' }).waitFor();
   });
 });
 
@@ -145,7 +203,7 @@ describe('a result of a simulation', () => {
     await page.getByText('Replay with 0.1.0').waitFor();
     const menu = page.getByRole('navigation', { name: 'Pages of Dice' });
     const current = menu.locator('[aria-current="page"]');
-    expect(await current.textContent()).toBe('Replays');
+    expect(await current.locator('.name').textContent()).toBe('Replays');
     await page.getByRole('button', { name: 'Close replay' }).click();
 
     // The page has the matches of this simulation, and of the others.
@@ -163,7 +221,7 @@ describe('a result of a simulation', () => {
     await replays.getByRole('button', { name: 'Simulations' }).click();
     await replays.getByRole('button', { name: 'Open its result' }).click();
     await page.getByRole('heading', { name: 'Settings' }).waitFor();
-    expect(await current.textContent()).toBe('Simulation Lab');
+    expect(await current.locator('.name').textContent()).toBe('Simulation Lab');
     await page.getByRole('button', { name: 'Give it a name' }).click();
     await page.getByRole('textbox', { name: 'Name of this result' }).fill('Before the new dice');
     await page.keyboard.press('Enter');
@@ -212,6 +270,27 @@ describe('a result of a simulation', () => {
     await page.getByText(/^Move 2:/).waitFor();
   });
 
+  it('gets its name before it starts, and another one later', async () => {
+    const folder = createGame();
+    const page = await openGame(await startStudio([folder]), '');
+    await getGameFrame(page);
+    await show(page, 'Simulation Lab');
+    await page.getByLabel('Name', { exact: true }).fill('Slow dice');
+    await page.getByLabel('Matches', { exact: true }).fill('4');
+    await page.getByRole('button', { name: 'Start the simulation' }).click();
+    // It gets the name also while the designer is somewhere else.
+    await show(page, 'Builds');
+    await show(page, 'Simulation Lab');
+    const row = (name: RegExp) => page.getByRole('listitem').getByRole('button', { name });
+    await row(/^Slow dice/).waitFor();
+    expect(await page.getByLabel('Name', { exact: true }).inputValue()).toBe('');
+    await row(/^Rename Slow dice/).click();
+    const dialog = page.getByRole('dialog', { name: 'Rename this result' });
+    await dialog.getByLabel('Name').fill('Fast dice');
+    await dialog.getByRole('button', { name: 'Save the name' }).click();
+    await row(/^Fast dice/).waitFor();
+  });
+
   it('says why a match cannot be shown again', async () => {
     const folder = createGame();
     simulate(folder, 4);
@@ -256,6 +335,13 @@ describe('a result of a simulation', () => {
     const [left, right] = [await first.boundingBox(), await second.boundingBox()];
     expect(right?.y).toBe(left?.y);
     expect(right?.x).toBeGreaterThan((left?.x ?? 0) + (left?.width ?? 0));
+    // The other result comes first, and then this one again.
+    const turn = page.getByRole('button', { name: 'Switch the order' });
+    await turn.click();
+    await first.getByText(/30 matches/).waitFor();
+    await second.getByText(/12 matches/).waitFor();
+    await turn.click();
+    await first.getByText(/12 matches/).waitFor();
     // The comparison stays while another page is shown.
     await show(page, 'Builds');
     await second.waitFor({ state: 'detached' });
@@ -469,6 +555,38 @@ describe('the page AIDA', () => {
     await page.getByRole('button', { name: 'Play your game' }).click();
     await page.getByRole('button', { name: 'Start the playtest' }).waitFor();
     expect(existsSync(path.join(folder, '.bgs/guide.json'))).toBe(false);
+  });
+
+  it('analyses a result and a comparison with one click', async () => {
+    const folder = createGame();
+    simulate(folder, 4);
+    simulate(folder, 6);
+    const { url, requests } = await startFakeAnthropic([
+      [{ type: 'text', text: 'It is fair.' }],
+      [{ type: 'text', text: 'The second one is longer.' }],
+    ]);
+    const studio = await startStudio(
+      [folder],
+      { ANTHROPIC_BASE_URL: url, ANTHROPIC_API_KEY: 'test' },
+      { hasAi: true },
+    );
+    const page = await openGame(studio, '');
+    await getGameFrame(page);
+    await show(page, 'Simulation Lab');
+    await page.getByRole('button', { name: /, 4 matches/ }).click();
+    await page.getByRole('button', { name: 'Analyse this result with AIDA' }).click();
+    await page.getByText('It is fair.').waitFor();
+    expect(JSON.stringify(requests[0])).toContain('Analyse the simulation');
+    // Its message box stays empty.
+    expect(await page.getByLabel('Your message').inputValue()).toBe('');
+    await show(page, 'Simulation Lab');
+    await page.getByRole('combobox', { name: 'Compare this result with' }).click();
+    await page.getByRole('option', { name: /6 matches/ }).click();
+    await page.getByRole('button', { name: 'Analyse this comparison with AIDA' }).click();
+    await page.getByText('The second one is longer.').waitFor();
+    const last = JSON.stringify(requests.at(-1));
+    expect(last).toContain('Compare the simulations');
+    expect(last.match(/- The simulation /g)?.length).toBeGreaterThanOrEqual(3);
   });
 
   it('talks about the things of the game', async () => {

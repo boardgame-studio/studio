@@ -1,3 +1,4 @@
+import type { Command } from './shortcuts.js';
 import type {
   KeyName,
   LibraryFolder,
@@ -54,6 +55,8 @@ export type CreateAnswer =
 
 /** What every page can do for the designer, whichever game is open. */
 export interface ProfileBridge {
+  /** A shortcut or an entry of the menu of the app: see `shortcuts.ts`. */
+  onCommand(listener: (id: Command) => void): () => void;
   readSettings(): Promise<SettingsAnswer>;
   changeSettings(change: Partial<LocalSettings>): Promise<SettingsAnswer>;
   setKey(name: KeyName, key: string): Promise<SettingsAnswer>;

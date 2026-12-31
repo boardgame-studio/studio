@@ -5,6 +5,7 @@ import { getVersionFolder, Problem, type SettingsStore } from '@boardgame-studio
 import {
   GUIDE_STEPS,
   MOST_FILES,
+  LONGEST_TITLE,
   MOST_MATCHES,
   MOST_THREADS,
   type AgentFile,
@@ -36,6 +37,7 @@ const requestSchema: z.ZodType<TaskRequest> = z.discriminatedUnion('kind', [
   z.object({ kind: z.literal('test') }),
   z.object({
     kind: z.literal('simulate'),
+    title: z.string().trim().min(1).max(LONGEST_TITLE).nullable(),
     matches: z.int().min(1).max(MOST_MATCHES),
     // The IDs of bots. Nothing here can be another option of `bgs`.
     bots: z.array(z.string().regex(/^[^,\s]+$/)).min(1),

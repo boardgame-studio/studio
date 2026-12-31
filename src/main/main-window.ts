@@ -16,6 +16,7 @@ import type {
   OpenAnswer,
   PlaceAnswer,
 } from '../shared/bridge.js';
+import { listenForShortcuts } from './menu.js';
 import { writeGuide } from './agent/guide.js';
 import { createGame, GamesPlace } from './create-game.js';
 import { BACKGROUND, GameViews } from './game-views.js';
@@ -122,6 +123,7 @@ export class MainWindow {
     });
     this.#answerList();
     answerProfile(contents, settings, keys, account);
+    listenForShortcuts(contents);
     void contents.loadURL(`${ORIGIN}/list.html`);
   }
 
