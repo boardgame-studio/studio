@@ -5,7 +5,7 @@ import { Button } from '@boardgame-studio/studio-pages/ui/button';
 import { Card, CardTitle } from '@boardgame-studio/studio-pages/ui/card';
 import { SelectField, SwitchField, TextField } from '@boardgame-studio/studio-pages/ui/field';
 import { Loading, Skeleton } from '@boardgame-studio/studio-pages/ui/state';
-import { MOST_MATCHES, MOST_THREADS } from '../../../shared/work.js';
+import { LONGEST_TITLE, MOST_MATCHES, MOST_THREADS } from '../../../shared/work.js';
 import { BUSY, number } from '../../ui/words.js';
 import { startTask, useIsRunning } from '../tasks.js';
 
@@ -22,6 +22,7 @@ export function NewRun() {
   const isRunning = useIsRunning();
   const [chosen, setChosen] = useState<readonly string[]>([]);
   const [players, setPlayers] = useState<number | null>(null);
+  const [title, setTitle] = useState('');
   const [matches, setMatches] = useState('1000');
   const [seed, setSeed] = useState('');
   const [rotate, setRotate] = useState(true);
@@ -61,12 +62,17 @@ export function NewRun() {
           setProblem(null);
           void startTask({
             kind: 'simulate',
+            title: title.trim() === '' ? null : title.trim(),
             matches: amount,
             bots: seats,
             seed: seed.trim() === '' ? null : seed.trim(),
             rotate,
             threads,
-          }).then(setProblem);
+          }).then((wrong) => {
+            setProblem(wrong);
+            // The next one is about something else.
+            if (wrong === null) setTitle('');
+          });
         }}
       >
         <div className="grid gap-0.5">
@@ -76,6 +82,17 @@ export function NewRun() {
             meanwhile.
           </p>
         </div>
+        <TextField
+          label="Name"
+          className="max-w-120"
+          value={title}
+          maxLength={LONGEST_TITLE}
+          placeholder={seats.map((id) => bots.find((bot) => bot.id === id)?.name ?? id).join(', ')}
+          hint="What you want to find out, such as “Cheaper ships”. You can change it later."
+          onChange={({ target }) => {
+            setTitle(target.value);
+          }}
+        />
         <div className="grid grid-cols-[repeat(auto-fill,minmax(200px,1fr))] gap-4">
           {max > min && (
             <SelectField

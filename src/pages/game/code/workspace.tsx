@@ -123,22 +123,9 @@ export default function Workspace({
     };
   }, [open, files]);
 
-  useEffect(() => {
-    const onKey = (event: KeyboardEvent) => {
-      if (!(event.metaKey || event.ctrlKey) || event.altKey || event.key.toLowerCase() !== 's')
-        return;
-      event.preventDefault();
-      if (!event.repeat) void save();
-    };
-    window.addEventListener('keydown', onKey);
-    return () => {
-      window.removeEventListener('keydown', onKey);
-    };
-  }, [save]);
-
   const unsaved = dirty.size;
   useEffect(() => {
-    codeStore.set({ unsaved, save });
+    codeStore.set({ ...codeStore.get(), unsaved, save });
     void work.setUnsaved(unsaved);
     if (unsaved === 0) return;
     // A reload. The app itself asks before it closes the game.
@@ -190,6 +177,20 @@ export default function Workspace({
     const next = rest[Math.min(at, rest.length - 1)] ?? null;
     setOpen(next);
   };
+  const turnTab = (step: 1 | -1) => {
+    const next = tabs.at((tabs.indexOf(open ?? '') + step) % tabs.length);
+    if (next !== undefined) setOpen(next);
+  };
+  // The keys come from the menu of the app, so they need the tabs as they are now.
+  useEffect(() => {
+    codeStore.set({
+      ...codeStore.get(),
+      closeTab: () => {
+        if (open !== null) closeTab(open);
+      },
+      turnTab,
+    });
+  });
   const showPlace = (path: string, line: number, column: number) => {
     show(path);
     // After the file is in the editor.

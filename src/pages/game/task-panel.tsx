@@ -48,6 +48,7 @@ export function TaskPanel({
     end.current?.scrollIntoView({ block: 'nearest' });
   }, [task.log, task.status]);
   const { name } = NAMES[task.request.kind];
+  const title = task.request.kind === 'simulate' ? task.request.title : null;
   const { page } = task;
   return (
     <section
@@ -61,7 +62,7 @@ export function TaskPanel({
       style={{ '--tone': `var(--${TONES[task.request.kind]})` } as CSSProperties}
     >
       <div className="flex min-h-12 flex-wrap items-center gap-x-3 gap-y-2 px-4 py-1.5 text-[15px]">
-        <span className="font-semibold">{name}</span>
+        <span className="font-semibold wrap-anywhere">{title ?? name}</span>
         <Outcome task={task} />
         <div className="ml-auto flex flex-wrap items-center gap-2">
           {page !== null && (

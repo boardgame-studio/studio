@@ -5,6 +5,7 @@ import type { SettingsStore } from '@boardgame-studio/studio-project';
 import type { GameEntry } from '@boardgame-studio/studio-protocol';
 import type { ListedGames } from '../shared/bridge.js';
 import { nameOfGame } from '../shared/name-of-game.js';
+import { listenForShortcuts } from './menu.js';
 import { readCover } from './covers.js';
 import type { Keys } from './keys.js';
 import type { Account } from './platform/account.js';
@@ -279,6 +280,7 @@ export class GameViews {
       return null;
     });
     answerProfile(contents, this.#settings, this.#keys, this.#account);
+    listenForShortcuts(contents);
     const work = answerWork(contents, folder, this.#settings, this.#keys, this.#account);
     // A reload from the menu. The page asks to stay while it has changes that are not saved.
     contents.on('will-prevent-unload', (event) => {

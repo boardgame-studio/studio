@@ -38,6 +38,7 @@ import {
   GameMenu,
   loadMenu,
   toPage,
+  useIsThere,
   type BuildBefore,
   type PageId,
   type WantedBuild,
@@ -45,6 +46,9 @@ import {
 import { GameSettings } from './settings.js';
 import { account, useHasAi } from '../profile/account.js';
 import { useStore } from '../ui/store.js';
+import { ShortcutsDialog, toggleShortcuts } from '../ui/shortcuts-dialog.js';
+import type { Command } from '../../shared/shortcuts.js';
+import { code } from './code/code-store.js';
 import { ProfileBar } from '../profile/profile-bar.js';
 import { isSettingsOpen, openSettings, SettingsDialog } from '../profile/settings-dialog.js';
 import '../ui/style.css';
@@ -199,6 +203,58 @@ function Game({ id }: { id: string }) {
       }),
     [show],
   );
+  const isThere = useIsThere(shown);
+  /** Does what a shortcut says. */
+  const command = (id: Command) => {
+    const page = toPage(id);
+    if (page !== null) {
+      if (!isThere(page)) return;
+      isSettingsOpen.set(false);
+      show(page);
+      return;
+    }
+    const isCode = shown === 'code' && !recording;
+    switch (id) {
+      case 'shortcuts':
+        toggleShortcuts();
+        break;
+      case 'studio-settings':
+        openSettings();
+        break;
+      case 'projects':
+        void studio.showList();
+        break;
+      // The menu itself knows how to open and fold.
+      case 'choose-project':
+        document.querySelector<HTMLElement>('.menu > .project')?.click();
+        break;
+      case 'fold-menu':
+        document.querySelector<HTMLElement>('.menu > .fold')?.click();
+        break;
+      case 'save':
+        void code.get().save();
+        break;
+      case 'close-tab':
+        if (isCode) code.get().closeTab();
+        break;
+      case 'next-tab':
+      case 'previous-tab':
+        if (isCode) code.get().turnTab(id === 'next-tab' ? 1 : -1);
+        break;
+      default:
+    }
+  };
+  const doCommand = useRef(command);
+  useEffect(() => {
+    doCommand.current = command;
+  });
+  useEffect(
+    () =>
+      studio.onCommand((id) => {
+        doCommand.current(id);
+      }),
+    [],
+  );
   const areSettingsOpen = useStore(isSettingsOpen);
   useEffect(() => {
     // They can have chosen another model there.
@@ -309,6 +365,14 @@ function Game({ id }: { id: string }) {
           codeElement,
         )}
       <SettingsDialog />
+      <ShortcutsDialog
+        where="game"
+        isThere={(id) => {
+          const page = toPage(id);
+          return page === null || isThere(page);
+        }}
+        onCommand={command}
+      />
       <Toaster />
     </>
   );

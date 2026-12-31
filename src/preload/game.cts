@@ -88,6 +88,15 @@ const bridge: GameBridge = {
       ipcRenderer.off('account-changed', receive);
     };
   },
+  onCommand: (listener) => {
+    const receive = (_event: unknown, id: unknown) => {
+      listener(id as never);
+    };
+    ipcRenderer.on('command', receive);
+    return () => {
+      ipcRenderer.off('command', receive);
+    };
+  },
   setAi: (wantsAi) => ipcRenderer.invoke('set-ai', wantsAi),
   chooseAi: (source) => ipcRenderer.invoke('choose-ai', source),
   readBalance: () => ipcRenderer.invoke('read-balance'),

@@ -30,12 +30,17 @@ export interface GameFile {
 
 export type Change = 'patch' | 'minor' | 'major' | 'keep';
 
+/** The longest name of a result, in characters. */
+export const LONGEST_TITLE = 80;
+
 /** What `bgs` or the tests of the game can do for a page. */
 export type TaskRequest =
   | { readonly kind: 'build'; readonly change: Change }
   | { readonly kind: 'test' }
   | {
       readonly kind: 'simulate';
+      /** What the designer calls the result, or `null`. */
+      readonly title: string | null;
       readonly matches: number;
       /** One for each seat. */
       readonly bots: readonly string[];

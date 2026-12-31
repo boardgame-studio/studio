@@ -34,6 +34,7 @@ function startTasks(code: string, upload: Upload = () => Promise.reject(new Erro
 
 const SIMULATE = {
   kind: 'simulate',
+  title: null,
   matches: 10,
   bots: ['easy', 'Random'],
   seed: 'a b',

@@ -16,6 +16,7 @@ import { useTask } from '../tasks.js';
 import type { OnWatch } from './key-matches.js';
 import { NewRun } from './new-run.js';
 import { labBuild, openResult } from './open-result.js';
+import { RenameButton } from './rename-button.js';
 import { ResultPage } from './result-page.js';
 import { useResults } from './use-result.js';
 import { botsText, keyOf, nameOf, versionsOf } from './words.js';
@@ -131,6 +132,7 @@ export function LabPage({ onWatch }: { onWatch: OnWatch }) {
                     {item.failed > 0 && `, ${plural(item.failed, 'failure')}`}, {time(item.savedAt)}
                   </span>
                 </button>
+                <RenameButton info={item} onRenamed={() => void load()} />
                 <AskButton
                   reference={{ kind: 'sim', target: keyOf(item), at: null }}
                   name={`${nameOf(item)}, ${time(item.savedAt)}`}

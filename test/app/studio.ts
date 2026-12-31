@@ -161,3 +161,25 @@ export async function getGameFrame(page: Page): Promise<Frame> {
   if (!frame) throw new Error('The game has no page.');
   return frame;
 }
+
+/**
+ * Presses keys such as `CmdOrCtrl+W` as a keyboard does, on the page that the designer sees. Keys of
+ * Playwright go to the page alone, and never to the app.
+ */
+export async function pressKeys(app: ElectronApplication, keys: string): Promise<void> {
+  await app.evaluate(({ BrowserWindow }, parts) => {
+    const [window] = BrowserWindow.getAllWindows();
+    // The view of an open game lies above the page with the list.
+    const views = window?.contentView.children.filter((view) => view.getVisible()) ?? [];
+    const shown = views.map((view) => ('webContents' in view ? view.webContents : null)).at(-1);
+    const contents = (shown ?? window?.webContents) as Electron.WebContents | undefined;
+    const main = process.platform === 'darwin' ? 'meta' : 'control';
+    const modifiers = parts
+      .slice(0, -1)
+      .map((part) => ({ CmdOrCtrl: main, Ctrl: 'control', Shift: 'shift' })[part] ?? part);
+    const keyCode = parts.at(-1) ?? '';
+    for (const type of ['keyDown', 'keyUp'] as const) {
+      contents?.sendInputEvent({ type, keyCode, modifiers: modifiers as 'meta'[] });
+    }
+  }, keys.split('+'));
+}

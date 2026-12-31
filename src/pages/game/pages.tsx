@@ -18,6 +18,8 @@ import { code } from './code/code-store.js';
 import { account, useHasAi } from '../profile/account.js';
 import { isReleased, useUploads } from './platform/uploads.js';
 import { Store, useStore } from '../ui/store.js';
+import { keysOf } from '../ui/shortcuts-dialog.js';
+import { useNaming } from './lab/use-result.js';
 import { useTask } from './tasks.js';
 
 /** The pages of a game, in the order and with the names and icons of the platform's site. */
@@ -71,6 +73,15 @@ export interface WantedBuild {
   readonly version: string;
 }
 
+/** Says which pages the game has now. */
+export function useIsThere(shown: PageId): (id: PageId) => boolean {
+  const canAsk = useHasAi();
+  // Only a game that others can play has numbers.
+  const isSignedIn = useStore(account)?.isSignedIn === true;
+  const hasNumbers = useStore(isReleased) === true && isSignedIn;
+  return (id) => (id === 'aida' ? canAsk : id === 'analytics' ? hasNumbers || shown === id : true);
+}
+
 /** Leads to the pages of the game. */
 export function GameMenu({
   shown,
@@ -92,15 +103,11 @@ export function GameMenu({
 }) {
   useBuildsOf(wanted, onChosen);
   useBuildOfRecording(recording, buildBefore);
-  const canAsk = useHasAi();
   const notes = useNotes();
   const { name, cover, others } = useGames();
-  // Only a game that others can play has numbers.
   useUploads();
-  const isSignedIn = useStore(account)?.isSignedIn === true;
-  const hasNumbers = useStore(isReleased) === true && isSignedIn;
-  const isThere = (id: PageId) =>
-    id === 'aida' ? canAsk : id === 'analytics' ? hasNumbers || shown === id : true;
+  useNaming();
+  const isThere = useIsThere(shown);
   const { menu, round } = useStore(menuState);
   useEffect(() => {
     // The designer can have folded it in another game.
@@ -145,8 +152,14 @@ export function GameMenu({
       pages={PAGES.filter(({ id }) => isThere(id)).map((page) => ({
         ...page,
         ...notes[page.id],
+        shortcut: keysOf(page.id),
       }))}
       shown={shown}
+      shortcuts={{
+        games: keysOf('choose-project'),
+        all: keysOf('projects'),
+        fold: keysOf('fold-menu'),
+      }}
       linkTo={({ id }, content) => (
         <button
           type="button"
