@@ -1,5 +1,6 @@
 import { app, type WebContents } from 'electron';
 import type { SettingsStore } from '@boardgame-studio/studio-project';
+import { isInBackground } from './background.js';
 import type { Keys } from './keys.js';
 import type { Account } from './platform/account.js';
 import { PlanAi } from './platform/plan-ai.js';
@@ -38,7 +39,7 @@ export function answerProfile(
   answer(contents, 'sign-in', async () => {
     await account.signIn.start();
     // The browser is in front.
-    app.focus({ steal: true });
+    if (!isInBackground) app.focus({ steal: true });
     return account.describe();
   });
   answer(contents, 'cancel-sign-in', () => {

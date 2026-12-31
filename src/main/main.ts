@@ -1,5 +1,6 @@
 import { app, protocol, shell } from 'electron';
 import { Library, SettingsStore } from '@boardgame-studio/studio-project';
+import { isInBackground, prepareBackground } from './background.js';
 import { systemEncryption } from './encryption.js';
 import { Keys } from './keys.js';
 import { APP_SCHEME, MainWindow, prepareListSession } from './main-window.js';
@@ -17,6 +18,8 @@ app.setName('Boardgame Studio');
 // Tests use a folder of their own. The names of players, the trusted folders and the keys are there.
 const home = process.env.STUDIO_APP_HOME;
 if (home !== undefined) app.setPath('userData', home);
+
+prepareBackground();
 
 protocol.registerSchemesAsPrivileged([
   { scheme: APP_SCHEME, privileges: { standard: true, secure: true } },
@@ -41,7 +44,7 @@ if (app.requestSingleInstanceLock()) {
     }
     const { window } = main;
     if (window.isMinimized()) window.restore();
-    window.show();
+    if (!isInBackground) window.show();
   };
 
   app.on('second-instance', show);
