@@ -16,6 +16,7 @@ import type {
   OpenAnswer,
   PlaceAnswer,
 } from '../shared/bridge.js';
+import { isInBackground } from './background.js';
 import { listenForShortcuts } from './menu.js';
 import { writeGuide } from './agent/guide.js';
 import { createGame, GamesPlace } from './create-game.js';
@@ -80,6 +81,7 @@ export class MainWindow {
       title: TITLE,
       icon: ICON,
       backgroundColor: BACKGROUND,
+      show: !isInBackground,
       webPreferences: {
         preload: path.join(import.meta.dirname, '../preload/list.cjs'),
         sandbox: true,

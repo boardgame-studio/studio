@@ -18,6 +18,7 @@
     "format": "eslint . --fix && prettier --write .",
     "test": "vitest run --project node",
     "test:app": "pnpm build && vitest run --project app",
+    "test:app:show": "STUDIO_BACKGROUND=0 pnpm test:app",
     "check": "pnpm typecheck && pnpm lint && pnpm test && pnpm test:app"
   },
   "dependencies": {

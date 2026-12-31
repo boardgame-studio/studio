@@ -73,6 +73,8 @@ function createHome(folders: readonly string[], hasAi = false) {
       ...variables,
       BGS_HOME: home,
       STUDIO_APP_HOME: home,
+      // `pnpm test:app:show` shows the windows.
+      STUDIO_BACKGROUND: process.env.STUDIO_BACKGROUND ?? '1',
       ...(hasAi && { BGS_PLATFORM_URL: platform }),
     },
   };

@@ -52,6 +52,6 @@ The list shows the same games as `bgs studio`. **New game…** makes one from a 
 
 ## Work on it
 
-Run `pnpm check` before a merge. The CI runs the same, but only when somebody starts it. `pnpm test:app` starts the real app, so windows appear for a moment.
+Run `pnpm check` before a merge. The CI runs the same, but only when somebody starts it. `pnpm test:app` starts the real app in the background, so you can go on working. `pnpm test:app:show` shows its windows.
 
 Every change starts with an issue. We do not accept code from outside the project yet, but bug reports and ideas are welcome.
