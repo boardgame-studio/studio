@@ -1,5 +1,5 @@
 import {
-  parseAnalytics,
+  fitAnalytics,
   parseReport,
   type AnalyticsSettings,
   type SimulationReport,
@@ -62,6 +62,8 @@ export function useNaming(): void {
 export interface Result {
   readonly report: SimulationReport;
   readonly analytics: AnalyticsSettings | undefined;
+  /** What `analytics.json` names and this build does not measure: the file can be newer. */
+  readonly missing: readonly string[];
   /** What is wrong with `analytics.json`. */
   readonly problem: string | null;
 }
@@ -78,11 +80,12 @@ export function useResult(info: Pick<SimulationInfo, 'version' | 'name'> | null)
       .read(info)
       .then(({ report: json, analytics: settings }): Result => {
         const report = parseReport(json);
-        if (settings === null) return { report, analytics: undefined, problem: null };
+        if (settings === null) return { report, analytics: undefined, missing: [], problem: null };
         try {
-          return { report, analytics: parseAnalytics(settings, report.metrics), problem: null };
+          const { settings: analytics, missing } = fitAnalytics(settings, report.metrics);
+          return { report, analytics, missing, problem: null };
         } catch (error) {
-          return { report, analytics: undefined, problem: messageOf(error) };
+          return { report, analytics: undefined, missing: [], problem: messageOf(error) };
         }
       })
       .catch(messageOf)

@@ -7,7 +7,7 @@ import {
 import { useGameApi } from '@boardgame-studio/studio-pages';
 import type { SimulationInfo } from '@boardgame-studio/studio-protocol';
 import { ArrowLeft, ArrowLeftRight, ExternalLink, Trash2, Upload } from 'lucide-react';
-import { useMemo, type ReactNode } from 'react';
+import { Fragment, useMemo, type ReactNode } from 'react';
 import { toast } from 'sonner';
 import { Button } from '@boardgame-studio/studio-pages/ui/button';
 import { Card, CardTitle } from '@boardgame-studio/studio-pages/ui/card';
@@ -233,6 +233,7 @@ export function ResultPage({
               <code>analytics.json</code> does not fit, so every chart shows: {result.problem}
             </p>
           )}
+          <Missing names={result.missing} />
           <Charts
             first={result}
             second={compared === null || typeof compared === 'string' ? null : compared}
@@ -254,6 +255,23 @@ const detailOf = (info: SimulationInfo) => {
 };
 
 const pick = ({ version, name }: SimulationInfo) => ({ version, name });
+
+/** Says why charts of `analytics.json` are not there. */
+function Missing({ names }: { names: readonly string[] }) {
+  if (names.length === 0) return null;
+  return (
+    <p className="text-quiet">
+      This build does not measure:{' '}
+      {names.map((name, index) => (
+        <Fragment key={name}>
+          {index > 0 && ', '}
+          <code>{name}</code>
+        </Fragment>
+      ))}
+      .
+    </p>
+  );
+}
 
 /** All charts of a result, or each beside the same one of another result. */
 function Charts({
