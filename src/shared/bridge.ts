@@ -57,6 +57,8 @@ export type CreateAnswer =
 export interface ProfileBridge {
   /** A shortcut or an entry of the menu of the app: see `shortcuts.ts`. */
   onCommand(listener: (id: Command) => void): () => void;
+  /** Calls `listener` when the command key is held down alone, and when that ends. */
+  onCommandKey(listener: (isHeld: boolean) => void): () => void;
   readSettings(): Promise<SettingsAnswer>;
   changeSettings(change: Partial<LocalSettings>): Promise<SettingsAnswer>;
   setKey(name: KeyName, key: string): Promise<SettingsAnswer>;

@@ -4,9 +4,24 @@ import { commandOf, SHORTCUTS, shortcutOf, type Command } from '../shared/shortc
 /**
  * Finds the shortcuts in the keys that are pressed on a page. The menu alone is not enough: the code
  * editor and a game get a key first, and can keep it.
+ * The page also hears when the command key is held alone, to show the keys that go with it.
  */
 export function listenForShortcuts(contents: WebContents): void {
+  let isHeld = false;
+  const hold = (next: boolean) => {
+    if (next === isHeld || contents.isDestroyed()) return;
+    isHeld = next;
+    contents.send('command-key', isHeld);
+  };
+  const commandKey = process.platform === 'darwin' ? 'Meta' : 'Control';
+  // The key goes up in another window, and nobody hears it here.
+  contents.on('blur', () => {
+    hold(false);
+  });
   contents.on('before-input-event', (event, input) => {
+    if (input.key === commandKey) hold(input.type === 'keyDown');
+    // Such as for ⌘C, which needs no help. Shift is a part of some shortcuts.
+    else if (input.type === 'keyDown' && input.key !== 'Shift') hold(false);
     if (input.type !== 'keyDown') return;
     const id = commandOf(input, process.platform === 'darwin');
     if (id === null) return;

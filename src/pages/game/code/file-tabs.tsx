@@ -1,6 +1,5 @@
 import { X } from 'lucide-react';
 import { cn } from '@boardgame-studio/studio-pages/ui/cn';
-import { withKeys } from '../../ui/shortcuts-dialog.js';
 import { Unsaved } from './files.js';
 
 /** The files that are open, above the editor. */
@@ -44,7 +43,7 @@ export function FileTabs({
           <button
             className="mr-1.5 grid size-7 place-items-center rounded text-quiet hover:bg-raised hover:text-ink"
             aria-label={`Close ${path}`}
-            title={path === open ? withKeys('Close', 'close-tab') : 'Close'}
+            title="Close"
             onClick={() => {
               onClose(path);
             }}

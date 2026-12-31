@@ -5,13 +5,11 @@ import { Store, useStore } from './store.js';
 
 const IS_MAC = navigator.platform.startsWith('Mac');
 
-/** The keys of a command, for a hint on what does the same. */
+/** The keys of a command, for what does the same. */
 export const keysOf = (id: Command): Shortcut => {
   const info = shortcutOf(id);
   return { text: textOf(info, IS_MAC), keys: ariaOf(info, IS_MAC) };
 };
-/** A tooltip with its keys, such as `Settings (⌘,)`. */
-export const withKeys = (text: string, id: Command) => `${text} (${keysOf(id).text})`;
 
 export const areShortcutsOpen = new Store(false);
 /** The same keys open and close the window. */

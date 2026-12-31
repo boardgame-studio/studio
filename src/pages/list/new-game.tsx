@@ -6,7 +6,7 @@ import { useState } from 'react';
 import type { ListBridge, PlaceAnswer } from '../../shared/bridge.js';
 import { LONGEST_NAME, toFolderName } from '../../shared/new-game.js';
 import { useHasAi } from '../profile/account.js';
-import { keysOf, withKeys } from '../ui/shortcuts-dialog.js';
+import { keysOf } from '../ui/shortcuts-dialog.js';
 import type { GamesState } from './use-games.js';
 
 const NEW_GAME = 'new-game';
@@ -59,7 +59,6 @@ export function NewGame({ studio, create }: { studio: ListBridge; create: GamesS
           tone="make"
           id={NEW_GAME}
           aria-keyshortcuts={keysOf('new-project').keys}
-          title={withKeys('New game', 'new-project')}
         >
           <Plus aria-hidden />
           New game…

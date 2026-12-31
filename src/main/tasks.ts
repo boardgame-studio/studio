@@ -27,6 +27,7 @@ export function planTask(
       return bgs(
         'simulate',
         '--progress',
+        ...(request.build === null ? [] : [`--build=${request.build}`]),
         `--matches=${request.matches}`,
         `--bots=${request.bots.join(',')}`,
         `--workers=${request.threads}`,

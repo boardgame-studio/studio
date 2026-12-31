@@ -1,12 +1,13 @@
-import { useGameInfo } from '@boardgame-studio/studio-pages';
+import { useBuildChoice, useGameApi, useGameInfo } from '@boardgame-studio/studio-pages';
+import type { BuildPlayers } from '@boardgame-studio/studio-protocol';
 import { FlaskConical } from 'lucide-react';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Button } from '@boardgame-studio/studio-pages/ui/button';
 import { Card, CardTitle } from '@boardgame-studio/studio-pages/ui/card';
 import { SelectField, SwitchField, TextField } from '@boardgame-studio/studio-pages/ui/field';
 import { Loading, Skeleton } from '@boardgame-studio/studio-pages/ui/state';
 import { LONGEST_TITLE, MOST_MATCHES, MOST_THREADS } from '../../../shared/work.js';
-import { BUSY, number } from '../../ui/words.js';
+import { BUSY, messageOf, number, time } from '../../ui/words.js';
 import { startTask, useIsRunning } from '../tasks.js';
 
 /** The bot that every game has. */
@@ -16,9 +17,46 @@ const CORES = Math.min(navigator.hardwareConcurrency, MOST_THREADS);
 /** Leaves two cores free, so that the computer stays quick for other work. */
 const USUAL_THREADS = Math.max(1, CORES - 2);
 
+/** The choice of the files as they are now, which no version can be called. */
+const PRESENT = 'present';
+/** What a game answers whose core cannot play an earlier build. */
+const TOO_OLD =
+  'The core of this game is too old to simulate an earlier build. Update its packages first.';
+
+/** Who can play a build, or why nobody knows. `null` while it loads, and for the present files. */
+function useBuildPlayers(version: string | null): BuildPlayers | string | null {
+  const api = useGameApi();
+  const [found, setFound] = useState<{ version: string; value: BuildPlayers | string } | null>(
+    null,
+  );
+  useEffect(() => {
+    if (version === null) return;
+    let isActive = true;
+    api
+      .describeBuild(version)
+      .catch((error: unknown) => {
+        const message = messageOf(error);
+        return message.includes('does not know this address') ? TOO_OLD : message;
+      })
+      .then((value) => {
+        if (isActive) setFound({ version, value });
+      }, console.error);
+    return () => {
+      isActive = false;
+    };
+  }, [api, version]);
+  return found?.version === version ? found.value : null;
+}
+
 /** Chooses who plays how often, and starts the matches. */
 export function NewRun() {
-  const game = useGameInfo();
+  const present = useGameInfo();
+  const { builds } = useBuildChoice();
+  const [wanted, setWanted] = useState<string | null>(null);
+  // A build can be deleted on another page.
+  const build = builds.some(({ version }) => version === wanted) ? wanted : null;
+  const described = useBuildPlayers(build);
+  const unknown = typeof described === 'string' ? described : null;
   const isRunning = useIsRunning();
   const [chosen, setChosen] = useState<readonly string[]>([]);
   const [players, setPlayers] = useState<number | null>(null);
@@ -28,7 +66,7 @@ export function NewRun() {
   const [rotate, setRotate] = useState(true);
   const [threads, setThreads] = useState(USUAL_THREADS);
   const [problem, setProblem] = useState<string | null>(null);
-  if (!game) {
+  if (!present) {
     return (
       <Card>
         <Loading label="Loading the game…" className="grid gap-4">
@@ -43,13 +81,18 @@ export function NewRun() {
       </Card>
     );
   }
-  const bots = game.bots.some(({ id }) => id === RANDOM.id) ? game.bots : [...game.bots, RANDOM];
-  const { min, max } = game.players;
-  const count = players ?? min;
+  // While a build loads, the form keeps its fields.
+  const game = build !== null && described !== null && unknown === null ? described : present;
+  const { players: range, bots: own } = game as Pick<BuildPlayers, 'players' | 'bots'>;
+  const bots = own.some(({ id }) => id === RANDOM.id) ? own : [...own, RANDOM];
+  const { min, max } = range;
+  const count = Math.min(Math.max(players ?? min, min), max);
   const seats = Array.from(
     { length: count },
-    (_, seat) => chosen[seat] ?? bots[0]?.id ?? RANDOM.id,
+    // Another build can have other bots.
+    (_, seat) => bots.find(({ id }) => id === chosen[seat])?.id ?? bots[0]?.id ?? RANDOM.id,
   );
+  const isUnready = build !== null && (described === null || unknown !== null);
   const amount = Number(matches);
   const isAmount = Number.isInteger(amount) && amount >= 1 && amount <= MOST_MATCHES;
   return (
@@ -58,10 +101,11 @@ export function NewRun() {
         className="grid gap-4"
         onSubmit={(event) => {
           event.preventDefault();
-          if (!isAmount || isRunning) return;
+          if (!isAmount || isRunning || isUnready) return;
           setProblem(null);
           void startTask({
             kind: 'simulate',
+            build,
             title: title.trim() === '' ? null : title.trim(),
             matches: amount,
             bots: seats,
@@ -78,8 +122,10 @@ export function NewRun() {
         <div className="grid gap-0.5">
           <CardTitle>New simulation</CardTitle>
           <p className="text-quiet">
-            It plays your files as they are now, and builds them first. You can go on working
-            meanwhile.
+            {build === null
+              ? 'It plays your files as they are now, and builds them first.'
+              : `It plays the build ${build}, whatever your files are now.`}{' '}
+            You can go on working meanwhile.
           </p>
         </div>
         <TextField
@@ -93,6 +139,24 @@ export function NewRun() {
             setTitle(target.value);
           }}
         />
+        {builds.length > 0 && (
+          <SelectField
+            label="Build"
+            className="max-w-120"
+            value={build ?? PRESENT}
+            onValueChange={(value) => {
+              setWanted(value === PRESENT ? null : value);
+            }}
+            problem={unknown ?? undefined}
+            options={[
+              { value: PRESENT, label: 'Latest (your files as they are now)' },
+              ...builds.map(({ version, builtAt }) => ({
+                value: version,
+                label: `${version}, built ${time(builtAt)}`,
+              })),
+            ]}
+          />
+        )}
         <div className="grid grid-cols-[repeat(auto-fill,minmax(200px,1fr))] gap-4">
           {max > min && (
             <SelectField
@@ -165,7 +229,17 @@ export function NewRun() {
           look="main"
           tone="test"
           className="justify-self-start"
-          blocked={isRunning ? BUSY : isAmount ? null : 'Choose how many matches first'}
+          blocked={
+            isRunning
+              ? BUSY
+              : unknown !== null
+                ? 'Choose another build first'
+                : isUnready
+                  ? 'The build loads'
+                  : isAmount
+                    ? null
+                    : 'Choose how many matches first'
+          }
         >
           <FlaskConical aria-hidden />
           Start the simulation

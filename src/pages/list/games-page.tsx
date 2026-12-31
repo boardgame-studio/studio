@@ -29,6 +29,7 @@ import { nameOfGame } from '../../shared/name-of-game.js';
 import { ProfileBar } from '../profile/profile-bar.js';
 import { openSettings, SettingsDialog } from '../profile/settings-dialog.js';
 import type { Command } from '../../shared/shortcuts.js';
+import { ShortcutHints } from '../ui/shortcut-hints.js';
 import { ShortcutsDialog, toggleShortcuts } from '../ui/shortcuts-dialog.js';
 import { plural } from '../ui/words.js';
 import { askNewGame, NewGame } from './new-game.js';
@@ -132,6 +133,7 @@ export function GamesPage({ studio }: { studio: ListBridge }) {
         {waiting && <PackagesDialog game={waiting} state={state} />}
         <SettingsDialog />
         <ShortcutsDialog where="list" onCommand={command} />
+        <ShortcutHints studio={studio} where="list" />
         <Toaster />
       </main>
     </>

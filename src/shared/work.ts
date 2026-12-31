@@ -39,6 +39,8 @@ export type TaskRequest =
   | { readonly kind: 'test' }
   | {
       readonly kind: 'simulate';
+      /** The version of a build that is there, or `null` for the files as they are now. */
+      readonly build: string | null;
       /** What the designer calls the result, or `null`. */
       readonly title: string | null;
       readonly matches: number;

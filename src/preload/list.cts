@@ -25,6 +25,7 @@ const bridge: ListBridge = {
   refreshAccount: () => ipcRenderer.invoke('refresh-account'),
   onAccount: (listener) => listen('account-changed', listener),
   onCommand: (listener) => listen('command', listener),
+  onCommandKey: (listener) => listen('command-key', listener),
   setAi: (wantsAi) => ipcRenderer.invoke('set-ai', wantsAi),
   chooseAi: (source) => ipcRenderer.invoke('choose-ai', source),
   readBalance: () => ipcRenderer.invoke('read-balance'),

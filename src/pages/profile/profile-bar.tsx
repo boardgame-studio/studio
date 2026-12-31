@@ -2,7 +2,7 @@ import { Button } from '@boardgame-studio/studio-pages/ui/button';
 import { Menu, MenuItem } from '@boardgame-studio/studio-pages/ui/menu';
 import { ExternalLink, LogOut, Settings } from 'lucide-react';
 import { useEffect } from 'react';
-import { keysOf, withKeys } from '../ui/shortcuts-dialog.js';
+import { keysOf } from '../ui/shortcuts-dialog.js';
 import { useStore } from '../ui/store.js';
 import { account, loadAccount, refreshAccount, signOut } from './account.js';
 import { profile } from './bridge.js';
@@ -23,7 +23,7 @@ export function ProfileBar() {
         look="ghost"
         aria-label="Settings"
         aria-keyshortcuts={keysOf('studio-settings').keys}
-        title={withKeys('Settings', 'studio-settings')}
+        title="Settings"
         onClick={openSettings}
       >
         <Settings aria-hidden />

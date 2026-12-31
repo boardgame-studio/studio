@@ -97,6 +97,15 @@ const bridge: GameBridge = {
       ipcRenderer.off('command', receive);
     };
   },
+  onCommandKey: (listener) => {
+    const receive = (_event: unknown, isHeld: unknown) => {
+      listener(isHeld as never);
+    };
+    ipcRenderer.on('command-key', receive);
+    return () => {
+      ipcRenderer.off('command-key', receive);
+    };
+  },
   setAi: (wantsAi) => ipcRenderer.invoke('set-ai', wantsAi),
   chooseAi: (source) => ipcRenderer.invoke('choose-ai', source),
   readBalance: () => ipcRenderer.invoke('read-balance'),
