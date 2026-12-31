@@ -37,6 +37,7 @@ const requestSchema: z.ZodType<TaskRequest> = z.discriminatedUnion('kind', [
   z.object({ kind: z.literal('test') }),
   z.object({
     kind: z.literal('simulate'),
+    build: version.nullable(),
     title: z.string().trim().min(1).max(LONGEST_TITLE).nullable(),
     matches: z.int().min(1).max(MOST_MATCHES),
     // The IDs of bots. Nothing here can be another option of `bgs`.

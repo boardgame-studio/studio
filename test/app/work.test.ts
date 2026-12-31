@@ -7,6 +7,7 @@ import {
   closeSettings,
   createGame,
   getGameFrame,
+  holdCommandKey,
   openGame,
   pressKeys,
   openSettings,
@@ -109,6 +110,19 @@ describe('the keyboard', () => {
     await press('CmdOrCtrl+K');
     await dialog.waitFor({ state: 'detached' });
 
+    // The command key alone shows what goes with it, and another key hides it.
+    const hints = page.getByRole('list', { name: 'Shortcuts' });
+    expect(await page.getByTitle(/⌘|Ctrl/).count()).toBe(0);
+    await holdCommandKey(studio.app, true);
+    await hints.getByText('Your projects').waitFor();
+    expect(await page.locator('.menu .keys').first().isVisible()).toBe(true);
+    await holdCommandKey(studio.app, false);
+    await hints.waitFor({ state: 'detached' });
+    await holdCommandKey(studio.app, true);
+    await hints.waitFor();
+    await press('CmdOrCtrl+2');
+    await hints.waitFor({ state: 'detached' });
+
     await press('CmdOrCtrl+B');
     await page.getByRole('button', { name: 'Open the menu' }).waitFor();
     await press('CmdOrCtrl+B');
@@ -143,6 +157,31 @@ describe('the pages Builds and Simulation Lab', () => {
     await page.getByRole('heading', { name: 'Wins by seat' }).waitFor();
     const results = path.join(folder, '.bgs/0.1.0/simulations');
     expect(listFiles(results)).toEqual([expect.stringMatching(/\.json$/)]);
+    // The build plays again, whatever happened to the files meanwhile.
+    await page.getByRole('button', { name: 'Simulation Lab', exact: true }).last().click();
+    writeFileSync(path.join(folder, 'core/src/rules/index.ts'), 'This is no code.');
+    await page.getByRole('combobox', { name: 'Build' }).click();
+    await page.getByRole('option', { name: /^0\.1\.0/ }).click();
+    await page.getByText('It plays the build 0.1.0').waitFor();
+    // It first has to know who can play this build.
+    const start = page.getByRole('button', { name: 'Start the simulation' });
+    await expect.poll(() => start.getAttribute('aria-disabled')).not.toBe('true');
+    await page.getByLabel('Matches', { exact: true }).fill('20');
+    await start.click();
+    await expect.poll(() => listFiles(results).length, { timeout: 15_000 }).toBe(2);
+
+    const list = page.getByRole('listitem');
+    await expect.poll(() => list.count()).toBe(2);
+    await list
+      .first()
+      .getByRole('button', { name: /^Delete / })
+      .click();
+    await page.getByRole('button', { name: 'Delete it' }).click();
+    await expect.poll(() => listFiles(results).length).toBe(1);
+    await list
+      .first()
+      .getByRole('button', { name: /20 matches/ })
+      .click();
     await page.getByRole('button', { name: 'Delete', exact: true }).click();
     await page.getByRole('button', { name: 'Delete it' }).click();
     await page.getByText('No result yet').waitFor();
@@ -268,6 +307,28 @@ describe('a result of a simulation', () => {
     await show(page, 'Playtest');
     await page.getByRole('button', { name: 'Leave match' }).waitFor();
     await page.getByText(/^Move 2:/).waitFor();
+  });
+
+  it('goes together with others that are selected', async () => {
+    const folder = createGame();
+    simulate(folder, 4);
+    simulate(folder, 5);
+    simulate(folder, 6);
+    const results = path.join(folder, '.bgs/0.1.0/simulations');
+    const page = await openGame(await startStudio([folder]), '');
+    await getGameFrame(page);
+    await show(page, 'Simulation Lab');
+    const row = (matches: number) =>
+      page.getByRole('listitem').filter({ hasText: `${matches} matches` });
+    await row(4).getByRole('checkbox').check();
+    await row(6).getByRole('checkbox').check();
+    await page.getByText('2 selected').waitFor();
+    await page.getByRole('button', { name: 'Delete 2 results' }).click();
+    await page.getByRole('button', { name: 'Delete them' }).click();
+    await expect.poll(() => listFiles(results).length).toBe(1);
+    await row(5).waitFor();
+    await row(4).waitFor({ state: 'detached' });
+    await page.getByRole('checkbox').waitFor();
   });
 
   it('gets its name before it starts, and another one later', async () => {

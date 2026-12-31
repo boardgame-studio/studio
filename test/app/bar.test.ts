@@ -37,3 +37,27 @@ it('keeps the bar above a match at one row, at every width of the window', async
   await third.click();
   await expect.poll(() => third.getAttribute('aria-pressed')).toBe('true');
 });
+
+it('gives a match the full screen, with the bar behind a tongue', async () => {
+  const { app, list } = await startStudio([createGame()]);
+  const page = await waitForGame(app, async () => {
+    await list.getByRole('button', { name: /^Open / }).click();
+    if (problem !== null) await list.getByRole('button', { name: 'Trust and open' }).click();
+  });
+  await getGameFrame(page);
+  await page.setViewportSize({ width: 1360, height: 700 });
+  await page.getByRole('button', { name: 'Start the playtest' }).click();
+  const bar = page.getByRole('banner');
+  const heightOfGame = async () => (await page.locator('.game-space').boundingBox())?.height ?? 0;
+  const before = await heightOfGame();
+  await bar.getByRole('button', { name: 'Full screen' }).click();
+  // The page has the right to it, so this is not only the window.
+  await expect.poll(() => page.evaluate(() => document.fullscreenElement !== null)).toBe(true);
+  await bar.waitFor({ state: 'hidden' });
+  expect(await heightOfGame()).toBeGreaterThan(before);
+  await page.getByRole('button', { name: 'Show the bar' }).click();
+  await bar.getByRole('button', { name: 'Leave full screen' }).click();
+  await expect.poll(() => page.evaluate(() => document.fullscreenElement)).toBeNull();
+  await bar.waitFor();
+  await expect.poll(heightOfGame).toBe(before);
+});

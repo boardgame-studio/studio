@@ -24,7 +24,7 @@ import { ResultBadge } from '../platform/uploads.js';
 import { useStore } from '../../ui/store.js';
 import { startTask, useIsRunning } from '../tasks.js';
 import { Compared } from './compared.js';
-import { Stopped } from './lab-page.js';
+import { GOES, Stopped } from './lab-page.js';
 import { Failures, KeyMatches, useWatch, type OnWatch } from './key-matches.js';
 import { comparisons, openResult } from './open-result.js';
 import { PairedCharts, type ChartName } from './paired-charts.js';
@@ -71,7 +71,7 @@ export function ResultPage({
   const watch = useWatch(info, onWatch);
   const report = result === null || typeof result === 'string' ? null : result.report;
   return (
-    <div className="grid gap-5 px-9 py-8 max-md:px-5 max-md:py-6">
+    <div className="grid gap-5">
       <div className="grid gap-3">
         <button
           type="button"
@@ -139,7 +139,7 @@ export function ResultPage({
                 </Button>
               }
               title="Delete this result?"
-              text="It goes from the folder of your game. This cannot be undone. With its seed, you can play the same matches again."
+              text={`It goes ${GOES}`}
               action="Delete it"
               cancel="Keep it"
               onConfirm={() => {

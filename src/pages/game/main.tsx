@@ -43,9 +43,11 @@ import {
   type PageId,
   type WantedBuild,
 } from './pages.js';
+import { Page } from './page.js';
 import { GameSettings } from './settings.js';
 import { account, useHasAi } from '../profile/account.js';
 import { useStore } from '../ui/store.js';
+import { ShortcutHints } from '../ui/shortcut-hints.js';
 import { ShortcutsDialog, toggleShortcuts } from '../ui/shortcuts-dialog.js';
 import type { Command } from '../../shared/shortcuts.js';
 import { code } from './code/code-store.js';
@@ -271,19 +273,19 @@ function Game({ id }: { id: string }) {
     const pages: Partial<Record<PageId, ReactNode>> = {
       code: <Kept element={codeElement} />,
       builds: (
-        <div className="site">
+        <Page>
           <BuildsPage onPlaytest={playtest} />
-        </div>
+        </Page>
       ),
       'simulation-lab': (
-        <div className="site">
+        <Page>
           <LabPage onWatch={watch} />
-        </div>
+        </Page>
       ),
       analytics: (
-        <div className="site">
+        <Page>
           <AnalyticsPage />
-        </div>
+        </Page>
       ),
       aida: (
         <div className="site h-full">
@@ -372,6 +374,11 @@ function Game({ id }: { id: string }) {
           return page === null || isThere(page);
         }}
         onCommand={command}
+      />
+      <ShortcutHints
+        studio={studio}
+        where="game"
+        isThere={(id) => (shown === 'code' && !recording) || !['save', 'close-tab'].includes(id)}
       />
       <Toaster />
     </>

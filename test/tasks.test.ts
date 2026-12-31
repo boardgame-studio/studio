@@ -34,6 +34,7 @@ function startTasks(code: string, upload: Upload = () => Promise.reject(new Erro
 
 const SIMULATE = {
   kind: 'simulate',
+  build: null,
   title: null,
   matches: 10,
   bots: ['easy', 'Random'],
@@ -56,6 +57,7 @@ describe('what bgs does for a page', () => {
       '--seed=a b',
       '--no-rotate',
     ]);
+    expect(planTask(folder, { ...SIMULATE, build: '0.2.0' }).args[3]).toBe('--build=0.2.0');
     expect(planTask(folder, { kind: 'build', change: 'minor' }).args[1]).toBe('build');
   });
 

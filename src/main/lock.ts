@@ -30,9 +30,9 @@ export function mayLoad(url: string, from: string, origin: string): boolean {
 export async function lockSession(session: Session, origin: string): Promise<void> {
   const { port } = new URL(origin);
   const frames = `http://*.localhost:${port}`;
-  /** The page of the app may use the clipboard, for its editor. The game may do nothing. */
+  /** The page of the app may use the clipboard, for its editor, and the full screen. The game may do nothing. */
   const isAllowed = (permission: string, from: string) =>
-    ['clipboard-read', 'clipboard-sanitized-write'].includes(permission) &&
+    ['clipboard-read', 'clipboard-sanitized-write', 'fullscreen'].includes(permission) &&
     readAddress(from, origin) === 'studio';
   session.setPermissionRequestHandler((_contents, permission, answer, { requestingUrl }) => {
     answer(isAllowed(permission, requestingUrl));

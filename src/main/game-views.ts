@@ -5,6 +5,7 @@ import type { SettingsStore } from '@boardgame-studio/studio-project';
 import type { GameEntry } from '@boardgame-studio/studio-protocol';
 import type { ListedGames } from '../shared/bridge.js';
 import { nameOfGame } from '../shared/name-of-game.js';
+import { isInBackground } from './background.js';
 import { listenForShortcuts } from './menu.js';
 import { readCover } from './covers.js';
 import type { Keys } from './keys.js';
@@ -233,6 +234,8 @@ export class GameViews {
         sandbox: true,
         contextIsolation: true,
         nodeIntegration: false,
+        // A test asks for the full screen too, and must not take that of the designer.
+        disableHtmlFullscreenWindowResize: isInBackground,
       },
     });
     view.setBackgroundColor(BACKGROUND);
