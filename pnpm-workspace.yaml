@@ -5,3 +5,9 @@ engineStrict: true
 saveExact: true
 allowBuilds:
   electron: true
+
+# Repaired versions of packages that others pin (`pnpm audit`). Remove a line when its parent has moved on.
+overrides:
+  # Only `zod/v3` is used there, which zod 4 still has.
+  '@anthropic-ai/sandbox-runtime>zod': 4.6.7
+  'monaco-editor>dompurify': 3.5.2
