@@ -1,8 +1,8 @@
-import { Button } from '@boardgame-studio/studio-pages/ui/button';
-import { Confirm, Dialog } from '@boardgame-studio/studio-pages/ui/dialog';
-import { DeleteSelected, SelectBar, SelectBox } from '@boardgame-studio/studio-pages/ui/select-box';
-import { useSelection } from '@boardgame-studio/studio-pages/ui/selection';
-import { State } from '@boardgame-studio/studio-pages/ui/state';
+import { Button } from '@boardgame-studio/design-system/button';
+import { Confirm, Dialog } from '@boardgame-studio/design-system/dialog';
+import { DeleteSelected, SelectBar, SelectBox } from '@boardgame-studio/design-system/select-box';
+import { useSelection } from '@boardgame-studio/design-system/selection';
+import { State } from '@boardgame-studio/design-system/state';
 import { MessagesSquare, Trash2 } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { toast } from 'sonner';

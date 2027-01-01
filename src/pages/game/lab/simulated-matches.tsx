@@ -1,9 +1,9 @@
 import type { SimulationInfo } from '@boardgame-studio/studio-protocol';
 import { ChartColumn, FlaskConical } from 'lucide-react';
-import { Button } from '@boardgame-studio/studio-pages/ui/button';
-import { Card } from '@boardgame-studio/studio-pages/ui/card';
-import { SelectField } from '@boardgame-studio/studio-pages/ui/field';
-import { Loading, Skeleton, State } from '@boardgame-studio/studio-pages/ui/state';
+import { Button } from '@boardgame-studio/design-system/button';
+import { Card } from '@boardgame-studio/design-system/card';
+import { SelectField } from '@boardgame-studio/design-system/field';
+import { Loading, Skeleton, State } from '@boardgame-studio/design-system/state';
 import { plural, time } from '../../ui/words.js';
 import { useStore } from '../../ui/store.js';
 import { Failures, KeyMatches, useWatch, type OnWatch } from './key-matches.js';

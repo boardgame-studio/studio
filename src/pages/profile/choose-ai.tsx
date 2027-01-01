@@ -1,6 +1,6 @@
 import { toast } from 'sonner';
-import { Button } from '@boardgame-studio/studio-pages/ui/button';
-import { Card } from '@boardgame-studio/studio-pages/ui/card';
+import { Button } from '@boardgame-studio/design-system/button';
+import { Card } from '@boardgame-studio/design-system/card';
 import type { AiSource } from '../../shared/account.js';
 import { messageOf } from '../ui/words.js';
 import { profile, read } from './bridge.js';

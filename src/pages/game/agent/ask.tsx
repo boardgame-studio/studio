@@ -1,5 +1,5 @@
-import { AidaIcon } from '@boardgame-studio/studio-pages/ui/aida';
-import { Button } from '@boardgame-studio/studio-pages/ui/button';
+import { AidaIcon } from '@boardgame-studio/design-system/aida';
+import { Button } from '@boardgame-studio/design-system/button';
 import type { AgentFile } from '../../../shared/work.js';
 import { writeReference, type Reference } from '../../../shared/references.js';
 import { toast } from 'sonner';

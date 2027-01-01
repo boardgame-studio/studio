@@ -2,7 +2,7 @@ import type { SimulationReport } from '@boardgame-studio/runtime-batch';
 import type { SimulationInfo } from '@boardgame-studio/studio-protocol';
 import { ArrowDown, ArrowUp } from 'lucide-react';
 import { useMemo } from 'react';
-import { Badge } from '@boardgame-studio/studio-pages/ui/badge';
+import { Badge } from '@boardgame-studio/design-system/badge';
 import { number } from '../../ui/words.js';
 import { comparableOf, compare, type ComparedRow as Row } from './compare.js';
 import { botsText } from './words.js';

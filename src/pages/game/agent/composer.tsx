@@ -9,8 +9,8 @@ import {
   type ReactNode,
 } from 'react';
 import { toast } from 'sonner';
-import { Button } from '@boardgame-studio/studio-pages/ui/button';
-import { cn } from '@boardgame-studio/studio-pages/ui/cn';
+import { Button } from '@boardgame-studio/design-system/button';
+import { cn } from '@boardgame-studio/design-system/cn';
 import { MOST_FILES } from '../../../shared/work.js';
 import { messageOf, plural } from '../../ui/words.js';
 import { read, work } from '../bridge.js';

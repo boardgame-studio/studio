@@ -1,9 +1,9 @@
 import { Check, CircleX, LoaderCircle, X } from 'lucide-react';
 import { useEffect, useRef, type CSSProperties, type ReactNode } from 'react';
-import type { Tone } from '@boardgame-studio/studio-pages/ui/tone';
+import type { Tone } from '@boardgame-studio/design-system/tone';
 import type { Task } from '../../shared/work.js';
-import { Button } from '@boardgame-studio/studio-pages/ui/button';
-import { cn } from '@boardgame-studio/studio-pages/ui/cn';
+import { Button } from '@boardgame-studio/design-system/button';
+import { cn } from '@boardgame-studio/design-system/cn';
 import { studio } from './bridge.js';
 import { cancelTask, task as store } from './tasks.js';
 import { ThreadBars } from './thread-bars.js';

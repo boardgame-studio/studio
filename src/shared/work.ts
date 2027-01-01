@@ -1,7 +1,8 @@
 // What the pages Code, Builds, Simulation Lab and AIDA ask of the main process.
 
-import type { BuildNames, Chosen } from '@boardgame-studio/studio-pages/ui/analytics';
-import type { GameReports } from '@boardgame-studio/studio-pages/ui/reports';
+import type { BuildNames, Chosen } from '@boardgame-studio/design-system/analytics';
+import type { GameReports } from '@boardgame-studio/design-system/reports';
+import type { ViewSection } from '@boardgame-studio/runtime-batch';
 import type { SimulationProgress } from '@boardgame-studio/studio-protocol';
 
 /** The most matches of one simulation. The core allows no more. */
@@ -212,7 +213,7 @@ export interface Uploads {
 }
 
 /** The numbers of a game on the platform, with the names of its builds by their numbers there. */
-export type PlatformReports = GameReports & { readonly names: BuildNames };
+export type PlatformReports = GameReports<ViewSection> & { readonly names: BuildNames };
 
 export interface WorkBridge {
   listFiles(): Promise<Reply<readonly GameFile[]>>;

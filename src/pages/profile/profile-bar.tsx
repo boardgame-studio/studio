@@ -1,5 +1,5 @@
-import { Button } from '@boardgame-studio/studio-pages/ui/button';
-import { Menu, MenuItem } from '@boardgame-studio/studio-pages/ui/menu';
+import { Button } from '@boardgame-studio/design-system/button';
+import { Menu, MenuItem } from '@boardgame-studio/design-system/menu';
 import { ExternalLink, LogOut, Settings } from 'lucide-react';
 import { useEffect } from 'react';
 import { keysOf } from '../ui/shortcuts-dialog.js';

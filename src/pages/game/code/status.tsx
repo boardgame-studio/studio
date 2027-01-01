@@ -1,8 +1,8 @@
 import { Check, LoaderCircle, TriangleAlert } from 'lucide-react';
 import { plural } from '../../ui/words.js';
-import { Button } from '@boardgame-studio/studio-pages/ui/button';
-import { cn } from '@boardgame-studio/studio-pages/ui/cn';
-import { Confirm } from '@boardgame-studio/studio-pages/ui/dialog';
+import { Button } from '@boardgame-studio/design-system/button';
+import { cn } from '@boardgame-studio/design-system/cn';
+import { Confirm } from '@boardgame-studio/design-system/dialog';
 import type { Status } from './use-code.js';
 
 /** Whether the code is saved, and what to do when it could not be. */

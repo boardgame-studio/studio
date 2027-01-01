@@ -1,5 +1,5 @@
 import { SettingsView, type SettingsApi } from '@boardgame-studio/studio-pages';
-import { Dialog } from '@boardgame-studio/studio-pages/ui/dialog';
+import { Dialog } from '@boardgame-studio/design-system/dialog';
 import type { SettingsAnswer } from '../../shared/bridge.js';
 import { Store, useStore } from '../ui/store.js';
 import { AccountCard } from './account-card.js';

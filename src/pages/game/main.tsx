@@ -19,8 +19,8 @@ import {
 } from 'react';
 import { createPortal } from 'react-dom';
 import { createRoot } from 'react-dom/client';
-import { Loading, Skeleton } from '@boardgame-studio/studio-pages/ui/state';
-import { Toaster } from '@boardgame-studio/studio-pages/ui/toaster';
+import { Loading, Skeleton } from '@boardgame-studio/design-system/state';
+import { Toaster } from '@boardgame-studio/design-system/toaster';
 import { AgentPage } from './agent/agent-page.js';
 import { agent, refreshAgent } from './agent/agent-store.js';
 import { AnalyticsPage } from './analytics-page.js';

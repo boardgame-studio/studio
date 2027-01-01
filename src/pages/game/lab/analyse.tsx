@@ -1,5 +1,5 @@
-import { AidaIcon } from '@boardgame-studio/studio-pages/ui/aida';
-import { Button } from '@boardgame-studio/studio-pages/ui/button';
+import { AidaIcon } from '@boardgame-studio/design-system/aida';
+import { Button } from '@boardgame-studio/design-system/button';
 import type { SimulationInfo } from '@boardgame-studio/studio-protocol';
 import type { ReactNode } from 'react';
 import { writeReference } from '../../../shared/references.js';

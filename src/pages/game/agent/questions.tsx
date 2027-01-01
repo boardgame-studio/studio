@@ -1,7 +1,7 @@
 import { useEffect, useId, useRef, useState } from 'react';
-import { Button } from '@boardgame-studio/studio-pages/ui/button';
-import { Card } from '@boardgame-studio/studio-pages/ui/card';
-import { cn } from '@boardgame-studio/studio-pages/ui/cn';
+import { Button } from '@boardgame-studio/design-system/button';
+import { Card } from '@boardgame-studio/design-system/card';
+import { cn } from '@boardgame-studio/design-system/cn';
 import { number } from '../../ui/words.js';
 import type { DesignQuestion } from '../../../shared/work.js';
 import { work } from '../bridge.js';

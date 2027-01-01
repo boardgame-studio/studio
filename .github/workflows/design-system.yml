@@ -1,0 +1,42 @@
+name: Release the design system
+
+# A tag such as design-system-v0.2.0 makes a release with one built file, which the core and the
+# website install.
+on:
+  push:
+    tags: ['design-system-v*']
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    if: github.repository == 'boardgame-studio/studio'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: packages/design-system
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - name: The tag names the version of the package
+        run: test "$GITHUB_REF_NAME" = "design-system-v$(node -p 'require("./package.json").version')"
+      - run: pnpm install --frozen-lockfile --filter @boardgame-studio/design-system
+      - run: pnpm exec playwright install --only-shell chromium
+      - run: pnpm build && pnpm typecheck && pnpm test && pnpm test:browser
+      - run: pnpm pack --out design-system.tgz
+      # Never "the latest release": that is for the app.
+      - run: >-
+          gh release create "$GITHUB_REF_NAME" design-system.tgz --verify-tag --latest=false
+          --prerelease=${{ contains(github.ref_name, '-next.') }}
+          --title "Design system ${GITHUB_REF_NAME#design-system-v}"
+          --notes "The shared look and parts, built. See packages/design-system."
+        env:
+          GH_TOKEN: ${{ github.token }}

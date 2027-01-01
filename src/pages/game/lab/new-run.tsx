@@ -2,10 +2,10 @@ import { useBuildChoice, useGameApi, useGameInfo } from '@boardgame-studio/studi
 import type { BuildPlayers } from '@boardgame-studio/studio-protocol';
 import { FlaskConical } from 'lucide-react';
 import { useEffect, useState } from 'react';
-import { Button } from '@boardgame-studio/studio-pages/ui/button';
-import { Card, CardTitle } from '@boardgame-studio/studio-pages/ui/card';
-import { SelectField, SwitchField, TextField } from '@boardgame-studio/studio-pages/ui/field';
-import { Loading, Skeleton } from '@boardgame-studio/studio-pages/ui/state';
+import { Button } from '@boardgame-studio/design-system/button';
+import { Card, CardTitle } from '@boardgame-studio/design-system/card';
+import { SelectField, SwitchField, TextField } from '@boardgame-studio/design-system/field';
+import { Loading, Skeleton } from '@boardgame-studio/design-system/state';
 import { LONGEST_TITLE, MOST_MATCHES, MOST_THREADS } from '../../../shared/work.js';
 import { BUSY, messageOf, number, time } from '../../ui/words.js';
 import { startTask, useIsRunning } from '../tasks.js';

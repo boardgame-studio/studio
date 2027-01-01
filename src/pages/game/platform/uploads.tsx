@@ -1,4 +1,4 @@
-import { Badge } from '@boardgame-studio/studio-pages/ui/badge';
+import { Badge } from '@boardgame-studio/design-system/badge';
 import { CloudCheck, CloudOff, Rocket } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import type { Uploads } from '../../../shared/work.js';

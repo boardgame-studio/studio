@@ -1,4 +1,4 @@
-import { Dialog } from '@boardgame-studio/studio-pages/ui/dialog';
+import { Dialog } from '@boardgame-studio/design-system/dialog';
 import type { Shortcut } from '@boardgame-studio/studio-pages';
 import { ariaOf, SHORTCUTS, shortcutOf, textOf, type Command } from '../../shared/shortcuts.js';
 import { Store, useStore } from './store.js';

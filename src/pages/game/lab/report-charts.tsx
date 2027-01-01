@@ -4,7 +4,7 @@ import {
   type ViewCard,
   type ViewSection,
 } from '@boardgame-studio/runtime-batch';
-import { Card, CardTitle } from '@boardgame-studio/studio-pages/ui/card';
+import { Card, CardTitle } from '@boardgame-studio/design-system/card';
 import { ChartTips } from './chart-tips.js';
 import './report-charts.css';
 
