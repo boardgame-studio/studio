@@ -10,17 +10,17 @@ import {
   Search,
   TestTubeDiagonal,
 } from 'lucide-react';
-import { AidaIcon } from '@boardgame-studio/studio-pages/ui/aida';
+import { AidaIcon } from '@boardgame-studio/design-system/aida';
 import { getGameApi, API_PATH, type BuildInfo } from '@boardgame-studio/studio-protocol';
 import { request } from '@boardgame-studio/studio-pages';
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { toast } from 'sonner';
 import type { Editor } from '../../../shared/work.js';
-import { Button } from '@boardgame-studio/studio-pages/ui/button';
-import { cn } from '@boardgame-studio/studio-pages/ui/cn';
-import { Confirm } from '@boardgame-studio/studio-pages/ui/dialog';
-import { Menu, MenuItem } from '@boardgame-studio/studio-pages/ui/menu';
-import { Loading, Skeleton } from '@boardgame-studio/studio-pages/ui/state';
+import { Button } from '@boardgame-studio/design-system/button';
+import { cn } from '@boardgame-studio/design-system/cn';
+import { Confirm } from '@boardgame-studio/design-system/dialog';
+import { Menu, MenuItem } from '@boardgame-studio/design-system/menu';
+import { Loading, Skeleton } from '@boardgame-studio/design-system/state';
 import { BUSY, messageOf, plural } from '../../ui/words.js';
 import { askAbout } from '../agent/ask.js';
 import { useHasAi } from '../../profile/account.js';

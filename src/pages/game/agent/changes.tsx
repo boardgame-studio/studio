@@ -1,8 +1,8 @@
 import { ChevronRight } from 'lucide-react';
 import { useState, type ReactNode } from 'react';
 import type { DiffLine, FileChange } from '../../../shared/work.js';
-import { Card } from '@boardgame-studio/studio-pages/ui/card';
-import { cn } from '@boardgame-studio/studio-pages/ui/cn';
+import { Card } from '@boardgame-studio/design-system/card';
+import { cn } from '@boardgame-studio/design-system/cn';
 import { plural } from '../../ui/words.js';
 
 /**

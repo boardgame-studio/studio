@@ -1,6 +1,7 @@
 # This repository
 dist/
 test/.games/
+*.tgz
 
 # Files of the operating system and of editors
 .DS_Store

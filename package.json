@@ -12,14 +12,17 @@
   },
   "scripts": {
     "start": "pnpm build && electron .",
-    "build": "tsc -p src && vite build --config vite.config.js",
-    "typecheck": "tsc -p src --noEmit && tsc -p src/pages && tsc -p test",
-    "lint": "eslint . && prettier --check .",
+    "build": "pnpm build:design && tsc -p src && vite build --config vite.config.js",
+    "typecheck": "pnpm build:design && tsc -p src --noEmit && tsc -p src/pages && tsc -p test && pnpm --filter @boardgame-studio/design-system typecheck",
+    "lint": "pnpm build:design && eslint . && prettier --check .",
     "format": "eslint . --fix && prettier --write .",
-    "test": "vitest run --project node",
+    "test": "pnpm build:design && vitest run --project node",
     "test:app": "pnpm build && vitest run --project app",
     "test:app:show": "STUDIO_BACKGROUND=0 pnpm test:app",
-    "check": "pnpm typecheck && pnpm lint && pnpm test && pnpm test:app"
+    "check": "pnpm typecheck && pnpm lint && pnpm test && pnpm test:design && pnpm test:app",
+    "build:design": "pnpm --filter @boardgame-studio/design-system build",
+    "test:design": "pnpm --filter @boardgame-studio/design-system test && pnpm --filter @boardgame-studio/design-system test:browser",
+    "try-design": "pnpm build:design && node packages/design-system/tooling/try-in.js"
   },
   "dependencies": {
     "@anthropic-ai/sandbox-runtime": "0.0.84",
@@ -31,6 +34,7 @@
     "pnpm": "11.29.1"
   },
   "devDependencies": {
+    "@boardgame-studio/design-system": "workspace:*",
     "@boardgame-studio/renderer-kit-dom": "0.1.0-next.55",
     "@boardgame-studio/renderer-protocol": "0.1.0-next.55",
     "@boardgame-studio/runtime-batch": "0.1.0-next.55",

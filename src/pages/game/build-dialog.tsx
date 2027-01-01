@@ -1,9 +1,9 @@
 import { Hammer } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import type { Change } from '../../shared/work.js';
-import { Button } from '@boardgame-studio/studio-pages/ui/button';
-import { Dialog } from '@boardgame-studio/studio-pages/ui/dialog';
-import { Loading, Skeleton } from '@boardgame-studio/studio-pages/ui/state';
+import { Button } from '@boardgame-studio/design-system/button';
+import { Dialog } from '@boardgame-studio/design-system/dialog';
+import { Loading, Skeleton } from '@boardgame-studio/design-system/state';
 import { read, work } from './bridge.js';
 import { code } from './code/code-store.js';
 import { useStore } from '../ui/store.js';

@@ -1,7 +1,7 @@
 import { useGameApi } from '@boardgame-studio/studio-pages';
-import { Button } from '@boardgame-studio/studio-pages/ui/button';
-import { Dialog } from '@boardgame-studio/studio-pages/ui/dialog';
-import { TextField } from '@boardgame-studio/studio-pages/ui/field';
+import { Button } from '@boardgame-studio/design-system/button';
+import { Dialog } from '@boardgame-studio/design-system/dialog';
+import { TextField } from '@boardgame-studio/design-system/field';
 import type { SimulationInfo } from '@boardgame-studio/studio-protocol';
 import { Pencil } from 'lucide-react';
 import { useState } from 'react';

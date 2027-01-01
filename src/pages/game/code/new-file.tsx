@@ -1,8 +1,8 @@
 import { useState } from 'react';
 import type { GameFile } from './game-file.js';
-import { Button } from '@boardgame-studio/studio-pages/ui/button';
-import { Dialog } from '@boardgame-studio/studio-pages/ui/dialog';
-import { TextField } from '@boardgame-studio/studio-pages/ui/field';
+import { Button } from '@boardgame-studio/design-system/button';
+import { Dialog } from '@boardgame-studio/design-system/dialog';
+import { TextField } from '@boardgame-studio/design-system/field';
 
 /** Asks for the path of a new file. */
 export function NewFile({

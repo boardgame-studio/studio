@@ -1,9 +1,9 @@
 import { Copy, SquareTerminal } from 'lucide-react';
 import { useEffect, useId, useState } from 'react';
 import { toast } from 'sonner';
-import { Button } from '@boardgame-studio/studio-pages/ui/button';
-import { Dialog } from '@boardgame-studio/studio-pages/ui/dialog';
-import { SwitchField } from '@boardgame-studio/studio-pages/ui/field';
+import { Button } from '@boardgame-studio/design-system/button';
+import { Dialog } from '@boardgame-studio/design-system/dialog';
+import { SwitchField } from '@boardgame-studio/design-system/field';
 import { LONGEST_REQUEST, type AgentState, type ClaudeCodeInfo } from '../../../shared/work.js';
 import { messageOf } from '../../ui/words.js';
 import { read, studio, work } from '../bridge.js';

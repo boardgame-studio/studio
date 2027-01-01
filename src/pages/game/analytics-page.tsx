@@ -3,9 +3,9 @@ import {
   Analytics,
   ChartSettingsNote,
   type Chosen,
-} from '@boardgame-studio/studio-pages/ui/analytics';
-import { Button } from '@boardgame-studio/studio-pages/ui/button';
-import { Loading, Skeleton, State } from '@boardgame-studio/studio-pages/ui/state';
+} from '@boardgame-studio/design-system/analytics';
+import { Button } from '@boardgame-studio/design-system/button';
+import { Loading, Skeleton, State } from '@boardgame-studio/design-system/state';
 import { ChartColumn, Eye, TriangleAlert } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import type { PlatformReports } from '../../shared/work.js';

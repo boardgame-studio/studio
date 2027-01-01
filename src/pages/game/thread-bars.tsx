@@ -1,5 +1,5 @@
 import type { SimulationProgress } from '@boardgame-studio/studio-protocol';
-import { cn } from '@boardgame-studio/studio-pages/ui/cn';
+import { cn } from '@boardgame-studio/design-system/cn';
 import { number, plural } from '../ui/words.js';
 
 /** How far a simulation is: all matches, and below them those of each thread. */

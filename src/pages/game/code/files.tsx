@@ -21,11 +21,11 @@ import {
   Trash2,
   type LucideIcon,
 } from 'lucide-react';
-import { AidaIcon } from '@boardgame-studio/studio-pages/ui/aida';
+import { AidaIcon } from '@boardgame-studio/design-system/aida';
 import { useMemo, useState } from 'react';
 import { isText, type GameFile } from './game-file.js';
-import { cn } from '@boardgame-studio/studio-pages/ui/cn';
-import { ContextItem, ContextMenu } from '@boardgame-studio/studio-pages/ui/menu';
+import { cn } from '@boardgame-studio/design-system/cn';
+import { ContextItem, ContextMenu } from '@boardgame-studio/design-system/menu';
 import type { Place, PlaceKind } from './places.js';
 
 interface Branch {

@@ -1,4 +1,4 @@
-import { Skeleton } from '@boardgame-studio/studio-pages/ui/state';
+import { Skeleton } from '@boardgame-studio/design-system/state';
 
 /** The shapes of a list on its way, with the lines between its rows. `className` has their height. */
 export function SkeletonRows({ count = 3, className }: { count?: number; className: string }) {

@@ -9,17 +9,17 @@ import {
   Undo2,
   type LucideIcon,
 } from 'lucide-react';
-import { AIDA, AidaIcon } from '@boardgame-studio/studio-pages/ui/aida';
+import { AIDA, AidaIcon } from '@boardgame-studio/design-system/aida';
 import { useEffect, useRef, useState } from 'react';
 import { GuideText } from '@boardgame-studio/studio-pages';
 import type { Reference } from '../../../shared/references.js';
 import type { AgentItem, AgentState } from '../../../shared/work.js';
-import { Badge } from '@boardgame-studio/studio-pages/ui/badge';
-import { Button } from '@boardgame-studio/studio-pages/ui/button';
-import { Card } from '@boardgame-studio/studio-pages/ui/card';
-import { cn } from '@boardgame-studio/studio-pages/ui/cn';
-import { Confirm } from '@boardgame-studio/studio-pages/ui/dialog';
-import { Loading, Skeleton } from '@boardgame-studio/studio-pages/ui/state';
+import { Badge } from '@boardgame-studio/design-system/badge';
+import { Button } from '@boardgame-studio/design-system/button';
+import { Card } from '@boardgame-studio/design-system/card';
+import { cn } from '@boardgame-studio/design-system/cn';
+import { Confirm } from '@boardgame-studio/design-system/dialog';
+import { Loading, Skeleton } from '@boardgame-studio/design-system/state';
 import { plural } from '../../ui/words.js';
 import { work } from '../bridge.js';
 import { code } from '../code/code-store.js';

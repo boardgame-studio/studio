@@ -1,26 +1,26 @@
 import type { GameEntry, LibraryFolder } from '@boardgame-studio/studio-protocol';
 import { TopBar } from '@boardgame-studio/studio-pages';
-import { Button } from '@boardgame-studio/studio-pages/ui/button';
-import { CardTitle } from '@boardgame-studio/studio-pages/ui/card';
-import { Confirm, Dialog } from '@boardgame-studio/studio-pages/ui/dialog';
-import { Running } from '@boardgame-studio/studio-pages/ui/running';
-import { State } from '@boardgame-studio/studio-pages/ui/state';
-import { Badge } from '@boardgame-studio/studio-pages/ui/badge';
-import { SwitchField } from '@boardgame-studio/studio-pages/ui/field';
+import { Button } from '@boardgame-studio/design-system/button';
+import { CardTitle } from '@boardgame-studio/design-system/card';
+import { Confirm, Dialog } from '@boardgame-studio/design-system/dialog';
+import { Running } from '@boardgame-studio/design-system/running';
+import { State } from '@boardgame-studio/design-system/state';
+import { Badge } from '@boardgame-studio/design-system/badge';
+import { SwitchField } from '@boardgame-studio/design-system/field';
 import {
   ProjectCard,
   ProjectGrid,
   ProjectShapes,
-} from '@boardgame-studio/studio-pages/ui/project-card';
+} from '@boardgame-studio/design-system/project-card';
 import {
   arrange,
   playersText,
   type ListChoice,
   type ListedProject,
-} from '@boardgame-studio/studio-pages/ui/project-list';
-import { ProjectTools, useListChoice } from '@boardgame-studio/studio-pages/ui/project-tools';
-import { Toaster } from '@boardgame-studio/studio-pages/ui/toaster';
-import type { Tone } from '@boardgame-studio/studio-pages/ui/tone';
+} from '@boardgame-studio/design-system/project-list';
+import { ProjectTools, useListChoice } from '@boardgame-studio/design-system/project-tools';
+import { Toaster } from '@boardgame-studio/design-system/toaster';
+import type { Tone } from '@boardgame-studio/design-system/tone';
 import { Dices, FolderPlus, SearchX, Trash2 } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { toast } from 'sonner';

@@ -1,10 +1,10 @@
 import { Check, Download, Play } from 'lucide-react';
-import { AidaIcon } from '@boardgame-studio/studio-pages/ui/aida';
+import { AidaIcon } from '@boardgame-studio/design-system/aida';
 import { toast } from 'sonner';
-import { Button } from '@boardgame-studio/studio-pages/ui/button';
-import { Card } from '@boardgame-studio/studio-pages/ui/card';
-import { cn } from '@boardgame-studio/studio-pages/ui/cn';
-import { Confirm } from '@boardgame-studio/studio-pages/ui/dialog';
+import { Button } from '@boardgame-studio/design-system/button';
+import { Card } from '@boardgame-studio/design-system/card';
+import { cn } from '@boardgame-studio/design-system/cn';
+import { Confirm } from '@boardgame-studio/design-system/dialog';
 import { GUIDE_STEPS, type AgentState, type GuideStep } from '../../../shared/work.js';
 import { messageOf } from '../../ui/words.js';
 import { read, studio, work } from '../bridge.js';

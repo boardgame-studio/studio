@@ -39,16 +39,17 @@ The list shows the same games as `bgs studio`. **New game…** makes one from a 
 - **The page of a game is locked in.** It has no internet, and reaches neither other programs on the computer nor the app.
 - **The app and the `bgs` of a game must have the same contract,** `CONTRACT_VERSION` of `@boardgame-studio/studio-protocol`.
 
-| Folder              | What it is                                                                                                     |
-| ------------------- | -------------------------------------------------------------------------------------------------------------- |
-| `src/main`          | The main process: windows, the list, trust, `bgs`, the sandbox, and the lock                                   |
-| `src/preload`       | What the pages may ask of the main process (`src/shared/bridge.ts`)                                            |
-| `src/pages/list`    | The page with the list of games                                                                                |
-| `src/main/agent`    | AIDA, its tools, its conversations and its copy of a game                                                      |
-| `src/pages/game`    | The page around a game, which is `@boardgame-studio/studio-pages` of the core, and the other pages of its menu |
-| `src/pages/profile` | The account, the AI and the settings, on both pages                                                            |
-| `src/pages/ui`      | The buttons, fields and colors of the platform's site                                                          |
-| `test`, `test/app`  | Tests without the app, and tests that start it                                                                 |
+| Folder                   | What it is                                                                                                       |
+| ------------------------ | ---------------------------------------------------------------------------------------------------------------- |
+| `src/main`               | The main process: windows, the list, trust, `bgs`, the sandbox, and the lock                                     |
+| `src/preload`            | What the pages may ask of the main process (`src/shared/bridge.ts`)                                              |
+| `src/pages/list`         | The page with the list of games                                                                                  |
+| `src/main/agent`         | AIDA, its tools, its conversations and its copy of a game                                                        |
+| `packages/design-system` | The look and the parts that the app, the core and the website share ([README](packages/design-system/README.md)) |
+| `src/pages/game`         | The page around a game, which is `@boardgame-studio/studio-pages` of the core, and the other pages of its menu   |
+| `src/pages/profile`      | The account, the AI and the settings, on both pages                                                              |
+| `src/pages/ui`           | The buttons, fields and colors of the platform's site                                                            |
+| `test`, `test/app`       | Tests without the app, and tests that start it                                                                   |
 
 ## Work on it
 

@@ -1,6 +1,6 @@
 import { ChartColumn, Code, FlaskConical, History, Package, Play, Settings } from 'lucide-react';
-import { Cover } from '@boardgame-studio/studio-pages/ui/cover';
-import { AIDA, AidaIcon } from '@boardgame-studio/studio-pages/ui/aida';
+import { Cover } from '@boardgame-studio/design-system/cover';
+import { AIDA, AidaIcon } from '@boardgame-studio/design-system/aida';
 import {
   ProjectMenu,
   useBuildChoice,

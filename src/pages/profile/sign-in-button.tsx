@@ -1,4 +1,4 @@
-import { Button } from '@boardgame-studio/studio-pages/ui/button';
+import { Button } from '@boardgame-studio/design-system/button';
 import { LogIn } from 'lucide-react';
 import { useStore } from '../ui/store.js';
 import { cancelSignIn, isSigningIn, signIn } from './account.js';

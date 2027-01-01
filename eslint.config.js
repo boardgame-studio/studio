@@ -4,10 +4,10 @@ import reactHooks from 'eslint-plugin-react-hooks';
 import tseslint from 'typescript-eslint';
 
 export default defineConfig(
-  globalIgnores(['dist/', 'coverage/', 'test/.games/']),
+  globalIgnores(['**/dist/', 'coverage/', 'test/.games/']),
   js.configs.recommended,
   {
-    files: ['test/**/*.mjs'],
+    files: ['test/**/*.mjs', 'packages/*/tooling/**/*.js'],
     languageOptions: {
       globals: { console: 'readonly', process: 'readonly', setTimeout: 'readonly' },
     },
@@ -24,5 +24,8 @@ export default defineConfig(
   },
   // A sandboxed preload script is CommonJS.
   { files: ['**/*.cts'], rules: { '@typescript-eslint/no-require-imports': 'off' } },
-  { files: ['src/pages/**/*.tsx'], ...reactHooks.configs.flat['recommended-latest'] },
+  {
+    files: ['src/pages/**/*.tsx', 'packages/*/src/**/*.{ts,tsx}'],
+    ...reactHooks.configs.flat['recommended-latest'],
+  },
 );

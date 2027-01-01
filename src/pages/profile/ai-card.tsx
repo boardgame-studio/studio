@@ -1,4 +1,4 @@
-import { SelectField, SwitchField } from '@boardgame-studio/studio-pages/ui/field';
+import { SelectField, SwitchField } from '@boardgame-studio/design-system/field';
 import { toast } from 'sonner';
 import { messageOf } from '../ui/words.js';
 import { profile, read } from './bridge.js';
