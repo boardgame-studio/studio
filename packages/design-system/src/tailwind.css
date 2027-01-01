@@ -3,6 +3,7 @@
  * Import it after Tailwind. Its own colors are off, so that no other color slips in.
  */
 @import './theme.css';
+@import './report-charts.css';
 
 @source '../dist';
 

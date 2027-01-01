@@ -1,17 +1,35 @@
-import {
-  drawChart,
-  type Chart as Drawn,
-  type ViewCard,
-  type ViewSection,
-} from '@boardgame-studio/runtime-batch';
-import { Card, CardTitle } from '@boardgame-studio/design-system/card';
+import { Card, CardTitle } from './card.js';
 import { ChartTips } from './chart-tips.js';
-import './report-charts.css';
 
-/**
- * The charts of many matches, the same as those in the report of `bgs simulate`.
- */
-export function ReportCharts({ sections }: { sections: readonly ViewSection[] }) {
+/** A chart as `drawChart` of the engine returns it. Names from the game are escaped in `svg`. */
+export interface DrawnChart {
+  /** `null` when a table says it better. */
+  readonly svg: string | null;
+  /** Which color is what. A single series needs none. */
+  readonly legend?: readonly { readonly name: string; readonly color: number }[];
+  readonly table: {
+    readonly head: readonly string[];
+    readonly rows: readonly (readonly string[])[];
+  };
+}
+
+/** Draws a chart. The design system does not know the engine, so the page hands it in. */
+export type DrawChart<Spec> = (title: string, spec: Spec, width?: number) => DrawnChart;
+
+interface ChartCard<Spec> {
+  readonly title: string;
+  readonly description: string;
+  readonly spec: Spec;
+}
+
+/** The charts of many matches, the same as those in the report of `bgs simulate`. */
+export function ReportCharts<Spec>({
+  sections,
+  draw,
+}: {
+  sections: readonly { readonly title: string; readonly cards: readonly ChartCard<Spec>[] }[];
+  draw: DrawChart<Spec>;
+}) {
   return (
     <ChartTips>
       {sections.map(({ title, cards }, index) => (
@@ -21,7 +39,7 @@ export function ReportCharts({ sections }: { sections: readonly ViewSection[] })
           {/* Beside each other only where a chart fits without scrolling. */}
           <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,34.5rem),1fr))] items-start gap-5">
             {cards.map((card, place) => (
-              <Chart key={place} card={card} />
+              <Chart key={place} card={card} draw={draw} />
             ))}
           </div>
         </section>
@@ -30,8 +48,14 @@ export function ReportCharts({ sections }: { sections: readonly ViewSection[] })
   );
 }
 
-function Chart({ card: { title, description, spec } }: { card: ViewCard }) {
-  const { svg, legend = [], table } = drawChart(title, spec);
+function Chart<Spec>({
+  card: { title, description, spec },
+  draw,
+}: {
+  card: ChartCard<Spec>;
+  draw: DrawChart<Spec>;
+}) {
+  const { svg, legend = [], table } = draw(title, spec);
   const numbers = <ChartTable title={title} table={table} />;
   return (
     <Card className="grid min-w-0 content-start gap-3">
@@ -42,7 +66,7 @@ function Chart({ card: { title, description, spec } }: { card: ViewCard }) {
         numbers
       ) : (
         <>
-          {/* `drawChart` escapes every name that comes from the game. */}
+          {/* Its names are escaped, see `DrawnChart`. */}
           <div className="chart" dangerouslySetInnerHTML={{ __html: svg }} />
           <details>
             <summary className="cursor-pointer text-sm text-quiet">Table</summary>
@@ -55,7 +79,7 @@ function Chart({ card: { title, description, spec } }: { card: ViewCard }) {
 }
 
 /** Which color is what. A single series needs none. */
-export function ChartLegend({ legend }: { legend: NonNullable<Drawn['legend']> }) {
+export function ChartLegend({ legend }: { legend: NonNullable<DrawnChart['legend']> }) {
   if (legend.length === 0) return null;
   return (
     <ul className="flex flex-wrap gap-x-4 gap-y-1 text-sm">
@@ -69,7 +93,7 @@ export function ChartLegend({ legend }: { legend: NonNullable<Drawn['legend']> }
   );
 }
 
-export function ChartTable({ title, table }: { title: string; table: Drawn['table'] }) {
+export function ChartTable({ title, table }: { title: string; table: DrawnChart['table'] }) {
   return (
     <div className="chart-table" tabIndex={0} role="group" aria-label={`${title}, as a table`}>
       <table>

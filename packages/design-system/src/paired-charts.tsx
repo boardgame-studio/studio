@@ -1,18 +1,15 @@
-import {
-  drawChart,
-  type Chart,
-  type PairedCard,
-  type PairedSection,
-} from '@boardgame-studio/runtime-batch';
-import { useEffect, useRef, useState } from 'react';
-import { Card, CardTitle } from '@boardgame-studio/design-system/card';
+'use client';
+
+import { useLayoutEffect, useRef, useState } from 'react';
+import { Card, CardTitle } from './card.js';
 import { ChartTips } from './chart-tips.js';
-import { ChartLegend, ChartTable } from './report-charts.js';
-import './report-charts.css';
+import { ChartLegend, ChartTable, type DrawChart, type DrawnChart } from './report-charts.js';
 
 /** Below this, the texts of a chart have no room, and the two are one below the other. */
 const LEAST_WIDTH = 270;
 const MOST_WIDTH = 560;
+/** Before the page is measured, as when a server draws it. About half of a box on a laptop. */
+const FIRST_WIDTH = 440;
 const GAP = 24;
 
 /** What is below a chart, to tell the two apart. */
@@ -22,17 +19,28 @@ export interface ChartName {
 }
 type Names = readonly [ChartName, ChartName];
 
+interface PairedCard<Spec> {
+  readonly title: string;
+  readonly description: string;
+  /** `null` where a result has nothing to show. */
+  readonly specs: readonly [Spec | null, Spec | null];
+}
+
 /** The charts of two results, each pair in one box. */
-export function PairedCharts({
+export function PairedCharts<Spec>({
   sections,
   names,
+  draw,
 }: {
-  sections: readonly PairedSection[];
+  sections: readonly { readonly title: string; readonly cards: readonly PairedCard<Spec>[] }[];
   names: Names;
+  draw: DrawChart<Spec>;
 }) {
-  const [area, setArea] = useState(0);
+  /** The room for a pair, or `null` before it is measured. */
+  const [area, setArea] = useState<number | null>(null);
   const root = useRef<HTMLDivElement>(null);
-  useEffect(() => {
+  // Before the browser paints, so that nobody sees the first guess.
+  useLayoutEffect(() => {
     if (!root.current) return;
     // The charts are drawn for the width that they have, so their texts always keep their size.
     const observer = new ResizeObserver(([entry]) => {
@@ -43,9 +51,7 @@ export function PairedCharts({
       observer.disconnect();
     };
   }, []);
-  const half = Math.floor((area - GAP) / 2);
-  const isBeside = half >= LEAST_WIDTH;
-  const width = Math.min(MOST_WIDTH, Math.max(LEAST_WIDTH, isBeside ? half : area));
+  const { width, layout } = placeOf(area);
   return (
     <ChartTips>
       {/* As wide as the inside of a box. */}
@@ -56,7 +62,7 @@ export function PairedCharts({
         <section key={index} className="grid gap-3">
           <h2 className="mt-3 text-2xl">{title}</h2>
           {cards.map((card, place) => (
-            <Pair key={place} card={card} names={names} width={width} isBeside={isBeside} />
+            <Pair key={place} {...{ card, names, draw, width, layout }} />
           ))}
         </section>
       ))}
@@ -64,18 +70,31 @@ export function PairedCharts({
   );
 }
 
-function Pair({
+/** How wide each chart of a pair is, and the class that places the two. */
+function placeOf(area: number | null): { width: number; layout: string } {
+  if (area === null) return { width: FIRST_WIDTH, layout: 'chart-pair' };
+  const half = Math.floor((area - GAP) / 2);
+  const isBeside = half >= LEAST_WIDTH;
+  return {
+    width: Math.min(MOST_WIDTH, Math.max(LEAST_WIDTH, isBeside ? half : area)),
+    layout: isBeside ? 'chart-pair chart-pair-beside' : 'chart-pair chart-pair-below',
+  };
+}
+
+function Pair<Spec>({
   card: { title, description, specs },
   names,
+  draw,
   width,
-  isBeside,
+  layout,
 }: {
-  card: PairedCard;
+  card: PairedCard<Spec>;
   names: Names;
+  draw: DrawChart<Spec>;
   width: number;
-  isBeside: boolean;
+  layout: string;
 }) {
-  const charts = specs.map((spec) => spec && drawChart(title, spec, width));
+  const charts = specs.map((spec) => (spec === null ? null : draw(title, spec, width)));
   const legends = charts.map((chart) => chart?.legend ?? []);
   const isShared = JSON.stringify(legends[0]) === JSON.stringify(legends[1]);
   const hasPicture = charts.some((chart) => chart !== null && chart.svg !== null);
@@ -84,7 +103,7 @@ function Pair({
       <CardTitle>{title}</CardTitle>
       <p className="text-[15px] text-quiet">{description}</p>
       {isShared && <ChartLegend legend={legends[0] ?? []} />}
-      <div className={isBeside ? 'chart-pair chart-pair-beside' : 'chart-pair'}>
+      <div className={layout}>
         {charts.map((chart, place) => (
           <figure key={place} className="grid min-w-0 content-start gap-2">
             {!isShared && <ChartLegend legend={legends[place] ?? []} />}
@@ -99,7 +118,7 @@ function Pair({
       {hasPicture && (
         <details>
           <summary className="cursor-pointer text-sm text-quiet">Tables</summary>
-          <div className={isBeside ? 'chart-pair chart-pair-beside' : 'chart-pair'}>
+          <div className={layout}>
             {charts.map(
               (chart, place) =>
                 chart && (
@@ -121,9 +140,9 @@ function Pair({
   );
 }
 
-function Picture({ title, chart }: { title: string; chart: Chart | null }) {
+function Picture({ title, chart }: { title: string; chart: DrawnChart | null }) {
   if (chart === null) return <p className="py-10 text-center text-quiet">Nothing to show here</p>;
   if (chart.svg === null) return <ChartTable title={title} table={chart.table} />;
-  // `drawChart` escapes every name that comes from the game.
+  // Its names are escaped, see `DrawnChart`.
   return <div className="chart" dangerouslySetInnerHTML={{ __html: chart.svg }} />;
 }

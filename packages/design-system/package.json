@@ -1,6 +1,6 @@
 {
   "name": "@boardgame-studio/design-system",
-  "version": "0.1.0-next.1",
+  "version": "0.1.0-next.2",
   "private": true,
   "license": "SEE LICENSE IN LICENSE",
   "description": "The look and the parts that the website, the Studio and the core of Boardgame Studio share",
