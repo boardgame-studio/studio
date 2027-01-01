@@ -1,4 +1,4 @@
-import { pairViews } from '@boardgame-studio/runtime-batch';
+import { drawChart, pairViews } from '@boardgame-studio/runtime-batch';
 import {
   Analytics,
   ChartSettingsNote,
@@ -14,8 +14,8 @@ import { SignInButton } from '../profile/sign-in-button.js';
 import { useStore } from '../ui/store.js';
 import { messageOf, plural } from '../ui/words.js';
 import { read, studio, work } from './bridge.js';
-import { PairedCharts, type ChartName } from './lab/paired-charts.js';
-import { ReportCharts } from './lab/report-charts.js';
+import { PairedCharts, type ChartName } from '@boardgame-studio/design-system/paired-charts';
+import { ReportCharts } from '@boardgame-studio/design-system/report-charts';
 import { PageHead } from './page-head.js';
 import { isReleased } from './platform/uploads.js';
 
@@ -140,6 +140,7 @@ function Numbers({ platform }: { platform: string }) {
       {(charts.matches > 0 || charts.problem !== null) && <ChartSettingsNote settings={charts} />}
       {second ? (
         <PairedCharts
+          draw={drawChart}
           sections={pairViews(charts.sections, second.charts.sections)}
           names={[
             nameOf(shown.chosen.build, charts.matches),
@@ -147,7 +148,7 @@ function Numbers({ platform }: { platform: string }) {
           ]}
         />
       ) : (
-        <ReportCharts sections={charts.sections} />
+        <ReportCharts sections={charts.sections} draw={drawChart} />
       )}
       {charts.matches > 0 && without > 0 && (
         <p className="text-sm text-quiet">

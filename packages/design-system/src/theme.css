@@ -44,7 +44,7 @@
   --bad: #ff7a6b;
   --bad-ink: #ff7a6b;
 
-  /* The players in a graph, in this order: neighbors differ also for people who are color-blind. */
+  /* The players in a graph, and the series of a chart, in this order: neighbors differ also for people who are color-blind. */
   --seat-1: #338ced;
   --seat-2: #e76624;
   --seat-3: #00a888;
@@ -53,6 +53,18 @@
   --seat-6: #0aac23;
   --seat-7: #9887ef;
   --seat-8: #eb6263;
+
+  /* The fields of a heat map, from little to much, and the text on the darker ones. */
+  --heat-0: #0e3d7e;
+  --heat-1: #1757ac;
+  --heat-2: #2370cd;
+  --heat-3: #338ced;
+  --heat-4: #6aabf1;
+  --heat-5: #9dc8f7;
+  --heat-6: #cce3fd;
+  --on-heat: #ffffff;
+  /* The axes of a chart, a bit stronger than its grid. */
+  --axis: #4a5261;
 
   /* What a designer can give to moves in a replay. They differ from the first players. */
   --pick-1: #ffe14d;

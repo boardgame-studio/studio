@@ -1,7 +1,6 @@
 /*
  * The look of the charts that `drawChart` of the core draws. Its marks have classes with the number
- * of their color. The colors are those of the core's report page on a dark background: they differ
- * for the color-blind too, so they are not the role colors of the theme.
+ * of their color. The series have the colors of the players, which differ for the color-blind too.
  */
 .chart {
   overflow-x: auto;
@@ -30,7 +29,7 @@
 }
 .chart .axis,
 .chart .join {
-  stroke: #4a5261;
+  stroke: var(--axis);
 }
 .chart .join {
   stroke-width: 2;
@@ -45,11 +44,11 @@
   stroke-dasharray: 6 4;
 }
 .chart .thin-1 {
-  stroke: #338ced;
+  stroke: var(--seat-1);
   stroke-width: 2;
 }
 .chart .soft-1 {
-  fill: #338ced;
+  fill: var(--seat-1);
   opacity: 0.35;
 }
 .chart [class^='line-'] {
@@ -74,158 +73,158 @@
 .chart .fill-1,
 .chart .dot-1,
 .chart .band-1 {
-  fill: #338ced;
+  fill: var(--seat-1);
 }
 .chart .line-1 {
-  stroke: #338ced;
+  stroke: var(--seat-1);
 }
 .key-1 {
-  background: #338ced;
+  background: var(--seat-1);
 }
 
 .chart .fill-2,
 .chart .dot-2,
 .chart .band-2 {
-  fill: #e76624;
+  fill: var(--seat-2);
 }
 .chart .line-2 {
-  stroke: #e76624;
+  stroke: var(--seat-2);
 }
 .key-2 {
-  background: #e76624;
+  background: var(--seat-2);
 }
 
 .chart .fill-3,
 .chart .dot-3,
 .chart .band-3 {
-  fill: #00a888;
+  fill: var(--seat-3);
 }
 .chart .line-3 {
-  stroke: #00a888;
+  stroke: var(--seat-3);
 }
 .key-3 {
-  background: #00a888;
+  background: var(--seat-3);
 }
 
 .chart .fill-4,
 .chart .dot-4,
 .chart .band-4 {
-  fill: #d28e05;
+  fill: var(--seat-4);
 }
 .chart .line-4 {
-  stroke: #d28e05;
+  stroke: var(--seat-4);
 }
 .key-4 {
-  background: #d28e05;
+  background: var(--seat-4);
 }
 
 .chart .fill-5,
 .chart .dot-5,
 .chart .band-5 {
-  fill: #e24d8b;
+  fill: var(--seat-5);
 }
 .chart .line-5 {
-  stroke: #e24d8b;
+  stroke: var(--seat-5);
 }
 .key-5 {
-  background: #e24d8b;
+  background: var(--seat-5);
 }
 
 .chart .fill-6,
 .chart .dot-6,
 .chart .band-6 {
-  fill: #0aac23;
+  fill: var(--seat-6);
 }
 .chart .line-6 {
-  stroke: #0aac23;
+  stroke: var(--seat-6);
 }
 .key-6 {
-  background: #0aac23;
+  background: var(--seat-6);
 }
 
 .chart .fill-7,
 .chart .dot-7,
 .chart .band-7 {
-  fill: #9887ef;
+  fill: var(--seat-7);
 }
 .chart .line-7 {
-  stroke: #9887ef;
+  stroke: var(--seat-7);
 }
 .key-7 {
-  background: #9887ef;
+  background: var(--seat-7);
 }
 
 .chart .fill-8,
 .chart .dot-8,
 .chart .band-8 {
-  fill: #eb6263;
+  fill: var(--seat-8);
 }
 .chart .line-8 {
-  stroke: #eb6263;
+  stroke: var(--seat-8);
 }
 .key-8 {
-  background: #eb6263;
+  background: var(--seat-8);
 }
 
 .chart .heat-0 {
-  fill: #0e3d7e;
+  fill: var(--heat-0);
 }
 .chart .on-heat-0 {
-  fill: #ffffff;
+  fill: var(--on-heat);
   font-weight: 600;
   pointer-events: none;
 }
 
 .chart .heat-1 {
-  fill: #1757ac;
+  fill: var(--heat-1);
 }
 .chart .on-heat-1 {
-  fill: #ffffff;
+  fill: var(--on-heat);
   font-weight: 600;
   pointer-events: none;
 }
 
 .chart .heat-2 {
-  fill: #2370cd;
+  fill: var(--heat-2);
 }
 .chart .on-heat-2 {
-  fill: #ffffff;
+  fill: var(--on-heat);
   font-weight: 600;
   pointer-events: none;
 }
 
 .chart .heat-3 {
-  fill: #338ced;
+  fill: var(--heat-3);
 }
 .chart .on-heat-3 {
-  fill: #ffffff;
+  fill: var(--on-heat);
   font-weight: 600;
   pointer-events: none;
 }
 
 .chart .heat-4 {
-  fill: #6aabf1;
+  fill: var(--heat-4);
 }
 .chart .on-heat-4 {
-  fill: #0b0b0b;
+  fill: var(--on-fill);
   font-weight: 600;
   pointer-events: none;
 }
 
 .chart .heat-5 {
-  fill: #9dc8f7;
+  fill: var(--heat-5);
 }
 .chart .on-heat-5 {
-  fill: #0b0b0b;
+  fill: var(--on-fill);
   font-weight: 600;
   pointer-events: none;
 }
 
 .chart .heat-6 {
-  fill: #cce3fd;
+  fill: var(--heat-6);
 }
 .chart .on-heat-6 {
-  fill: #0b0b0b;
+  fill: var(--on-fill);
   font-weight: 600;
   pointer-events: none;
 }
@@ -255,7 +254,7 @@
 }
 .chart .point:hover .cross,
 .chart .point:focus-within .cross {
-  stroke: #4a5261;
+  stroke: var(--axis);
 }
 .chart .point:hover circle,
 .chart .point:focus-within circle {
@@ -287,14 +286,17 @@
   text-align: left;
 }
 
-/* Two charts to compare. They are drawn for the width that they have. */
+/* Two charts to compare. Each is drawn for the width that it has, once the page is measured. */
 .chart-pair {
   display: grid;
-  grid-template-columns: minmax(0, 1fr);
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 270px), 1fr));
   gap: 24px;
 }
 .chart-pair-beside {
   grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.chart-pair-below {
+  grid-template-columns: minmax(0, 1fr);
 }
 .chart-pair .chart svg {
   min-width: 0;

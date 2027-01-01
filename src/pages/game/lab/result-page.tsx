@@ -1,5 +1,6 @@
 import {
   createView,
+  drawChart,
   pairViews,
   viewOfSimulation,
   type SimulationReport,
@@ -27,8 +28,8 @@ import { Compared } from './compared.js';
 import { GOES, Stopped } from './lab-page.js';
 import { Failures, KeyMatches, useWatch, type OnWatch } from './key-matches.js';
 import { comparisons, openResult } from './open-result.js';
-import { PairedCharts, type ChartName } from './paired-charts.js';
-import { ReportCharts } from './report-charts.js';
+import { PairedCharts, type ChartName } from '@boardgame-studio/design-system/paired-charts';
+import { ReportCharts } from '@boardgame-studio/design-system/report-charts';
 import { useResult, type Result } from './use-result.js';
 import { botsText, keyOf, nameOf } from './words.js';
 
@@ -293,9 +294,9 @@ function Charts({
     [sections, second, analytics],
   );
   return pairs ? (
-    <PairedCharts sections={pairs} names={names} />
+    <PairedCharts sections={pairs} names={names} draw={drawChart} />
   ) : (
-    <ReportCharts sections={sections} />
+    <ReportCharts sections={sections} draw={drawChart} />
   );
 }
 
