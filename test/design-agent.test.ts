@@ -448,6 +448,8 @@ describe('AIDA', () => {
       [
         use('read_guide', { guide: 'rules' }),
         use('read_guide', { guide: 'clients' }),
+        use('read_guide', { guide: 'bots' }),
+        use('read_guide', { guide: 'testing' }),
         edit,
         use('run_checks', {}),
         say('Done.'),
@@ -457,6 +459,7 @@ describe('AIDA', () => {
     const guides = path.join(folder, 'node_modules/@boardgame-studio/studio-cli/guides');
     mkdirSync(guides);
     writeFileSync(path.join(guides, 'GAME_SDK.md'), 'How to write rules');
+    writeFileSync(path.join(guides, 'BOTS.md'), 'How to write bots');
     const typescript = path.join(folder, 'node_modules/typescript');
     mkdirSync(typescript);
     writeFileSync(
@@ -471,8 +474,11 @@ describe('AIDA', () => {
     await waitFor('idle');
     expect(lastResult(requests[1] ?? { messages: [] })).toContain('How to write rules');
     expect(lastResult(requests[2] ?? { messages: [] })).toContain('older than the guides');
+    expect(lastResult(requests[3] ?? { messages: [] })).toContain('How to write bots');
+    // An older core has it in the guide about rules.
+    expect(lastResult(requests[4] ?? { messages: [] })).toContain('How to write rules');
     expect(run).toHaveBeenCalledTimes(2);
-    expect(lastResult(requests[4] ?? { messages: [] })).toContain('The types of core failed');
+    expect(lastResult(requests[6] ?? { messages: [] })).toContain('The types of core failed');
     expect(agent.state.checks).toBe('failed');
   });
 

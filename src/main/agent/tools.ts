@@ -96,10 +96,19 @@ const questionSchema: z.ZodType<DesignQuestion> = z.discriminatedUnion('kind', [
 
 const GUIDES = {
   rules: 'GAME_SDK.md',
+  game_folder: 'GAME_FOLDER.md',
+  bots: 'BOTS.md',
+  metrics: 'METRICS.md',
+  teaching: 'TEACHING.md',
+  testing: 'TESTING.md',
   clients: 'CLIENTS.md',
   accessibility: 'ACCESSIBILITY.md',
   plugins: 'PLUGINS.md',
 };
+type Guide = keyof typeof GUIDES;
+const GUIDE_NAMES = Object.keys(GUIDES) as [Guide, ...Guide[]];
+/** Until the core 0.1.0-next.57, the guide about rules had all of these. */
+const ONCE_IN_RULES = new Set<Guide>(['bots', 'metrics', 'teaching', 'testing']);
 
 const PACKAGE_NAME = /^(?:@[a-z\d][\w.-]*\/)?[a-z\d][\w.-]*$/;
 
@@ -260,13 +269,16 @@ const TOOLS = {
   }),
   read_guide: define({
     description:
-      'Reads a guide of Boardgame Studio, in the version that the game uses: "rules" about the rules, bots, metrics and their tests, "clients" about what the player sees, "accessibility" about keyboards and screen readers, and "plugins" about packages with parts for games, such as playing cards. Read it before you write such code for the first time.',
-    input: z.object({ guide: z.enum(['rules', 'clients', 'accessibility', 'plugins']) }),
-    title: ({ guide }) => `Read the guide about ${guide}`,
+      'Reads a guide of Boardgame Studio, in the version that the game uses: "rules" about the rules, "game_folder" about game.json and the place of each part, "bots" about computer players, "metrics" about what is measured, simulations and their charts, "teaching" about the tutorial and the rules for the players, "testing" about tests of rules and clients, "clients" about what the player sees, "accessibility" about keyboards and screen readers, and "plugins" about packages with parts for games, such as playing cards. Read it before you write such code for the first time.',
+    input: z.object({ guide: z.enum(GUIDE_NAMES) }),
+    title: ({ guide }) => `Read the guide about ${guide.replace('_', ' ')}`,
     use: ({ guide }, { gameFolder }) => {
       const cli = findPackage(gameFolder, '@boardgame-studio/studio-cli');
-      const place = cli && path.join(cli.folder, 'guides', GUIDES[guide]);
-      if (!place || !existsSync(place)) {
+      const names = [GUIDES[guide], ...(ONCE_IN_RULES.has(guide) ? [GUIDES.rules] : [])];
+      const place = names
+        .map((name) => cli && path.join(cli.folder, 'guides', name))
+        .find((file) => file && existsSync(file));
+      if (!place) {
         throw new Problem(
           'The packages of this game are older than the guides. Learn from the code that is there.',
         );
