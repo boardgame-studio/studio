@@ -430,7 +430,8 @@ describe('the app', () => {
     const [first, second] = [createGame(), createGame()];
     const manifest = path.join(second, 'game.json');
     writeFileSync(manifest, readFileSync(manifest, 'utf8').replace('"Dice"', '"Dice of a friend"'));
-    const { app, list } = await startStudio([first, second]);
+    const studio = await startStudio([first, second]);
+    const { app, list } = studio;
     // Not the trash of whoever runs the tests.
     await app.evaluate(({ shell }) => {
       shell.trashItem = (file) => {
@@ -450,6 +451,20 @@ describe('the app', () => {
     await list.getByRole('switch', { name: 'Also move its files to the Trash' }).click();
     await list.getByRole('button', { name: 'Move it to the Trash' }).click();
     await list.getByText('No games yet').waitFor();
+    // No browser opens in a test.
+    await studio.app.evaluate(({ Menu, shell }) => {
+      const opened: string[] = [];
+      Object.assign(globalThis, { opened });
+      shell.openExternal = (url) => {
+        opened.push(url);
+        return Promise.resolve();
+      };
+      Menu.getApplicationMenu()?.getMenuItemById('docs')?.click();
+    });
+    await list.getByRole('button', { name: 'How to make a game' }).click();
+    await expect
+      .poll(() => studio.app.evaluate(() => (globalThis as { opened?: string[] }).opened))
+      .toEqual(['https://docs.cardboardgames.dev', 'https://docs.cardboardgames.dev/start/']);
     expect(existsSync(second)).toBe(false);
   });
 

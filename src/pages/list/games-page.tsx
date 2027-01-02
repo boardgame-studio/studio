@@ -25,6 +25,7 @@ import { Dices, FolderPlus, SearchX, Trash2 } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { toast } from 'sonner';
 import type { ListBridge } from '../../shared/bridge.js';
+import { DOCS_START } from '../../shared/docs.js';
 import { nameOfGame } from '../../shared/name-of-game.js';
 import { ProfileBar } from '../profile/profile-bar.js';
 import { openSettings, SettingsDialog } from '../profile/settings-dialog.js';
@@ -99,7 +100,15 @@ export function GamesPage({ studio }: { studio: ListBridge }) {
         )}
         {folders === null && error === null && <ProjectShapes label="Looking for games…" />}
         {folders?.length === 0 && (
-          <State icon={Dices} title="No games yet">
+          <State
+            icon={Dices}
+            title="No games yet"
+            action={
+              <Button onClick={() => void studio.openWebsite(DOCS_START)}>
+                How to make a game
+              </Button>
+            }
+          >
             Make a new one, or add the folder of a game.
           </State>
         )}

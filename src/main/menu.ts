@@ -1,4 +1,5 @@
-import { Menu, type MenuItemConstructorOptions, type WebContents } from 'electron';
+import { Menu, shell, type MenuItemConstructorOptions, type WebContents } from 'electron';
+import { DOCS } from '../shared/docs.js';
 import { commandOf, SHORTCUTS, shortcutOf, type Command } from '../shared/shortcuts.js';
 
 /**
@@ -135,7 +136,15 @@ export function setMenu(getShown: () => WebContents | null): void {
           ...(isMac ? [line, { role: 'front' as const }] : []),
         ],
       },
-      { label: 'Help', role: 'help', submenu: [item('shortcuts')] },
+      {
+        label: 'Help',
+        role: 'help',
+        submenu: [
+          { id: 'docs', label: 'Documentation', click: () => void shell.openExternal(DOCS) },
+          line,
+          item('shortcuts'),
+        ],
+      },
     ]),
   );
 }
