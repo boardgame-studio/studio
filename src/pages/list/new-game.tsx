@@ -4,6 +4,7 @@ import { TextField } from '@boardgame-studio/design-system/field';
 import { Plus } from 'lucide-react';
 import { useState } from 'react';
 import type { ListBridge, PlaceAnswer } from '../../shared/bridge.js';
+import { DOCS_START } from '../../shared/docs.js';
 import { LONGEST_NAME, toFolderName } from '../../shared/new-game.js';
 import { useHasAi } from '../profile/account.js';
 import { keysOf } from '../ui/shortcuts-dialog.js';
@@ -103,7 +104,14 @@ export function NewGame({ studio, create }: { studio: ListBridge; create: GamesS
           </fieldset>
         )}
         <p className="text-sm text-quiet">
-          The Studio gets the packages of the game from registry.npmjs.org, and opens it.
+          The Studio gets the packages of the game from registry.npmjs.org, and opens it.{' '}
+          <button
+            type="button"
+            className="underline underline-offset-4 hover:text-ink"
+            onClick={() => void studio.openWebsite(DOCS_START)}
+          >
+            Read how to make a game
+          </button>
         </p>
         <div className="flex items-center justify-between gap-3">
           <p className="font-mono text-[13px] wrap-anywhere text-quiet">
